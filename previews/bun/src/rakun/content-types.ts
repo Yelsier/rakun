@@ -30,6 +30,15 @@ export const LinkSection = new ContentType({
   },
 })
 
+export const RichSection = new ContentType({
+  name: 'RichSection',
+  fields: {
+    title: f.string().required(),
+    body: f.string().type('RichText').optional(),
+  },
+  listFields: ['title'],
+})
+
 export const Page = new ContentType({
   name: 'Page',
   permissions: 'Page',
@@ -46,6 +55,7 @@ export const Page = new ContentType({
     { contentType: PageSection, type: 'existing' },
     { contentType: Counter, type: 'new' },
     { contentType: LinkSection, type: 'new' },
+    { contentType: RichSection, type: 'new' },
   ],
   listFields: ['title', 'slug'],
   uniques: [['slug']],
@@ -56,6 +66,7 @@ export const keyedContentTypes = {
   LinkSection,
   Page,
   PageSection,
+  RichSection,
 }
 
 export type Props<T extends keyof typeof keyedContentTypes> = DataFront<

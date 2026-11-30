@@ -166,6 +166,9 @@ RichText extensions. Use exported plugin types from
 `@rakun-kit/manager-react/plugins`. Plugin ids, route ids, field editor ids,
 Lexical node types and RichText plugin ids must be unique.
 
+RichText fields fit the available form width. The toolbar scrolls horizontally
+in narrow forms, and long content scrolls inside the editable area.
+
 Dynamic Data behavior for custom editors comes from the encoded field
 `config.capabilities`, not from the editor id. `valueKind` controls source and
 target compatibility; `dynamic.properties` exposes object leaves;

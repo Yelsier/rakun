@@ -93,8 +93,10 @@ function FloatingLinkEditor({
       const domRect: DOMRect | undefined =
         nativeSelection.focusNode?.parentElement?.getBoundingClientRect()
       if (domRect) {
+        const editorRect = rootElement.getBoundingClientRect()
+        const isVisible = domRect.bottom > editorRect.top && domRect.top < editorRect.bottom
         domRect.y += 40
-        setFloatingElemPositionForLinkEditor(domRect, editorElem, anchorElem)
+        setFloatingElemPositionForLinkEditor(isVisible ? domRect : null, editorElem, anchorElem)
       }
       setLastSelection(selection)
     } else if (!activeElement || activeElement.className !== 'link-input') {
@@ -110,7 +112,7 @@ function FloatingLinkEditor({
   }, [anchorElem, editor, setIsLinkEditMode, isLinkEditMode, linkUrl])
 
   useEffect(() => {
-    const scrollerElem = anchorElem.parentElement
+    const scrollerElem = editor.getRootElement()
 
     const update = () => {
       editor.getEditorState().read(() => {
@@ -131,7 +133,7 @@ function FloatingLinkEditor({
         scrollerElem.removeEventListener('scroll', update)
       }
     }
-  }, [anchorElem.parentElement, editor, $updateLinkEditor])
+  }, [editor, $updateLinkEditor])
 
   useEffect(() => {
     return mergeRegister(

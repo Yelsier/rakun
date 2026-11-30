@@ -9,7 +9,7 @@ import {
 import { updateSingleRouteMap } from '@rakun-kit/core/api-utils'
 
 import { bootstrap } from './rakun.config'
-import { Counter, LinkSection, Page, PageSection } from './src/rakun'
+import { Counter, LinkSection, Page, PageSection, RichSection } from './src/rakun'
 
 const mongoUri = bootstrap.mongo?.MONGO_URI
 
@@ -158,6 +158,45 @@ const seed = async () => {
                 data: {
                   initial: 1,
                   _type: Counter.name,
+                },
+              },
+            },
+            {
+              name: RichSection.name,
+              value: {
+                type: 'new',
+                data: {
+                  _type: RichSection.name,
+                  title: 'Rich text demo',
+                  body: {
+                    root: {
+                      type: 'root',
+                      version: 1,
+                      direction: 'ltr',
+                      format: '',
+                      indent: 0,
+                      children: [
+                        {
+                          type: 'paragraph',
+                          version: 1,
+                          direction: 'ltr',
+                          format: '',
+                          indent: 0,
+                          children: [
+                            {
+                              type: 'text',
+                              version: 1,
+                              text: 'Edit this section in the manager to try the rich text editor.',
+                              detail: 0,
+                              format: 0,
+                              mode: 'normal',
+                              style: '',
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
                 },
               },
             },

@@ -18,6 +18,9 @@ Open `http://localhost:4200/`, `http://localhost:4200/about`, or
 `admin@example.com` / `admin123`. MongoDB defaults to
 `mongodb://127.0.0.1:27017/rakun_preview_bun`.
 
+To try the rich text editor, open **Pages → Home → Content** in the manager
+and edit **Rich text demo**. The Home page renders the saved module.
+
 The development revalidation token defaults to `preview-bun-token` and can be
 replaced with `RAKUN_REVALIDATE_TOKEN`.
 

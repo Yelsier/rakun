@@ -47,7 +47,7 @@ export function Editor({
   )
 
   return (
-    <div className="bg-background overflow-hidden rounded-lg border shadow w-full">
+    <div className="w-full overflow-hidden rounded-lg border bg-background shadow contain-[inline-size]">
       <LexicalComposer
         initialConfig={
           {
