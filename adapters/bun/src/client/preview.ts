@@ -1,0 +1,150 @@
+import { instrumentRakunBunModuleRoots, type RakunModuleMarker } from './module-instrumentation'
+
+const moduleSelector = '[data-rakun-module]'
+const inspectAttribute = 'data-rakun-preview-inspecting'
+
+const isVisibleRect = (rect: DOMRect): boolean =>
+  rect.width > 0 &&
+  rect.height > 0 &&
+  rect.bottom > 0 &&
+  rect.right > 0 &&
+  rect.top < innerHeight &&
+  rect.left < innerWidth
+
+const getModuleRects = (root: HTMLElement, index: number): DOMRect[] =>
+  Array.from(root.querySelectorAll(`${moduleSelector}[data-rakun-index="${index}"]`)).flatMap(
+    (element) => {
+      const rects = Array.from(element.getClientRects()).filter(isVisibleRect)
+      return rects.length
+        ? rects
+        : Array.from(element.children).flatMap((child) =>
+            Array.from(child.getClientRects()).filter(isVisibleRect)
+          )
+    }
+  )
+
+export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => void) | undefined => {
+  if (window.parent === window) return undefined
+
+  const root = document.querySelector<HTMLElement>('#rakun-root')
+  const payload = root?.querySelector('script[data-rakun-preview]')?.textContent
+  if (!root || !payload) return undefined
+
+  const modules = JSON.parse(payload) as RakunModuleMarker[]
+  const modulesByIndex = new Map(modules.map((entry) => [entry.index, entry]))
+  instrumentRakunBunModuleRoots(modules, root)
+
+  const parentOrigin = new URL(document.referrer || location.href).origin
+  const postToParent = (message: object) => window.parent.postMessage(message, parentOrigin)
+  const announceReady = () => postToParent({ type: 'rakun:preview:ready' })
+  const events = new AbortController()
+  const { signal } = events
+
+  const style = document.createElement('style')
+  style.textContent = `[${inspectAttribute}] ${moduleSelector} { cursor: pointer; }`
+  document.head.append(style)
+
+  const outline = document.createElement('div')
+  outline.setAttribute('data-rakun-preview-outline', '')
+  outline.setAttribute('aria-hidden', 'true')
+  outline.hidden = true
+  Object.assign(outline.style, {
+    position: 'fixed',
+    zIndex: '2147483647',
+    pointerEvents: 'none',
+    boxSizing: 'border-box',
+    border: '2px solid #2abb67',
+    background: 'rgba(42, 187, 103, 0.08)',
+    borderRadius: '6px',
+  })
+  document.body.append(outline)
+
+  let inspecting = false
+  let hoveredModule: RakunModuleMarker | undefined
+  const updateOutline = () => {
+    const rects = hoveredModule ? getModuleRects(root, hoveredModule.index) : []
+    outline.hidden = rects.length === 0
+    if (!rects.length) return
+
+    const left = Math.max(0, Math.min(...rects.map((rect) => rect.left)))
+    const top = Math.max(0, Math.min(...rects.map((rect) => rect.top)))
+    const right = Math.min(innerWidth, Math.max(...rects.map((rect) => rect.right)))
+    const bottom = Math.min(innerHeight, Math.max(...rects.map((rect) => rect.bottom)))
+    outline.style.left = `${left}px`
+    outline.style.top = `${top}px`
+    outline.style.width = `${right - left}px`
+    outline.style.height = `${bottom - top}px`
+  }
+  const clearOutline = () => {
+    hoveredModule = undefined
+    outline.hidden = true
+  }
+  const getModule = (target: EventTarget | null) => {
+    const index =
+      target instanceof Element
+        ? target.closest<HTMLElement>(moduleSelector)?.dataset.rakunIndex
+        : undefined
+    return index === undefined ? undefined : modulesByIndex.get(Number(index))
+  }
+
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (!inspecting) return
+      hoveredModule = getModule(event.target)
+      updateOutline()
+    },
+    { signal, capture: true }
+  )
+  document.addEventListener('mouseleave', clearOutline, { signal })
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (!inspecting) return
+      const entry = getModule(event.target)
+      if (!entry) return
+
+      event.preventDefault()
+      event.stopPropagation()
+      const { module, ...position } = entry
+      postToParent({
+        type: 'rakun:preview:select-module',
+        ...position,
+        moduleId: module._id,
+        moduleType: module._type,
+      })
+    },
+    { signal, capture: true }
+  )
+  window.addEventListener('scroll', updateOutline, { signal, capture: true })
+  window.addEventListener('resize', updateOutline, { signal })
+  window.addEventListener(
+    'message',
+    (event) => {
+      if (event.source !== window.parent || event.origin !== parentOrigin) return
+
+      const message = event.data as { type?: unknown; enabled?: unknown; href?: unknown } | null
+      if (message?.type === 'rakun:preview:inspect-mode' && typeof message.enabled === 'boolean') {
+        inspecting = message.enabled
+        root.toggleAttribute(inspectAttribute, inspecting)
+        if (!inspecting) clearOutline()
+      }
+      if (message?.type === 'rakun:preview:update' && typeof message.href === 'string') {
+        if (!URL.canParse(message.href, location.href)) return
+        const url = new URL(message.href, location.href)
+        if (url.origin !== location.origin) return
+        if (url.href === location.href) announceReady()
+        else navigate(url)
+      }
+    },
+    { signal }
+  )
+
+  announceReady()
+  return () => {
+    events.abort()
+    root.removeAttribute(inspectAttribute)
+    style.remove()
+    outline.remove()
+  }
+}

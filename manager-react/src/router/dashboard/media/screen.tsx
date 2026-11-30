@@ -3,7 +3,6 @@
 import type { Permission } from '@rakun-kit/core/client'
 
 import MediaLibrary from '@/components/media/MediaLibrary'
-import { ManagerMediaProvider } from '@/media'
 import UnauthorizedMessage from '@/components/unauthorized'
 import { useSession } from '@/state/session'
 
@@ -22,10 +21,8 @@ export function ManagerMediaLibraryScreen() {
   }
 
   return (
-    <ManagerMediaProvider renderPicker={() => null}>
-      <div className="flex min-h-0 flex-col max-lg:h-auto lg:h-full">
-        <MediaLibrary className="min-h-0 max-lg:flex-none lg:flex-1" />
-      </div>
-    </ManagerMediaProvider>
+    <div className="flex min-h-0 flex-col max-lg:h-auto lg:h-full">
+      <MediaLibrary className="min-h-0 max-lg:flex-none lg:flex-1" />
+    </div>
   )
 }

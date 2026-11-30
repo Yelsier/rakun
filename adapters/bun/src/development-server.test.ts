@@ -61,6 +61,7 @@ test('treats development routes as dynamic without loading or populating the rou
   const firstHtml = await first.text()
   expect(firstHtml).toContain('<p>1</p>')
   expect(firstHtml).toContain('data-rakun-devtools')
+  expect(firstHtml).not.toContain('data-rakun-preview')
   expect(firstHtml).toContain('<!--rakun-module-start:0--><p>1</p><!--rakun-module-end-->')
   expect(firstHtml).toContain('data-rakun-client-index="0"')
   expect(firstHtml.match(/data-rakun-page>/g)).toHaveLength(1)
@@ -86,5 +87,7 @@ test('treats development routes as dynamic without loading or populating the rou
   const preview = await application.fetch(
     new Request('http://localhost/?rakun_preview=development-test')
   )
-  expect(await preview.text()).not.toContain('data-rakun-devtools')
+  const previewHtml = await preview.text()
+  expect(previewHtml).toContain('data-rakun-preview')
+  expect(previewHtml).not.toContain('data-rakun-devtools')
 }, 10_000)

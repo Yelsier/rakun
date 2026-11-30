@@ -40,7 +40,9 @@ Manager preview is enabled for the same origin by default. Disable it with
 `manager: { preview: false }`, or configure `manager.preview.webBaseUrl` and
 `manager.preview.tokenParam` for a separate web host or custom query parameter.
 The Bun web handler resolves the preview token through Rakun's
-`web.previewPage` operation.
+`web.previewPage` operation. **Select module** in the manager preview highlights
+rendered modules on hover and opens their editing section on click. Inspection
+also works in production preview requests.
 
 ## Module rules
 

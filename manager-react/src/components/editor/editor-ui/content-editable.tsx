@@ -3,29 +3,15 @@ import { ContentEditable as LexicalContentEditable } from '@lexical/react/Lexica
 
 type Props = {
   placeholder: string
-  className?: string
-  placeholderClassName?: string
 }
 
-export function ContentEditable({
-  placeholder,
-  className,
-  placeholderClassName,
-}: Props): JSX.Element {
+export function ContentEditable({ placeholder }: Props): JSX.Element {
   return (
     <LexicalContentEditable
-      className={
-        className ??
-        `ContentEditable__root relative block min-h-72 min-h-full overflow-auto px-8 py-4 focus:outline-none`
-      }
+      className="ContentEditable__root relative block min-h-[min(18rem,40dvh)] max-h-[min(30rem,55dvh)] overflow-auto px-4 py-4 focus:outline-none sm:px-8"
       aria-placeholder={placeholder}
       placeholder={
-        <div
-          className={
-            placeholderClassName ??
-            `text-muted-foreground pointer-events-none absolute top-0 left-0 overflow-hidden px-8 py-[18px] text-ellipsis select-none`
-          }
-        >
+        <div className="pointer-events-none absolute inset-x-0 top-0 px-4 py-[18px] text-muted-foreground select-none sm:px-8">
           {placeholder}
         </div>
       }

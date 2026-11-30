@@ -57,7 +57,6 @@ const ToolbarScrollArea = ({ children }: { children: ReactNode }) => {
       const maxScrollLeft = scrollWidth - clientWidth
       const hasOverflow = maxScrollLeft > 1
 
-      element.dataset.overflow = hasOverflow ? 'true' : 'false'
       leftFade.classList.toggle(toolbarFadeVisibleClassName, scrollLeft > 1)
       rightFade.classList.toggle(
         toolbarFadeVisibleClassName,
@@ -83,11 +82,7 @@ const ToolbarScrollArea = ({ children }: { children: ReactNode }) => {
   return (
     <div className="sticky top-0 z-10 border-b bg-background">
       <div className="relative">
-        <div
-          ref={scrollRef}
-          data-overflow="false"
-          className="overflow-x-auto p-1 data-[overflow=true]:pb-4"
-        >
+        <div ref={scrollRef} className="overflow-x-auto p-1">
           <div
             ref={contentRef}
             className="vertical-align-middle flex w-max min-w-full items-center gap-2"
@@ -191,10 +186,7 @@ export function Plugins({
           contentEditable={
             <div className="">
               <div className="" ref={onRef}>
-                <ContentEditable
-                  placeholder={placeholder}
-                  className="ContentEditable__root relative block min-h-72 overflow-auto px-8 py-4 focus:outline-none"
-                />
+                <ContentEditable placeholder={placeholder} />
               </div>
             </div>
           }

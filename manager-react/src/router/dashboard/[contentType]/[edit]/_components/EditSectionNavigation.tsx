@@ -92,16 +92,6 @@ export const EditSectionNavigation = () => {
           } satisfies EditSection,
         ]
       : []),
-    ...(sections.hasIterables
-      ? [
-          {
-            icon: ScrollText,
-            label: t('contentEdit.tabContent'),
-            value: 'content',
-            hasError: tabErrors.content,
-          } satisfies EditSection,
-        ]
-      : []),
     ...(template.enabled
       ? [
           {
@@ -109,6 +99,16 @@ export const EditSectionNavigation = () => {
             label: t('contentEdit.tabTemplate'),
             value: 'template',
             hasError: tabErrors.template,
+          } satisfies EditSection,
+        ]
+      : []),
+    ...(sections.hasIterables
+      ? [
+          {
+            icon: ScrollText,
+            label: t('contentEdit.tabContent'),
+            value: 'content',
+            hasError: tabErrors.content,
           } satisfies EditSection,
         ]
       : []),
