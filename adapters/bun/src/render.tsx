@@ -5,6 +5,7 @@ import { getPageLayout } from '@rakun-kit/core/web'
 import { PageInfoProvider, getRakunBuiltinModuleComponent, runWithPageInfo } from '@rakun-kit/react'
 
 import { RakunPathnameProvider } from './browser'
+import type { RakunModuleMarker } from './client/module-instrumentation'
 import type {
   RakunBuildManifest,
   RakunBunDevtoolsModule,
@@ -81,7 +82,7 @@ const resolveComponent = (
   return { client: entry.client, Component }
 }
 
-const markDevtoolsModules = (html: string): string =>
+const markModuleBoundaries = (html: string): string =>
   html
     .replace(
       /<rakun-dev-boundary\b[^>]*data-rakun-index="(\d+)"[^>]*>/g,
@@ -93,15 +94,15 @@ const renderPageBody = async (
   page: PageOutput,
   path: string,
   registry: RakunServerModuleRegistry,
-  devtools: boolean
+  markModules: boolean
 ): Promise<{
   body: ReactNode
   clientProps: PageModule[]
-  devtoolsModules: RakunBunDevtoolsModule[]
+  markedModules: RakunBunDevtoolsModule[]
 }> => {
   const rendered: ReactNode[] = []
   const clientProps: PageModule[] = []
-  const devtoolsModules: RakunBunDevtoolsModule[] = []
+  const markedModules: RakunBunDevtoolsModule[] = []
 
   const renderModule = async (
     module: PageModule,
@@ -143,11 +144,11 @@ const renderPageBody = async (
         )
     }
 
-    if (!devtools) return renderedModule
-    devtoolsModules.push({ module, ...meta })
+    if (!markModules) return renderedModule
+    markedModules.push({ module, ...meta })
     return createElement(
       'rakun-dev-boundary',
-      { 'data-rakun-index': meta.index, key: `devtools:${key}` },
+      { 'data-rakun-index': meta.index, key: `module-boundary:${key}` },
       renderedModule
     )
   }
@@ -202,7 +203,7 @@ const renderPageBody = async (
       </RakunPathnameProvider>
     ),
     clientProps,
-    devtoolsModules,
+    markedModules,
   }
 }
 
@@ -285,6 +286,7 @@ export const renderRakunRoute = async ({
   registry,
   devtools = config.server.development,
   devtoolsPath = path,
+  preview = false,
 }: {
   config: Pick<ResolvedRakunBunConfig, 'server'> &
     Partial<Pick<ResolvedRakunBunConfig, 'apiBasePath' | 'manager'>>
@@ -295,6 +297,7 @@ export const renderRakunRoute = async ({
   registry: RakunServerModuleRegistry
   devtools?: boolean
   devtoolsPath?: string
+  preview?: boolean
 }): Promise<RenderedRoute> => {
   const assets = collectPageAssets(page, manifest)
 
@@ -315,11 +318,12 @@ export const renderRakunRoute = async ({
   return await runWithPageInfo(
     page.info,
     async () => {
-      const renderedPage = await renderPageBody(page, path, registry, devtools)
-      const renderedBodyHtml = devtools
-        ? markDevtoolsModules(await renderNode(renderedPage.body))
+      const markModules = devtools || preview
+      const renderedPage = await renderPageBody(page, path, registry, markModules)
+      const renderedBodyHtml = markModules
+        ? markModuleBoundaries(await renderNode(renderedPage.body))
         : await renderNode(renderedPage.body)
-      const bodyHtml = renderedPage.clientProps.length
+      const pageHtml = renderedPage.clientProps.length
         ? `${renderedBodyHtml}<script type="application/json" data-rakun-page>${serializeScriptValue(
             {
               info: page.info,
@@ -328,6 +332,17 @@ export const renderRakunRoute = async ({
             }
           )}</script>`
         : renderedBodyHtml
+      const previewModules: RakunModuleMarker[] | undefined = preview
+        ? renderedPage.markedModules.map(({ module, ...position }) => ({
+            ...position,
+            module: { _id: module._id, _type: module._type },
+          }))
+        : undefined
+      const bodyHtml = previewModules
+        ? `${pageHtml}<script type="application/json" data-rakun-preview>${serializeScriptValue(
+            previewModules
+          )}</script>`
+        : pageHtml
       const head = markHeadElements(await renderNode(<Fragment>{getSeoHead(page)}</Fragment>))
       const styles = assets.styles.map((href) => `<link rel="stylesheet" href="${href}">`).join('')
       const browserConfig = {
@@ -345,7 +360,7 @@ export const renderRakunRoute = async ({
       const documentId = getStringInfo(page.info, '_id')
       const devtoolsPayload: RakunBunDevtoolsPayload | undefined = devtools
         ? {
-            modules: renderedPage.devtoolsModules.sort((left, right) => left.index - right.index),
+            modules: renderedPage.markedModules.sort((left, right) => left.index - right.index),
             renderMode: page.renderMode,
             path: devtoolsPath,
             language: page.language?.code,

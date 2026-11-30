@@ -240,7 +240,7 @@ named, unassigned draft variant copy or create an independent draft copy.
 Routeable documents keep the live preview visible as the main editing surface
 and collapse the manager's global navigation when opened. Editors can reopen
 that navigation from the normal header control. On wide screens, fields and the
-available Info, Content, Template, SEO, layout, variant, and history sections
+available Info, Template, Content, SEO, layout, variant, and history sections
 live in a resizable sidebar with compact vertical navigation and a preview-first
 initial split. Content and Template expose their module tree in an overlay
 navigator so it can be used for selection and reordering without permanently
@@ -281,10 +281,11 @@ page.
 
 For a routeable content type with `iterator`, Content edits the `_iterator`
 modules unique to the current document. Template is enabled automatically and
-edits one shared composition for every document of that type. Both tabs offer
-the same configured iterator modules. The Template module picker additionally
-adds a built-in Content item at its root and inside blocks fields; it marks the
-exact position where the current document's Content modules are inserted.
+edits one shared composition for every document of that type. Its warning names
+the affected content type. Both tabs offer the same configured iterator modules.
+The Template module picker also adds a built-in Content item at its root and
+inside blocks fields. This item marks where the current document's Content
+modules are inserted.
 
 Template changes require the content type's `updateAny` permission and are
 saved with optimistic revision checks. Preview includes unsaved changes from

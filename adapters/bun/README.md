@@ -275,9 +275,9 @@ layout/template/content modules, highlights their wrapper-free DOM roots, and
 inspects the props received by each module. **Refresh data** clears prefetched
 pages in the browser and fetches the current route again, keeping the scroll
 position. It follows client-side Bun
-navigation and reload updates. Manager preview pages keep their dedicated
-inspection flow and do not mount this toolbar. Production output contains
-neither the toolbar bundle nor its instrumentation markers.
+navigation and reload updates. Manager preview pages use **Select module** to
+highlight modules and open their editing section. Public production pages omit
+the development toolbar and module markers.
 
 `rakun-bun build` displays the current phase and elapsed time while it loads
 configuration, bundles code, renders static routes, creates the production

@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 6
+export const MANAGER_CATALOG_VERSION = 7
 
 export const managerMessages = {
   'brand.name': { defaultMessage: 'Rakun' },
@@ -762,7 +762,9 @@ export const managerMessages = {
     defaultMessage: 'Could not save the shared template',
   },
   'contentEdit.sharedTemplateWarning': {
-    defaultMessage: 'This template is shared. Changes made here apply to all content of this type.',
+    defaultMessage:
+      'This template is shared. Changes made here apply to all content of this type ({contentType}).',
+    params: { contentType: 'string' },
   },
   'contentEdit.saveAsDraft': { defaultMessage: 'Save copy as draft' },
   'contentEdit.saveAsVariant': { defaultMessage: 'Save copy as variant' },

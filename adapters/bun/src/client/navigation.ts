@@ -1,5 +1,6 @@
 import type { RakunBunDevtoolsPayload } from '../types'
 import { dispatchRakunPathnameChange, unmountRakunClientRoots } from './events'
+import { mountRakunPreviewBridge } from './preview'
 
 type PageAssets = {
   clientModules: string[]
@@ -168,10 +169,12 @@ const navigate = async (url: URL, replace = false, refresh = false): Promise<voi
     return
   }
 
+  unmountPreviewBridge?.()
   unmountRakunClientRoots()
   root.innerHTML = payload.html
   applyHead(payload.head)
   history[replace ? 'replaceState' : 'pushState']({}, '', url)
+  unmountPreviewBridge = mountRakunPreviewBridge(refreshPreview)
   dispatchRakunPathnameChange()
   await loadClientModules(payload.assets)
   if (config.dev) {
@@ -183,6 +186,11 @@ const navigate = async (url: URL, replace = false, refresh = false): Promise<voi
   }
   if (!refresh) scrollTo({ top: 0 })
 }
+
+const refreshPreview = (url: URL) => {
+  void navigate(url, true, true).catch(() => location.replace(url))
+}
+let unmountPreviewBridge = mountRakunPreviewBridge(refreshPreview)
 
 addEventListener('rakun:devtools:refresh', (event) => {
   const { resolve, reject } = (

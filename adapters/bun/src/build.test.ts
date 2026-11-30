@@ -254,6 +254,7 @@ test('builds server/client graphs and a static route', async () => {
   expect(responseHtml).toMatch(/id="_rakun-[^"]+"/)
   expect(responseHtml).toContain('"reloadBasePaths":["/api"')
   expect(responseHtml).not.toContain('data-rakun-devtools')
+  expect(responseHtml).not.toContain('data-rakun-preview')
   expect(responseHtml).not.toContain('rakun-module-start:')
   expect(responseHtml.indexOf('<meta charset="utf-8"')).toBeLessThan(
     responseHtml.indexOf('<meta name="shell"')
@@ -273,7 +274,27 @@ test('builds server/client graphs and a static route', async () => {
     new Request('http://localhost/?rakun_preview=test-token')
   )
   expect(previewResponse.headers.get('cache-control')).toBe('no-store')
-  expect(await previewResponse.text()).toContain('<h1>Preview value</h1>')
+  const previewHtml = await previewResponse.text()
+  expect(previewHtml).toContain(
+    '<!--rakun-module-start:0--><h1>Preview value</h1><!--rakun-module-end-->'
+  )
+  const previewModules = JSON.parse(
+    previewHtml.match(/<script type="application\/json" data-rakun-preview>(.*?)<\/script>/)?.[1] ??
+      'null'
+  )
+  expect(previewModules).toEqual([
+    {
+      entryType: 'content',
+      index: 0,
+      layoutIndex: 0,
+      moduleIndex: 0,
+      module: { _id: 'preview', _type: 'Hero' },
+    },
+  ])
+  const previewFlight = await application.fetch(
+    new Request('http://localhost/_rakun/rsc/?rakun_preview=test-token')
+  )
+  expect((await previewFlight.json()).html).toContain('data-rakun-preview')
 
   const notFoundResponse = await application.fetch(new Request('http://localhost/missing'))
   expect(notFoundResponse.status).toBe(404)

@@ -507,7 +507,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
     'Elige el schema que describa la entidad principal de esta página.\n\nProduct: un producto que se puede comprar, con su oferta y valoración.\nArticle: contenido editorial, noticias, guías o artículos de blog.\nOrganization: la empresa u organización responsable del sitio.\nWebSite: el propio sitio web; normalmente se añade en un template global.\nBreadcrumbList: la jerarquía de la página representada como migas de pan.\nCustom: un objeto o grafo avanzado de schema.org no cubierto por los formularios tipados.',
   'contentEdit.couldNotSaveTemplate': 'No se pudo guardar el template compartido',
   'contentEdit.sharedTemplateWarning':
-    'Este template es compartido. Los cambios que hagas aquí se aplicarán a todos los contenidos de este tipo.',
+    'Este template es compartido. Los cambios que hagas aquí se aplicarán a todos los contenidos de este tipo ({contentType}).',
   'contentEdit.saveAsDraft': 'Guardar copia como borrador',
   'contentEdit.saveAsVariant': 'Guardar copia como variante',
   'contentEdit.saveOptions': 'Opciones de guardado',

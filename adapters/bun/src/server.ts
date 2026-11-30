@@ -476,14 +476,16 @@ export class RakunBunApplication {
 
   private async renderPath(path: string, input: PageInput = { path }): Promise<RenderedRoute> {
     const page = await this.web.getPage(input)
+    const preview = Boolean(getPreviewToken(this.config, input))
     return await renderRakunRoute({
       config: this.config,
       manifest: this.getManifest(),
       page,
       path,
       document: this.document,
-      devtools: this.config.server.development && !getPreviewToken(this.config, input),
+      devtools: this.config.server.development && !preview,
       devtoolsPath: `${path}${input.search ?? ''}`,
+      preview,
       registry: this.registry,
     })
   }
