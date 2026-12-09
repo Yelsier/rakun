@@ -1,7 +1,5 @@
 import type ContentType from "./ContentType";
 import type { AnyField } from "./fields/Field";
-import { relationField } from "./fields/Relation";
-import { TemplateContent } from "../internal-content-types/TemplateContent";
 import { getRakunBootstrapOptions } from "../bootstrapState";
 import { ITERATOR_FIELD_NAME } from "./systemFields";
 
@@ -140,23 +138,10 @@ const removeSchemaFromField = (
   ) {
     return {
       ...base,
-      fields: [
-        ...field.fields.map((entry: { name: string; field: AnyField }) => ({
-          name: entry.name,
-          field: removeSchemaFromField(entry.field, templateEditor),
-        })),
-        ...(templateEditor
-          ? [
-              {
-                name: TemplateContent.name,
-                field: removeSchemaFromField(
-                  relationField(TemplateContent, "new"),
-                  true,
-                ),
-              },
-            ]
-          : []),
-      ],
+      fields: field.fields.map((entry: { name: string; field: AnyField }) => ({
+        name: entry.name,
+        field: removeSchemaFromField(entry.field, templateEditor),
+      })),
     };
   }
 

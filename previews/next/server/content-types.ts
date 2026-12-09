@@ -88,7 +88,9 @@ export const UseCaseLayoutWithInfo = new ContentType({
     asideEyebrow: f.string().optional(),
     asideTitle: f.string().required(),
     asideBody: f.string().type('Textarea').optional(),
-    blocks: f.blocks([]).optional(),
+    blocks: f.blocks([
+      { name: UseCaseContent.name, field: f.relation(UseCaseContent, 'new') },
+    ]).optional(),
   },
 }).hideFromManager()
 

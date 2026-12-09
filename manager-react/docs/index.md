@@ -283,9 +283,14 @@ For a routeable content type with `iterator`, Content edits the `_iterator`
 modules unique to the current document. Template is enabled automatically and
 edits one shared composition for every document of that type. Its warning names
 the affected content type. Both tabs offer the same configured iterator modules.
-The Template module picker also adds a built-in Content item at its root and
-inside blocks fields. This item marks where the current document's Content
-modules are inserted.
+Templates contain ordinary modules only. Content displays them as locked,
+collapsed cards. One Add module button appends a page module; drag any card,
+including locked shared modules, to place it anywhere. Shared modules cannot
+be edited or deleted from Content. Their page-specific order is stored in
+`_templateOrder`, including on pages with no own modules. Their stable `uid` anchors page
+modules through `templateBefore`; if a shared module is deleted, content
+anchored to it moves to the end. Shared values remain in Template; its order is the default for pages without an override.
+Slot-based data must be migrated before using this editor; see the core manual.
 
 Template changes require the content type's `updateAny` permission and are
 saved with optimistic revision checks. Preview includes unsaved changes from

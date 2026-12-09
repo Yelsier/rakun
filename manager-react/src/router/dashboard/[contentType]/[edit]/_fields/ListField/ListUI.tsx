@@ -5,6 +5,7 @@ import {
   ChevronsUpDown,
   Eye,
   GripVertical,
+  Lock,
   MoreVertical,
   Plus,
   Save,
@@ -12,17 +13,23 @@ import {
   Unlink,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   EncodedRelationField,
   IteratorItemVisibilityCondition,
   ListFieldValueItem,
   RelationFieldValue,
 } from '@rakun-kit/core/client'
-import { isIteratorItemVisible } from '@rakun-kit/core/client'
+import {
+  composeTemplateModules,
+  getTemplateModuleKey,
+  isIteratorItemVisible,
+} from '@rakun-kit/core/client'
 import { toast } from 'sonner'
 
 import type { ListPropsRef } from '.'
+import { TemplateModulesContext, TemplateOrderContext } from './templateModules'
+import { getContentModuleOrder } from './templateModuleOrder'
 import { fieldsMap, type FieldRef } from '../../ContentTypeEdit'
 import { type FieldValue, useFieldValues } from '../shared'
 import { useConditionFieldState } from '../shared/condition-state'
@@ -69,6 +76,8 @@ import { useSession } from '@/state/session'
 import { getEncodedContentPermissions } from '@/state/permissions'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
+
+const EMPTY_TEMPLATE_MODULES: ListFieldValueItem<FieldValue>[] = []
 
 type ListFieldValues = (ListFieldValueItem<FieldValue> & { uid: string })[]
 
@@ -227,6 +236,22 @@ AddListButtons.displayName = 'AddListButtons'
 
 const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
   const t = useTranslations()
+  const templateContext = useContext(TemplateModulesContext)
+  const templateOrder = useContext(TemplateOrderContext)
+  const sharedModules =
+    templateContext?.fieldId === id ? templateContext.modules : EMPTY_TEMPLATE_MODULES
+  const lockedModules = useMemo(
+    () =>
+      sharedModules.map((module, index) => ({
+        ...module,
+        uid: `template:${getTemplateModuleKey(module, index)}`,
+      })),
+    [sharedModules]
+  )
+  const isLocked = useCallback(
+    (item: ListFieldValues[number]) => lockedModules.some((module) => module.uid === item.uid),
+    [lockedModules]
+  )
   const refs = useRef<Record<string, FieldRef | null>>({})
   const valueRef = useRef<ListFieldValues>([])
   const [addedModuleUid, setAddedModuleUid] = useState<string | null>(null)
@@ -273,7 +298,11 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
   // Keep valueRef ordered ahead of React during DOM-first nav reorders. Same
   // membership refreshes payloads without resetting that optimistic order.
   valueRef.current = reconcileListValueRef(valueRef.current, value)
-  const listItems = valueRef.current
+  const listItems = composeTemplateModules(
+    sharedModules,
+    valueRef.current,
+    templateOrder?.order
+  ).map((entry) => (entry.source === 'template' ? lockedModules[entry.index] : entry.module))
 
   useEffect(() => {
     if (!addedModuleUid) return
@@ -348,12 +377,10 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
   )
 
   const getCurrentListState = useCallback(
-    () =>
+    (): ListFieldValues =>
       valueRef.current.map((item) => ({
-        name: item.name,
+        ...item,
         value: getItemStateValue(item),
-        uid: item.uid,
-        visibleWhen: item.visibleWhen,
       })),
     [getItemStateValue]
   )
@@ -374,10 +401,9 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
         const nestedValue = refs.current[field.uid]?.getValue()
 
         return {
-          name: field.name,
+          ...field,
           value:
             nestedValue === undefined ? getItemFallbackValue(field) : (nestedValue as FieldValue),
-          visibleWhen: field.visibleWhen,
         }
       })
       .filter((v) => v.value !== undefined && v.value !== null && v.value !== '')
@@ -387,27 +413,38 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
     if (!getState()) return getState()
 
     return valueRef.current.map((field) => ({
-      name: field.name,
+      ...field,
       value: getItemStateValue(field),
-      uid: field.uid,
-      visibleWhen: field.visibleWhen,
     }))
   }
 
   const handleSort = useCallback(
     (items: ListFieldValues) => {
+      if (sharedModules.length) {
+        const next = getContentModuleOrder(
+          items,
+          lockedModules.map((item) => item.uid)
+        )
+        if (!next) return
+        const updated = next.map((item) => ({ ...item, value: getItemStateValue(item) }))
+        valueRef.current = updated
+        onValueChange(updated)
+        templateOrder?.onOrderChange(
+          items.filter(isLocked).map((item) => item.uid.slice('template:'.length)),
+          updated
+        )
+        return
+      }
       // Reorder only — keep existing value refs so we don't walk every nested
       // module form via getState() just to change order.
       const next = items.map((item) => ({
-        name: item.name,
+        ...item,
         value: item.value,
-        uid: item.uid,
-        visibleWhen: item.visibleWhen,
       }))
       valueRef.current = next
       onValueChange(next)
     },
-    [onValueChange]
+    [onValueChange, sharedModules, lockedModules, templateOrder, isLocked, getItemStateValue]
   )
 
   useEffect(() => {
@@ -416,6 +453,15 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
     const onReorder = (event: Event) => {
       const detail = (event as CustomEvent<ReorderModulesDetail>).detail
       if (!detail || detail.fieldId !== id) return
+
+      if (sharedModules.length) {
+        const byUid = new Map(listItems.map((item) => [item.uid, item]))
+        const next = detail.orderedUids
+          .map((uid) => byUid.get(uid))
+          .filter((item): item is ListFieldValues[number] => item !== undefined)
+        if (next.length === listItems.length) handleSort(next)
+        return
+      }
 
       const byUid = new Map(valueRef.current.map((item) => [item.uid, item]))
       const next = detail.orderedUids
@@ -449,7 +495,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
       window.clearTimeout(commitTimer)
       window.removeEventListener(REORDER_MODULES_EVENT, onReorder)
     }
-  }, [id, onValueChange])
+  }, [id, onValueChange, sharedModules, handleSort, listItems])
 
   const handleDelete = useCallback(
     (uid: string) => {
@@ -457,10 +503,8 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
         value
           .filter((item) => item.uid !== uid)
           .map((item) => ({
-            name: item.name,
+            ...item,
             value: getItemStateValue(item),
-            uid: item.uid,
-            visibleWhen: item.visibleWhen,
           }))
       )
       delete refs.current[uid]
@@ -471,7 +515,6 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
   const handleAddItem = useCallback(
     (fieldName: string, initialValue?: FieldValue) => {
       const uid = crypto.randomUUID()
-
       setAddedModuleUid(uid)
       onValueChange([
         ...getCurrentListState(),
@@ -552,10 +595,8 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
           getCurrentListState().map((currentItem) =>
             currentItem.uid === item.uid
               ? {
-                  name: currentItem.name,
+                  ...currentItem,
                   value: existingValue as FieldValue,
-                  uid: currentItem.uid,
-                  visibleWhen: currentItem.visibleWhen,
                 }
               : currentItem
           )
@@ -631,10 +672,8 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
           getCurrentListState().map((currentItem) =>
             currentItem.uid === item.uid
               ? {
-                  name: currentItem.name,
+                  ...currentItem,
                   value: newValue as FieldValue,
-                  uid: currentItem.uid,
-                  visibleWhen: currentItem.visibleWhen,
                 }
               : currentItem
           )
@@ -669,10 +708,8 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
   useEffect(() => {
     onValueChange(
       valueRef.current.map((item) => ({
-        name: item.name,
+        ...item,
         value: getItemStateValue(item),
-        uid: item.uid,
-        visibleWhen: item.visibleWhen,
       }))
     )
   }, [language.code])
@@ -744,6 +781,42 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                   conditionFieldState?.fieldState ?? {}
                 )
                 const showIteratorChrome = props.config.ui === 'Iterator'
+
+                if (isLocked(item)) {
+                  return (
+                    <SortableItem key={item.uid} value={item.uid} asChild>
+                      <Card
+                        className="w-full py-3"
+                        tabIndex={-1}
+                        data-rakun-manager-list-field-id={id}
+                        data-rakun-manager-list-item-uid={item.uid}
+                        data-rakun-manager-module-item=""
+                        data-rakun-manager-module-locked=""
+                        data-rakun-manager-module-navigation-id={`${id}.${item.uid}`}
+                        data-rakun-manager-module-title={moduleTitle}
+                      >
+                        <CardHeader className="flex flex-row items-center gap-2">
+                          <SortableItemHandle asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 shrink-0"
+                              aria-label={t('modules.reorder')}
+                            >
+                              <GripVertical className="size-4" />
+                            </Button>
+                          </SortableItemHandle>
+                          <Lock
+                            className="size-4 text-muted-foreground"
+                            aria-label={t('modules.templateLocked')}
+                          />
+                          <CardTitle className="min-w-0 flex-1 truncate">{moduleTitle}</CardTitle>
+                          <Badge variant="secondary">{t('contentEdit.tabTemplate')}</Badge>
+                        </CardHeader>
+                      </Card>
+                    </SortableItem>
+                  )
+                }
 
                 return (
                   <SortableItem key={item.uid} value={item.uid} asChild>
@@ -902,7 +975,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                                   id={`${id}.${item.uid}.${fieldConfig.name}`}
                                   ref={setRef(item.uid)}
                                   collapsible
-                                  defaultData={listItems[i]?.value}
+                                  defaultData={item.value}
                                   parentContentType={props.parentContentType}
                                   {...fieldConfig.field}
                                 />

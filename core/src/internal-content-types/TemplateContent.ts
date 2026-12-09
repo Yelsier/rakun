@@ -1,6 +1,6 @@
 import ContentType from "../lib/ContentType";
 
-/** Marker inserted in a shared template where document content is rendered. */
+/** @deprecated Legacy migration marker. No longer available in template pickers. */
 export const TemplateContent = new ContentType({
   name: "TemplateContent",
   fields: {},

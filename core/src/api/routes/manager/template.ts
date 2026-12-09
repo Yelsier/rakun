@@ -14,7 +14,6 @@ import { DbErrorConflict } from "../../../orm/dbService";
 import type { RakunRequestContext } from "../../context";
 import {
   ContentTemplateValidationError,
-  createTemplateContentSlot,
   getContentTemplate,
   saveContentTemplate,
 } from "../../utils/contentTemplate";
@@ -83,7 +82,7 @@ export const templateGetHandler = async ({
   return {
     enabled: true,
     configured: template.configured,
-    modules: template.modules ?? [createTemplateContentSlot()],
+    modules: template.modules ?? [],
     revision: template.revision,
     canUpdate: canUpdateTemplate(contentType, ctx),
   };

@@ -18,6 +18,7 @@ import {
   ITERATOR_FIELD_NAME,
   SEO_FIELD_NAME,
   TEMPLATE_FIELD_NAME,
+  TEMPLATE_ORDER_FIELD_NAME,
 } from "./systemFields";
 import { isNeverOptional } from "./utils/isNeverOptional";
 import type { DBService } from "../orm/dbService";
@@ -225,6 +226,7 @@ type BaseMetadata<N extends string> = {
   _visibilityBeforeTrash?: Exclude<DocumentVisibility, "trash">;
   _trashed?: boolean;
   _revision?: number;
+  [TEMPLATE_ORDER_FIELD_NAME]?: string[];
   [LOCALE_VARIANT_GROUP_FIELD]?: string;
   [LOCALE_VARIANT_NAME_FIELD]?: string;
   [LOCALE_VARIANT_ROLE_FIELD]?: z.infer<typeof LocaleVariantRole>;
@@ -352,6 +354,7 @@ const baseMetadataSchema = {
   _visibilityBeforeTrash: DocumentVisibilityBeforeTrash.optional(),
   _trashed: z.boolean().optional(),
   _revision: z.number().optional(),
+  [TEMPLATE_ORDER_FIELD_NAME]: z.array(z.string().min(1)).optional(),
   [LOCALE_VARIANT_GROUP_FIELD]: z.string().optional(),
   [LOCALE_VARIANT_NAME_FIELD]: z.string().trim().min(1).max(120).optional(),
   [LOCALE_VARIANT_ROLE_FIELD]: LocaleVariantRole.optional(),
@@ -721,6 +724,10 @@ export default class ContentType<
       throw new Error(
         `Field ${SEO_FIELD_NAME} is reserved. SEO is added automatically for routeable content types.`,
       );
+    }
+
+    if (TEMPLATE_ORDER_FIELD_NAME in fields) {
+      throw new Error(`Field ${TEMPLATE_ORDER_FIELD_NAME} is reserved for page template ordering.`);
     }
 
     if (TEMPLATE_FIELD_NAME in fields) {

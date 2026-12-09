@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  ContentTemplate,
-  TemplateContent,
-} from "../../internal-content-types";
+import { ContentTemplate, TemplateContent } from "../../internal-content-types";
 import ContentType from "../../lib/ContentType";
 import { Fields } from "../../lib/fields";
 import {
@@ -14,7 +11,6 @@ import { ITERATOR_FIELD_NAME } from "../../lib/systemFields";
 import type { DBService } from "../../orm/dbService";
 import {
   applyContentTemplate,
-  createTemplateContentSlot,
   getContentTemplate,
   saveContentTemplate,
   validateContentTemplate,
@@ -49,7 +45,10 @@ const UseCase = new ContentType({
   ],
 }).enableTemplate();
 
-const inline = (contentType: ContentType, data: Record<string, unknown> = {}) => ({
+const inline = (
+  contentType: ContentType,
+  data: Record<string, unknown> = {}
+) => ({
   name: contentType.name,
   value: {
     type: "new" as const,
@@ -58,11 +57,14 @@ const inline = (contentType: ContentType, data: Record<string, unknown> = {}) =>
 });
 
 const nestedTemplate = () => [
-  inline(Hero, { title: "Shared hero" }),
-  inline(LayoutWithInfo, {
-    info: "Shared aside",
-    blocks: [createTemplateContentSlot()],
-  }),
+  { ...inline(Hero, { title: "Shared hero" }), uid: "hero" },
+  {
+    ...inline(LayoutWithInfo, {
+      info: "Shared aside",
+      blocks: [],
+    }),
+    uid: "layout",
+  },
 ];
 
 const createFakeDb = () => {
@@ -78,8 +80,11 @@ const createFakeDb = () => {
 
   const db = {
     find: async (contentType: ContentType) =>
-      contentType.name === ContentTemplate.name ? template ?? null : null,
-    create: async (_contentType: ContentType, data: Record<string, unknown>) => {
+      contentType.name === ContentTemplate.name ? (template ?? null) : null,
+    create: async (
+      _contentType: ContentType,
+      data: Record<string, unknown>
+    ) => {
       template = {
         _id: "template",
         _type: ContentTemplate.name,
@@ -92,7 +97,7 @@ const createFakeDb = () => {
     update: async (
       _contentType: ContentType,
       _id: string,
-      data: Record<string, unknown>,
+      data: Record<string, unknown>
     ) => {
       template = { ...template!, ...data };
       return template;
@@ -112,57 +117,67 @@ describe("content template", () => {
           value: { publishedAt },
         },
       ],
-      [],
+      []
     ) as Array<{ value: { publishedAt: Date } }>;
 
     expect(assembled[0]?.value.publishedAt).toBe(publishedAt);
   });
 
-  it("adds Content to the root picker and nested blocks pickers", () => {
+  it("does not offer Content in root or nested template pickers", () => {
     const encoded = encodeContentTypeForManager(UseCase);
     const templateField = encoded.templateField as {
       fields: Array<{
         name: string;
         field: {
           contentType?: {
-            fields: Record<
-              string,
-              { fields?: Array<{ name: string }> }
-            >;
+            fields: Record<string, { fields?: Array<{ name: string }> }>;
           };
         };
       }>;
     };
 
-    expect(templateField.fields.map((entry) => entry.name)).toContain(
-      TemplateContent.name,
+    expect(templateField.fields.map((entry) => entry.name)).not.toContain(
+      TemplateContent.name
     );
     const wrapper = templateField.fields.find(
-      (entry) => entry.name === LayoutWithInfo.name,
+      (entry) => entry.name === LayoutWithInfo.name
     );
     expect(
       wrapper?.field.contentType?.fields.blocks?.fields?.map(
-        (entry) => entry.name,
-      ),
-    ).toContain(TemplateContent.name);
+        (entry) => entry.name
+      )
+    ).not.toContain(TemplateContent.name);
   });
 
-  it("accepts one Content slot inside an otherwise empty blocks field", () => {
+  it("accepts templates containing only ordinary modules", () => {
     expect(validateContentTemplate(UseCase, nestedTemplate())).toEqual(
-      nestedTemplate(),
+      nestedTemplate()
     );
   });
 
-  it("requires exactly one Content slot", () => {
-    expect(() => validateContentTemplate(UseCase, [inline(Hero)])).toThrow(
-      "exactly one Content slot",
-    );
+  it("accepts empty templates and rejects legacy Content slots and duplicate identities", () => {
+    expect(validateContentTemplate(UseCase, [])).toEqual([]);
     expect(() =>
       validateContentTemplate(UseCase, [
-        createTemplateContentSlot(),
-        createTemplateContentSlot(),
-      ]),
-    ).toThrow("exactly one Content slot");
+        {
+          name: TemplateContent.name,
+          value: { type: "new", data: { _type: TemplateContent.name } },
+        },
+      ])
+    ).toThrow();
+    expect(() =>
+      validateContentTemplate(UseCase, [
+        nestedTemplate()[0],
+        nestedTemplate()[0],
+      ])
+    ).toThrow("unique");
+  });
+
+  it("keeps stable identities across saves and reorders", () => {
+    const modules = validateContentTemplate(UseCase, nestedTemplate());
+    expect(validateContentTemplate(UseCase, modules.toReversed())).toEqual(
+      modules.toReversed()
+    );
   });
 
   it("persists revisions without materializing the template into documents", async () => {
@@ -186,18 +201,83 @@ describe("content template", () => {
         db,
         expectedRevision: 0,
         modules: nestedTemplate(),
-      }),
+      })
     ).rejects.toThrow("modified by another user");
   });
 
-  it("expands Content at its nested position", () => {
-    const body = inline(Body, { body: "Unique body" });
-    const assembled = applyContentTemplate(nestedTemplate(), [body]);
-    const wrapper = assembled[1] as {
-      value: { data: { blocks: unknown[] } };
-    };
+  it("preserves page module anchors through content validation", () => {
+    const modules = [
+      {
+        ...inline(Body, { body: "Page body" }),
+        uid: "page-module",
+        templateBefore: "hero",
+      },
+    ];
+    const parsed = UseCase.getInputSchema().parse({
+      _type: UseCase.name,
+      title: "Page",
+      [ITERATOR_FIELD_NAME]: modules,
+    });
+    expect(parsed[ITERATOR_FIELD_NAME]).toEqual(modules);
+  });
 
-    expect(wrapper.value.data.blocks).toEqual([body]);
+  it("does not reuse deleted shared identities for new API modules", async () => {
+    const db = createFakeDb();
+    const first = await saveContentTemplate({
+      contentType: UseCase,
+      db,
+      modules: [inline(Hero, { title: "First" })],
+    });
+    const second = await saveContentTemplate({
+      contentType: UseCase,
+      db,
+      expectedRevision: first.revision,
+      modules: [inline(Hero, { title: "Replacement" })],
+    });
+
+    expect((first.modules?.[0] as { uid: string }).uid).not.toBe(
+      (second.modules?.[0] as { uid: string }).uid
+    );
+  });
+
+  it("interleaves document modules before, between and after shared modules", () => {
+    const before = {
+      ...inline(Body, { body: "Before" }),
+      templateBefore: "hero",
+    };
+    const between = {
+      ...inline(Body, { body: "Between" }),
+      templateBefore: "layout",
+    };
+    const after = inline(Body, { body: "After" });
+    const template = nestedTemplate();
+    expect(applyContentTemplate(template, [before, between, after])).toEqual([
+      before,
+      template[0],
+      between,
+      template[1],
+      after,
+    ]);
+    expect(
+      applyContentTemplate(template.slice(0, 1), [between, after])
+    ).toEqual([template[0], between, after]);
+  });
+
+  it("persists a page-specific shared order without copying shared values", () => {
+    const template = nestedTemplate();
+    const body = { ...inline(Body, { body: "Page body" }), templateBefore: "hero" };
+    const input = UseCase.getInputSchema().parse({
+      _type: UseCase.name, title: "Page", _templateOrder: ["layout", "hero"],
+      [ITERATOR_FIELD_NAME]: [body],
+    });
+    expect(input._templateOrder).toEqual(["layout", "hero"]);
+    expect(applyContentTemplate(template, [body], input._templateOrder)).toEqual([
+      template[1], body, template[0],
+    ]);
+    expect(applyContentTemplate(template, [], ["missing", "layout", "layout"])).toEqual([
+      template[1], template[0],
+    ]);
+    expect(input[ITERATOR_FIELD_NAME]).toEqual([body]);
   });
 
   it("keeps shared module bindings scoped to the current document", async () => {
@@ -214,7 +294,6 @@ describe("content template", () => {
           },
         },
       }),
-      createTemplateContentSlot(),
     ];
     const document = {
       _type: UseCase.name,

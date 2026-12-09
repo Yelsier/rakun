@@ -21,6 +21,16 @@ Open `http://localhost:4200/`, `http://localhost:4200/about`, or
 To try the rich text editor, open **Pages → Home → Content** in the manager
 and edit **Rich text demo**. The Home page renders the saved module.
 
+The shared Template contains a header and footer. Open **Pages → Home → Content**
+to see them as locked, collapsed cards. Add modules with the single button at
+the end, then drag any card (including the locked ones) to reorder this page. Edit the shared modules in **Template**; the About page uses the
+same template.
+
+For an existing preview database, migrate legacy Content slots first using the
+repository's `migrate:template-content` command. Then run
+`bun run preview:bun:seed-template` to add the demo to an empty template without
+resetting page content. This leaves an existing nonempty template untouched.
+
 The development revalidation token defaults to `preview-bun-token` and can be
 replaced with `RAKUN_REVALIDATE_TOKEN`.
 

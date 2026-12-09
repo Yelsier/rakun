@@ -39,6 +39,19 @@ export const RichSection = new ContentType({
   listFields: ['title'],
 })
 
+export const TemplateSection = new ContentType({
+  name: 'TemplateSection',
+  modulePicker: {
+    title: 'previewBun.modules.templateSection.title',
+    description: 'previewBun.modules.templateSection.description',
+    icon: 'LockKeyhole',
+  },
+  fields: {
+    placement: f.select(['header', 'footer']).required(),
+  },
+  listFields: ['placement'],
+})
+
 export const Page = new ContentType({
   name: 'Page',
   permissions: 'Page',
@@ -56,6 +69,7 @@ export const Page = new ContentType({
     { contentType: Counter, type: 'new' },
     { contentType: LinkSection, type: 'new' },
     { contentType: RichSection, type: 'new' },
+    { contentType: TemplateSection, type: 'new' },
   ],
   listFields: ['title', 'slug'],
   uniques: [['slug']],
@@ -67,6 +81,7 @@ export const keyedContentTypes = {
   Page,
   PageSection,
   RichSection,
+  TemplateSection,
 }
 
 export type Props<T extends keyof typeof keyedContentTypes> = DataFront<

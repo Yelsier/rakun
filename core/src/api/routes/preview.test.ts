@@ -16,7 +16,6 @@ import {
   RouteMap,
   RouteSettings,
   Seo,
-  TemplateContent,
 } from "../../internal-content-types";
 import ContentType from "../../lib/ContentType";
 import { ADMIN_ROLE_NAME } from "../../lib/ManagerRolePolicy";
@@ -25,11 +24,7 @@ import { Fields } from "../../lib/fields";
 import { createLogger } from "../../lib/Logger";
 import { encodeContentTypeForManager } from "../../lib/Registry";
 import { ITERATOR_FIELD_NAME, SEO_FIELD_NAME } from "../../lib/systemFields";
-import {
-  closeDatabase,
-  createMongoService,
-  getMongoService,
-} from "../../orm";
+import { closeDatabase, createMongoService, getMongoService } from "../../orm";
 import { getPageContentModules } from "../../web/page";
 import type { RakunRequestContext } from "../context";
 import { createPreviewHandler } from "./manager/preview/create";
@@ -253,11 +248,15 @@ describe.serial("preview", () => {
     expect(managerContentType.hasTemplate).toBe(true);
     expect(managerContentType.hasSeo).toBe(true);
     expect(
-      (managerContentType.templateField as {
-        fields: Array<{ name: string }>;
-      }).fields.map((entry) => entry.name),
-    ).toEqual([PreviewModule.name, TemplateContent.name]);
-    expect((encoded as Record<string, unknown>)[SEO_FIELD_NAME]).toBeUndefined();
+      (
+        managerContentType.templateField as {
+          fields: Array<{ name: string }>;
+        }
+      ).fields.map((entry) => entry.name)
+    ).toEqual([PreviewModule.name]);
+    expect(
+      (encoded as Record<string, unknown>)[SEO_FIELD_NAME]
+    ).toBeUndefined();
   });
 
   it("evaluates conditional iterator modules against unsaved preview data", async () => {
@@ -303,8 +302,91 @@ describe.serial("preview", () => {
       path: visibleResult.path,
     });
     expect(getPageContentModules(visiblePreview)[0]?._type).toBe(
-      PreviewModule.name,
+      PreviewModule.name
     );
+  });
+
+  it("renders interleaved shared modules and tracks only their preview IDs", async () => {
+    const data = pageData({
+      slug: "interleaved",
+      title: "Interleaved",
+      moduleText: "Between",
+    });
+    const body = { ...data[ITERATOR_FIELD_NAME][0], templateBefore: "footer" };
+    const shared = (uid: string, text: string) => ({
+      uid,
+      name: PreviewModule.name,
+      value: {
+        type: "new",
+        data: { _type: PreviewModule.name, text: translatable(text) },
+      },
+    });
+    const result = await createPreviewHandler({
+      ctx,
+      input: {
+        contentType: PreviewPage.name,
+        languageCode: "en",
+        routeKey: "preview-pages",
+        data: {
+          ...data,
+          [ITERATOR_FIELD_NAME]: [
+            {
+              ...body,
+              templateBefore: "hero",
+              value: {
+                ...body.value,
+                data: { ...body.value.data, text: translatable("Before") },
+              },
+            },
+            body,
+            {
+              ...body,
+              templateBefore: undefined,
+              value: {
+                ...body.value,
+                data: { ...body.value.data, text: translatable("After") },
+              },
+            },
+          ],
+        },
+        templateModules: [shared("hero", "Hero"), shared("footer", "Footer")],
+      },
+    });
+    const preview = await getPreviewPage({
+      token: result.token,
+      path: result.path,
+    });
+    const modules = getPageContentModules(preview);
+    expect(modules.map((module) => module.text)).toEqual([
+      "Before",
+      "Hero",
+      "Between",
+      "Footer",
+      "After",
+    ]);
+    expect(preview.templateModuleIds).toEqual([modules[1]._id, modules[3]._id]);
+  });
+
+  it("previews a page-specific shared order without exposing composition metadata", async () => {
+    const data = pageData({ slug: "page-order", title: "Page order", moduleText: "Page body" });
+    const shared = (uid: string, text: string) => ({
+      uid, name: PreviewModule.name,
+      value: { type: "new", data: { _type: PreviewModule.name, text: translatable(text) } },
+    });
+    const db = await getMongoService(mongoConfig);
+    const stored = await db.create(PreviewPage, { ...data, _templateOrder: ["footer", "hero"] });
+    const reloaded = await db.get(PreviewPage, stored._id);
+    expect(reloaded?._templateOrder).toEqual(["footer", "hero"]);
+    const result = await createPreviewHandler({ ctx, input: {
+      contentType: PreviewPage.name, languageCode: "en", routeKey: "preview-pages",
+      data: reloaded,
+      templateModules: [shared("hero", "Hero"), shared("footer", "Footer")],
+    } });
+    const preview = await getPreviewPage({ token: result.token, path: result.path });
+    const modules = getPageContentModules(preview);
+    expect(modules.map((module) => module.text)).toEqual(["Footer", "Hero", "Page body"]);
+    expect(preview.templateModuleIds).toEqual([modules[0]._id, modules[1]._id]);
+    expect(preview.info?._templateOrder).toBeUndefined();
   });
 
   it("does not fall back to public content for invalid token or path", async () => {
@@ -350,7 +432,7 @@ describe.serial("preview", () => {
             moduleText: "Auth module",
           }),
         },
-      }),
+      })
     ).rejects.toMatchObject({ appError: { key: "AUTH_REQUIRED" } });
   });
 });

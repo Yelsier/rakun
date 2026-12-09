@@ -1,11 +1,15 @@
 import type { Db } from "mongodb";
 
-import { ContentTemplate, TemplateContent } from "../../internal-content-types";
+import { ContentTemplate } from "../../internal-content-types";
 import type ContentType from "../../lib/ContentType";
-import type { AnyField } from "../../lib/fields/Field";
+import {
+  composeTemplateModules,
+  getTemplateModuleKey,
+} from "../../lib/templateComposition";
+import { isRecord } from "../../lib/utils/isRecord";
+import { getPlatform } from "../../platform";
 import { Logger } from "../../lib/Logger";
 import { ITERATOR_FIELD_NAME } from "../../lib/systemFields";
-import { isRecord } from "../../lib/utils/isRecord";
 import type { DBMutationOptions, DBService } from "../../orm/dbService";
 import { DbErrorConflict } from "../../orm/dbService";
 import { transformStringToObjectIds } from "../../orm/utils/transformStringToObjectIds";
@@ -20,166 +24,34 @@ export type ContentTemplateState = {
 
 export class ContentTemplateValidationError extends Error {}
 
-export const createTemplateContentSlot = () => ({
-  name: TemplateContent.name,
-  value: {
-    type: "new" as const,
-    data: { _type: TemplateContent.name },
-  },
-});
-
-export const isTemplateContentSlot = (value: unknown) => {
-  if (!isRecord(value) || value.name !== TemplateContent.name) return false;
-
-  const itemValue = value.value;
-  if (!isRecord(itemValue)) return false;
-
-  if (itemValue._type === TemplateContent.name) return true;
-
-  return (
-    itemValue.type === "new" &&
-    isRecord(itemValue.data) &&
-    itemValue.data._type === TemplateContent.name
-  );
-};
-
-const visitTemplateSlotsInContentType = (
-  contentType: ContentType,
-  value: unknown,
-): number => {
-  if (!isRecord(value)) return 0;
-
-  return Object.entries(contentType.fields).reduce(
-    (count, [key, field]) =>
-      count + visitTemplateSlotsInField(field, value[key]),
-    0,
-  );
-};
-
-const visitTemplateSlotsInField = (field: AnyField, value: unknown): number => {
-  if (
-    (field.meta.ui === "List" || field.meta.ui === "Iterator") &&
-    "fields" in field &&
-    Array.isArray(field.fields)
-  ) {
-    if (!Array.isArray(value)) return 0;
-    const entries = field.fields as Array<{ name: string; field: AnyField }>;
-
-    return value.reduce((count, item) => {
-      if (isTemplateContentSlot(item)) return count + 1;
-      if (!isRecord(item) || typeof item.name !== "string") return count;
-
-      const entry = entries.find(
-        (candidate: { name: string }) => candidate.name === item.name,
-      ) as { field: AnyField } | undefined;
-
-      return count + (entry ? visitTemplateSlotsInField(entry.field, item.value) : 0);
-    }, 0);
-  }
-
-  if (
-    field.meta.ui === "SimpleList" &&
-    "field" in field &&
-    Array.isArray(value)
-  ) {
-    return value.reduce(
-      (count, item) => count + visitTemplateSlotsInField(field.field as AnyField, item),
-      0,
-    );
-  }
-
-  if (
-    field.meta.ui === "ContentType" &&
-    "contentType" in field &&
-    isRecord(value) &&
-    value.type === "new" &&
-    isRecord(value.data)
-  ) {
-    return visitTemplateSlotsInContentType(
-      field.contentType as ContentType,
-      value.data,
-    );
-  }
-
-  return 0;
-};
-
-export const stripTemplateContentSlots = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) =>
-      isTemplateContentSlot(item) ? [] : [stripTemplateContentSlots(item)],
-    );
-  }
-
-  if (!isRecord(value)) return value;
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      stripTemplateContentSlots(item),
-    ]),
-  );
-};
-
-const mergeTemplateSlots = (raw: unknown, parsed: unknown): unknown => {
-  if (Array.isArray(raw) && Array.isArray(parsed)) {
-    let parsedIndex = 0;
-    return raw.map((item) => {
-      if (isTemplateContentSlot(item)) return createTemplateContentSlot();
-
-      const parsedItem = parsed[parsedIndex++];
-      return mergeTemplateSlots(item, parsedItem);
-    });
-  }
-
-  if (isRecord(raw) && isRecord(parsed)) {
-    return Object.fromEntries(
-      Object.entries(parsed).map(([key, item]) => [
-        key,
-        mergeTemplateSlots(raw[key], item),
-      ]),
-    );
-  }
-
-  return parsed;
-};
-
 export const validateContentTemplate = (
   contentType: ContentType,
-  modules: unknown,
+  modules: unknown
 ): unknown[] => {
   if (!contentType.hasTemplate || !contentType.hasIterator) {
     throw new ContentTemplateValidationError(
-      `Content type "${contentType.name}" does not have a template.`,
+      `Content type "${contentType.name}" does not have a template.`
     );
   }
 
   const templateField = contentType.fields[ITERATOR_FIELD_NAME];
-  const slotCount = visitTemplateSlotsInField(templateField, modules);
-
-  if (slotCount !== 1) {
-    throw new ContentTemplateValidationError(
-      `The template for "${contentType.name}" must contain exactly one Content slot.`,
-    );
-  }
-
-  const parsed = templateField
-    .getSchema()
-    .parse(stripTemplateContentSlots(modules));
-  const normalized = mergeTemplateSlots(modules, parsed);
-
+  const normalized = templateField.getSchema().parse(modules);
   if (!Array.isArray(normalized)) {
+    throw new ContentTemplateValidationError("Invalid template modules.");
+  }
+  const keys = normalized.map(getTemplateModuleKey);
+  if (new Set(keys).size !== keys.length) {
     throw new ContentTemplateValidationError(
-      `The template for "${contentType.name}" is invalid.`,
+      "Template module IDs must be unique."
     );
   }
 
-  return normalized;
+  return normalized.map((module, index) => ({ ...module, uid: keys[index] }));
 };
 
 export const getContentTemplate = async (
   db: DBService,
-  contentType: ContentType,
+  contentType: ContentType
 ): Promise<ContentTemplateState> => {
   if (!contentType.hasTemplate) return { configured: false };
 
@@ -193,14 +65,14 @@ export const getContentTemplate = async (
       configured: true,
       modules: validateContentTemplate(
         contentType,
-        parsePreviewData(template.payload),
+        parsePreviewData(template.payload)
       ),
       revision: template.revision,
     };
   } catch (error) {
     Logger.error(
       `contentTemplate: invalid template for ${contentType.name}`,
-      error as Error,
+      error as Error
     );
     return { configured: false };
   }
@@ -219,7 +91,14 @@ export const saveContentTemplate = async ({
   modules: unknown;
   options?: DBMutationOptions;
 }): Promise<ContentTemplateState> => {
-  const value = validateContentTemplate(contentType, modules);
+  const modulesWithIds = Array.isArray(modules)
+    ? modules.map((module) =>
+        isRecord(module) && module.uid === undefined
+          ? { ...module, uid: getPlatform().crypto.randomUUID() }
+          : module
+      )
+    : modules;
+  const value = validateContentTemplate(contentType, modulesWithIds);
   const current = await db.find(ContentTemplate, {
     contentType: contentType.name,
   });
@@ -235,7 +114,7 @@ export const saveContentTemplate = async ({
         createdBy: options?.actorId,
         updatedBy: options?.actorId,
       },
-      options,
+      options
     );
 
     return { configured: true, modules: value, revision: created.revision };
@@ -243,7 +122,7 @@ export const saveContentTemplate = async ({
 
   if (expectedRevision === undefined || current.revision !== expectedRevision) {
     throw new DbErrorConflict(
-      `The template for "${contentType.name}" was modified by another user.`,
+      `The template for "${contentType.name}" was modified by another user.`
     );
   }
 
@@ -265,12 +144,12 @@ export const saveContentTemplate = async ({
             updatedAt: new Date(),
           }),
         },
-        { returnDocument: "after" },
+        { returnDocument: "after" }
       );
 
     if (!updated) {
       throw new DbErrorConflict(
-        `The template for "${contentType.name}" was modified by another user.`,
+        `The template for "${contentType.name}" was modified by another user.`
       );
     }
   } else {
@@ -282,7 +161,7 @@ export const saveContentTemplate = async ({
         revision,
         updatedBy: options?.actorId,
       },
-      options,
+      options
     );
   }
 
@@ -292,23 +171,9 @@ export const saveContentTemplate = async ({
 export const applyContentTemplate = (
   templateModules: unknown[],
   contentModules: unknown[],
+  templateOrder: readonly string[] = []
 ): unknown[] => {
-  const expand = (value: unknown): unknown => {
-    if (Array.isArray(value)) {
-      return value.flatMap((item) =>
-        isTemplateContentSlot(item)
-          ? contentModules.map((module) => structuredClone(module))
-          : [expand(item)],
-      );
-    }
-
-    if (!isRecord(value)) return value;
-
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, expand(item)]),
-    );
-  };
-
-  const expanded = expand(templateModules);
-  return Array.isArray(expanded) ? expanded : contentModules;
+  return composeTemplateModules(templateModules, contentModules, templateOrder).map(
+    ({ module }) => module
+  );
 };

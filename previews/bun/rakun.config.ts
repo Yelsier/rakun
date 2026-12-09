@@ -7,11 +7,34 @@ import {
   Page,
   PageSection,
   RichSection,
+  TemplateSection,
   previewManagerLanguages,
 } from './src/rakun'
 
 export const bootstrap: RakunBootstrapOptions = {
   literals: {
+    'previewBun.templateHeaderTitle': {
+      description: 'Heading of the shared Bun preview template header',
+      defaultMessage: 'Shared template header',
+      usedBy: ['TemplateSection'],
+    },
+    'previewBun.templateHeaderBody': {
+      description: 'Instructions in the shared Bun preview template header',
+      defaultMessage:
+        'Edit this module in Template. In Content, add page modules before or after it.',
+      usedBy: ['TemplateSection'],
+    },
+    'previewBun.templateFooterTitle': {
+      description: 'Heading of the shared Bun preview template footer',
+      defaultMessage: 'Shared template footer',
+      usedBy: ['TemplateSection'],
+    },
+    'previewBun.templateFooterBody': {
+      description: 'Instructions in the shared Bun preview template footer',
+      defaultMessage:
+        'Each page has its own modules between the locked template modules. Try adding or moving one in Content.',
+      usedBy: ['TemplateSection'],
+    },
     'previewBun.counterLabel': {
       defaultMessage: 'Interactive island',
       description: 'Label shown beside the Bun preview client counter',
@@ -41,7 +64,7 @@ export const bootstrap: RakunBootstrapOptions = {
   internalContentTypes: {
     Page,
   },
-  contentTypes: [PageSection, Counter, LinkSection, RichSection],
+  contentTypes: [PageSection, Counter, LinkSection, RichSection, TemplateSection],
   managerLanguages: previewManagerLanguages,
   routes: [
     {

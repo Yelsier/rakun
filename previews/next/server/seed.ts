@@ -11,7 +11,6 @@ import {
   RouteLocaleVariant,
   Seo,
   SeoSettings,
-  TemplateContent,
 } from "@rakun-kit/next/internal-content-types";
 import {
   ITERATOR_FIELD_NAME,
@@ -785,6 +784,7 @@ const previewUseCaseContentModule = ({
 
 export const previewUseCaseTemplate = () => [
   {
+    uid: "use-case-hero",
     name: UseCaseHero.name,
     value: {
       type: "new",
@@ -809,6 +809,7 @@ export const previewUseCaseTemplate = () => [
     },
   },
   {
+    uid: "use-case-info",
     name: UseCaseLayoutWithInfo.name,
     value: {
       type: "new",
@@ -818,21 +819,12 @@ export const previewUseCaseTemplate = () => [
         asideTitle: "This aside belongs to Template",
         asideBody:
           "Edit this card once in the Template tab. The sections beside it remain unique to each use case in Content.",
-        blocks: [
-          {
-            name: TemplateContent.name,
-            value: {
-              type: "new",
-              data: {
-                _type: TemplateContent.name,
-              },
-            },
-          },
-        ],
+        blocks: [],
       },
     },
   },
   {
+    uid: "use-case-newsletter",
     name: UseCaseNewsletter.name,
     value: {
       type: "new",
@@ -1475,7 +1467,7 @@ export const seedPreviewData = async ({
               eyebrow: "Approach",
               title: "A shared frame, with document-owned sections",
               body:
-                "The Content slot is nested inside LayoutWithInfo. At render time Rakun inserts this document's iterator exactly at that position.",
+                "The shared modules appear locked in Content. Each page can insert its own sections before, between, or after them.",
             },
             {
               eyebrow: "Verification",
@@ -1494,7 +1486,10 @@ export const seedPreviewData = async ({
               slug: useCase.slug,
               summary: useCase.summary,
               industry: useCase.industry,
-              [ITERATOR_FIELD_NAME]: useCase.content.map(previewUseCaseContentModule),
+              [ITERATOR_FIELD_NAME]: useCase.content.map((content) => ({
+                ...previewUseCaseContentModule(content),
+                templateBefore: "use-case-newsletter",
+              })),
               _type: UseCase.name,
               createdAt: now(),
               updatedAt: now(),

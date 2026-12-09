@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 7
+export const MANAGER_CATALOG_VERSION = 8
 
 export const managerMessages = {
   'brand.name': { defaultMessage: 'Rakun' },
@@ -1565,6 +1565,7 @@ export const managerMessages = {
     params: { contentType: 'string' },
   },
   'modules.navigation': { defaultMessage: 'Module navigation' },
+  'modules.templateLocked': { defaultMessage: 'Shared template module. Edit it in Template.' },
   'modules.reorder': { defaultMessage: 'Reorder module' },
   'modules.toggleModule': {
     defaultMessage: 'Toggle {title}',

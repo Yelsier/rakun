@@ -236,6 +236,10 @@ editable during a temporary connection loss, and synchronize when the server
 is reachable again. The toolbar distinguishes this locally stored offline state
 from a snapshot committed by Save.
 
+Content shows shared Template modules as locked, collapsed cards, with a single Add module button at the end. Editors can move page-owned modules
+before, between, and after shared modules; shared values are edited in Template and their order can vary per page. Templates no longer contain a special Content slot. Existing data
+requires the migration described in the core manual.
+
 The shared Template editor has its own Yjs room keyed by content type, so it is
 collaborative across editors even when they opened different documents. Its
 snapshot is persisted only by Save and remains separate from every document

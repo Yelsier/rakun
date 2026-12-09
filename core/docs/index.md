@@ -323,10 +323,33 @@ does not appear in the manager.
 Use `iterator` for ordered page modules. Rakun stores it as the reserved
 `_iterator` field and edits it in the manager's Content tab. When the content
 type has a `hasPage: true` route, Rakun automatically enables a separate shared
-Template composition using the same module list as `iterator`. The Template
-editor makes a special Content slot available at the root and inside
-`f.blocks(...)`. A valid template contains exactly one such slot; web and
-preview output replace it with the current document's iterator.
+Template composition using the same module list as `iterator`. Templates contain
+ordinary modules only; there is no special Content slot. The Content tab shows
+shared modules as locked, collapsed cards and lets editors add page modules
+before, between, or after them. Each shared entry has a stable `uid`; a page
+entry's optional `templateBefore` anchors it before that shared `uid`. Entries
+without an anchor, or whose anchor was removed, render after the template.
+Shared values are controlled by Template. A page can reorder shared modules
+using its optional `_templateOrder` array of shared `uid` values; unknown keys
+are ignored and new template modules follow the explicitly ordered modules.
+Web and preview use the same composition, including conditional shared modules.
+
+For existing slot-based data, stop the application and run
+`MONGO_URI=... bun run migrate:template-content -- --db <database>` from this
+repository to inspect the migration, then add `--write` to apply it. The script
+backs up originals in `_rakunTemplateContentBackup` and can resume interrupted
+runs. It migrates documents (including drafts, locale variants and trash) and
+`ContentVersion` snapshots, then removes the old slot from each template.
+A container with a nested slot becomes page-owned to preserve the existing
+layout; its siblings remain shared. Declare the migrated module types in the
+container's `f.blocks(...)` field before restarting (an old `f.blocks([])`
+accepted only the special slot and cannot validate page modules). For example,
+use `f.blocks([{ name: Body.name, field: f.relation(Body, 'new') }])` for a
+container receiving Body modules. Save outstanding collaborative work before
+stopping the app; clear the affected server collaboration adapter rooms and
+users' local IndexedDB collaboration caches before reopening the manager.
+Invalidate the application's web route caches after migration. Do not deploy
+this composition change against unmigrated slot-based templates.
 
 ```ts
 import { StructuredData } from '@rakun-kit/core/internal-content-types'
@@ -403,7 +426,7 @@ Not-found responses use the same shape, while redirects return an empty layout.
 The optional `info` object contains normal resolved page fields and route context
 such as `locale` and `variantGroupId`. Translated website literals live in the
 separate top-level `literals` property. Core removes the composition-only
-`_iterator`, `_seo`, and legacy `_iteratorUnlinked` fields recursively,
+`_iterator`, `_templateOrder`, `_seo`, and legacy `_iteratorUnlinked` fields recursively,
 including from populated child relations, so nested page modules and SEO data
 are not duplicated in `info`.
 

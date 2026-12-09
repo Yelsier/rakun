@@ -1,5 +1,10 @@
 'use client'
 
+import { ITERATOR_FIELD_NAME } from '@rakun-kit/core/client'
+import { TemplateModulesContext } from '../_fields/ListField/templateModules'
+import type { FieldValue } from '../_fields/shared'
+import type { ListFieldValueItem } from '@rakun-kit/core/client'
+
 import { AlertTriangle } from 'lucide-react'
 
 import ContentTypeEdit from '../ContentTypeEdit'
@@ -54,17 +59,29 @@ export const EditTabPanels = ({
               data-rakun-manager-tab-panel="content"
               data-tour="content-edit-fields"
             >
-              <ContentTypeEdit
-                key={`iterables:${form.formRevision}`}
-                defaultData={form.draft.current}
-                ref={form.iterablesRef}
-                contentType={sections.iterables}
-                parentContentType={contentType}
-                id={contentTypeName}
-                collapsible
-                hideTitle
-                collaborative
-              />
+              <TemplateModulesContext.Provider
+                value={
+                  template.enabled
+                    ? {
+                        fieldId: `${contentTypeName}.${ITERATOR_FIELD_NAME}`,
+                        modules: (template.state?.modules ??
+                          []) as ListFieldValueItem<FieldValue>[],
+                      }
+                    : undefined
+                }
+              >
+                <ContentTypeEdit
+                  key={`iterables:${form.formRevision}`}
+                  defaultData={form.draft.current}
+                  ref={form.iterablesRef}
+                  contentType={sections.iterables}
+                  parentContentType={contentType}
+                  id={contentTypeName}
+                  collapsible
+                  hideTitle
+                  collaborative
+                />
+              </TemplateModulesContext.Provider>
             </TabsContent>
           ) : null}
           {template.enabled && template.contentType && template.defaultData ? (

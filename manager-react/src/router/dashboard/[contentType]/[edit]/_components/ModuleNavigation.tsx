@@ -1,6 +1,6 @@
 'use client'
 
-import { Box, ChevronRight, GripVertical, ListTree, Plus } from 'lucide-react'
+import { Box, ChevronRight, GripVertical, ListTree } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -393,35 +393,6 @@ const ModuleNavHeader = memo(function ModuleNavHeader({ count }: { count: number
   )
 })
 
-const ModuleNavAddButton = memo(function ModuleNavAddButton({
-  tab,
-}: {
-  tab: ModuleNavigationTab
-}) {
-  const t = useTranslations()
-
-  const openModulePicker = () => {
-    const tabPanel = document.querySelector<HTMLElement>(
-      `[data-rakun-manager-tab-panel="${tab}"]`,
-    )
-    const trigger = Array.from(
-      tabPanel?.querySelectorAll<HTMLButtonElement>(
-        '[data-rakun-manager-add-module-trigger]',
-      ) ?? [],
-    ).find((element) => !element.closest('[data-rakun-manager-module-item]'))
-    trigger?.click()
-  }
-
-  return (
-    <div className="shrink-0 border-t p-3">
-      <Button variant="outline" className="w-full justify-start" onClick={openModulePicker}>
-        <Plus />
-        {t('modules.addModule')}
-      </Button>
-    </div>
-  )
-})
-
 /** Title / expand controls — no drag context. */
 const ModuleNavRowControls = memo(function ModuleNavRowControls({
   hasChildren,
@@ -744,7 +715,6 @@ const ModuleNavList = ({
           )}
         </div>
       </ScrollArea>
-      <ModuleNavAddButton tab={tab} />
     </>
   )
 }

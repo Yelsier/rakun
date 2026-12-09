@@ -16,7 +16,6 @@ import type {
 } from '../../../schemas/manager/templateCollaboration'
 import type { RakunRequestContext } from '../../context'
 import {
-  createTemplateContentSlot,
   getContentTemplate,
 } from '../../utils/contentTemplate'
 import { requireContentType } from '../../utils/requireContentType'
@@ -43,7 +42,7 @@ const getAuthorizedTemplate = async ({
     contentType,
     revision: template.revision,
     initialSnapshot: {
-      [TEMPLATE_FIELD_NAME]: template.modules ?? [createTemplateContentSlot()],
+      [TEMPLATE_FIELD_NAME]: template.modules ?? [],
     },
   }
 }

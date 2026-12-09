@@ -9,6 +9,7 @@ import {
 import { updateSingleRouteMap } from '@rakun-kit/core/api-utils'
 
 import { bootstrap } from './rakun.config'
+import { seedPreviewTemplate } from './seed-template'
 import { Counter, LinkSection, Page, PageSection, RichSection } from './src/rakun'
 
 const mongoUri = bootstrap.mongo?.MONGO_URI
@@ -302,6 +303,7 @@ const seed = async () => {
       { upsert: true }
     )
 
+    await seedPreviewTemplate(db)
     await seedRouteMap({ db, language, page, route })
     await seedRouteMap({ db, language, page: aboutPage, route })
     console.log('Seeded preview-bun: admin@example.com / admin123')

@@ -4,6 +4,8 @@ import { CircleHelp, ChevronsUpDown, Languages } from 'lucide-react'
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DynamicDocumentBindings, EncodedContentType } from '@rakun-kit/core/client'
+import { ITERATOR_FIELD_NAME, TEMPLATE_ORDER_FIELD_NAME } from '@rakun-kit/core/client'
+import { TemplateOrderContext } from './_fields/ListField/templateModules'
 import { EncodedFieldUnknown, FieldType } from '@rakun-kit/core/client'
 import { EncodedRelationField } from '@rakun-kit/core/client'
 
@@ -255,7 +257,42 @@ const ContentTypeEdit = forwardRef<
   const dynamicSourceContentType = props.parentContentType ?? contentType
   const pluginRegistry = useManagerPlugins()
   const collaboration = useContentCollaboration()
-  const { data: contentTypesData } = useManagerQuery({ name: 'manager.contentTypes', input: undefined })
+  const { data: contentTypesData } = useManagerQuery({
+    name: 'manager.contentTypes',
+    input: undefined,
+  })
+
+  const supportsTemplateOrder = Boolean(
+    contentType.hasTemplate && contentType.fields[ITERATOR_FIELD_NAME]
+  )
+  const defaultOrder = props.defaultData?.[TEMPLATE_ORDER_FIELD_NAME]
+  const [templateOrder, setTemplateOrder] = useState<string[]>(() =>
+    Array.isArray(defaultOrder)
+      ? defaultOrder.filter((key): key is string => typeof key === 'string')
+      : []
+  )
+  const templateOrderRef = useRef(templateOrder)
+  const onTemplateOrderChange = useCallback(
+    (order: string[], modules: FieldValue) => {
+      templateOrderRef.current = order
+      setTemplateOrder(order)
+      if (props.collaborative && collaboration) {
+        collaboration.setFieldState(`${id}.${ITERATOR_FIELD_NAME}`, modules)
+        collaboration.setFieldState(`${id}.${TEMPLATE_ORDER_FIELD_NAME}`, order)
+      }
+    },
+    [collaboration, id, props.collaborative]
+  )
+  const templateOrderContext = useMemo(
+    () =>
+      supportsTemplateOrder
+        ? {
+            order: templateOrder,
+            onOrderChange: onTemplateOrderChange,
+          }
+        : undefined,
+    [supportsTemplateOrder, templateOrder, onTemplateOrderChange]
+  )
 
   const { refs, setRef } = useArrayRefs<FieldRef>()
   const errors = useEditErrorStore((state) => state.errors)
@@ -356,6 +393,9 @@ const ContentTypeEdit = forwardRef<
 
         return {
           ...values,
+          ...(supportsTemplateOrder
+            ? { [TEMPLATE_ORDER_FIELD_NAME]: templateOrderRef.current }
+            : {}),
           ...(bindings ? { _bindings: bindings } : {}),
           _type: contentType.name,
         }
@@ -375,7 +415,13 @@ const ContentTypeEdit = forwardRef<
           })
         )
         const bindings = cleanBindings(dynamicBindings)
-        return bindings ? { ...states, _bindings: bindings } : states
+        return {
+          ...states,
+          ...(supportsTemplateOrder
+            ? { [TEMPLATE_ORDER_FIELD_NAME]: templateOrderRef.current }
+            : {}),
+          ...(bindings ? { _bindings: bindings } : {}),
+        }
       },
     }),
     [
@@ -387,127 +433,160 @@ const ContentTypeEdit = forwardRef<
       id,
       props.defaultData,
       visibleFieldNames,
+      supportsTemplateOrder,
     ]
   )
 
   return (
-    <ConditionFieldStateProvider
-      fieldState={conditionFieldState}
-      onFieldStateChange={handleFieldStateChange}
-      collaborative={props.collaborative}
-      collaborationRootId={id}
-    >
-      <div className="flex flex-1 flex-col gap-8 mx-auto w-full h-full">
-        {allItems.map(([fieldName, fieldValue], i) => {
-          const isVisible = visibleFieldNames.has(fieldName)
-          const description = getFieldDescription(fieldValue)
+    <TemplateOrderContext.Provider value={templateOrderContext}>
+      <ConditionFieldStateProvider
+        fieldState={conditionFieldState}
+        onFieldStateChange={handleFieldStateChange}
+        collaborative={props.collaborative}
+        collaborationRootId={id}
+      >
+        <div className="flex flex-1 flex-col gap-8 mx-auto w-full h-full">
+          {allItems.map(([fieldName, fieldValue], i) => {
+            const isVisible = visibleFieldNames.has(fieldName)
+            const description = getFieldDescription(fieldValue)
 
-          if (!isVisible) {
-            return null
-          }
+            if (!isVisible) {
+              return null
+            }
 
-          const error = errors.find((e) => e.id === id + '.' + fieldName)?.error
-          const showDynamicData = isDynamicFieldEnabled(contentType, fieldValue)
-          const customEditor = fieldValue.config.editor
-          const FieldComponent = customEditor
-            ? pluginRegistry.fieldEditors[customEditor]
-            : (fieldsMap[fieldValue.config.type] as FieldComponent | undefined)
-          const dynamicBinding = isMappableDynamicListField(fieldValue)
-            ? fieldValue.config.capabilities.dynamic?.collection === 'homogeneous'
-              ? (dynamicBindings?.lists?.[fieldName] ?? dynamicBindings?.fields?.[fieldName])
-              : dynamicBindings?.lists?.[fieldName]
-            : dynamicBindings?.fields?.[fieldName]
-          const dynamicFallbackPlaceholder =
-            showDynamicData && dynamicBinding ? t('contentEdit.fallbackValue') : undefined
-          const field = FieldComponent ? (
-            <FieldComponent
-              id={id + '.' + fieldName}
-              ref={setRef(i)}
-              {...fieldValue}
-              isRequired={isDynamicFallbackRequired(fieldValue, dynamicBinding)}
-              defaultData={defaultDataExtractor(fieldName, props.defaultData)}
-              dynamicFallbackPlaceholder={dynamicFallbackPlaceholder}
-              parentContentType={dynamicSourceContentType}
-              initializeSeoBindings={props.initializeSeoBindings}
-            />
-          ) : (
-            <MissingUI field={fieldValue.config} />
-          )
-          const dynamicOpen = dynamicEditorOpen === fieldName
-          const setDynamicOpen = (open: boolean) => setDynamicEditorOpen(open ? fieldName : null)
-          const dynamicTrigger = showDynamicData ? (
-            <DynamicDataControl
-              contentType={contentType}
-              documentContentType={dynamicSourceContentType}
-              fieldName={fieldName}
-              field={fieldValue}
-              contentTypes={(contentTypesData ?? []) as EncodedContentType[]}
-              bindings={dynamicBindings}
-              onChange={(bindings) => {
-                setDynamicBindings(bindings)
-                if (props.collaborative) {
-                  collaboration?.setFieldState(`${id}._bindings`, cleanBindings(bindings))
-                }
-                removeRelatedErrors(`${id}.${fieldName}`)
-              }}
-              open={dynamicOpen}
-              onOpenChange={setDynamicOpen}
-              mode="trigger"
-            />
-          ) : null
-          const dynamicDialog = showDynamicData ? (
-            <DynamicDataControl
-              contentType={contentType}
-              documentContentType={dynamicSourceContentType}
-              fieldName={fieldName}
-              field={fieldValue}
-              contentTypes={(contentTypesData ?? []) as EncodedContentType[]}
-              bindings={dynamicBindings}
-              onChange={(bindings) => {
-                setDynamicBindings(bindings)
-                if (props.collaborative) {
-                  collaboration?.setFieldState(`${id}._bindings`, cleanBindings(bindings))
-                }
-                removeRelatedErrors(`${id}.${fieldName}`)
-              }}
-              open={dynamicOpen}
-              onOpenChange={setDynamicOpen}
-              mode="dialog"
-            />
-          ) : null
+            const error = errors.find((e) => e.id === id + '.' + fieldName)?.error
+            const showDynamicData = isDynamicFieldEnabled(contentType, fieldValue)
+            const customEditor = fieldValue.config.editor
+            const FieldComponent = customEditor
+              ? pluginRegistry.fieldEditors[customEditor]
+              : (fieldsMap[fieldValue.config.type] as FieldComponent | undefined)
+            const dynamicBinding = isMappableDynamicListField(fieldValue)
+              ? fieldValue.config.capabilities.dynamic?.collection === 'homogeneous'
+                ? (dynamicBindings?.lists?.[fieldName] ?? dynamicBindings?.fields?.[fieldName])
+                : dynamicBindings?.lists?.[fieldName]
+              : dynamicBindings?.fields?.[fieldName]
+            const dynamicFallbackPlaceholder =
+              showDynamicData && dynamicBinding ? t('contentEdit.fallbackValue') : undefined
+            const field = FieldComponent ? (
+              <FieldComponent
+                id={id + '.' + fieldName}
+                ref={setRef(i)}
+                {...fieldValue}
+                isRequired={isDynamicFallbackRequired(fieldValue, dynamicBinding)}
+                defaultData={defaultDataExtractor(fieldName, props.defaultData)}
+                dynamicFallbackPlaceholder={dynamicFallbackPlaceholder}
+                parentContentType={dynamicSourceContentType}
+                initializeSeoBindings={props.initializeSeoBindings}
+              />
+            ) : (
+              <MissingUI field={fieldValue.config} />
+            )
+            const dynamicOpen = dynamicEditorOpen === fieldName
+            const setDynamicOpen = (open: boolean) => setDynamicEditorOpen(open ? fieldName : null)
+            const dynamicTrigger = showDynamicData ? (
+              <DynamicDataControl
+                contentType={contentType}
+                documentContentType={dynamicSourceContentType}
+                fieldName={fieldName}
+                field={fieldValue}
+                contentTypes={(contentTypesData ?? []) as EncodedContentType[]}
+                bindings={dynamicBindings}
+                onChange={(bindings) => {
+                  setDynamicBindings(bindings)
+                  if (props.collaborative) {
+                    collaboration?.setFieldState(`${id}._bindings`, cleanBindings(bindings))
+                  }
+                  removeRelatedErrors(`${id}.${fieldName}`)
+                }}
+                open={dynamicOpen}
+                onOpenChange={setDynamicOpen}
+                mode="trigger"
+              />
+            ) : null
+            const dynamicDialog = showDynamicData ? (
+              <DynamicDataControl
+                contentType={contentType}
+                documentContentType={dynamicSourceContentType}
+                fieldName={fieldName}
+                field={fieldValue}
+                contentTypes={(contentTypesData ?? []) as EncodedContentType[]}
+                bindings={dynamicBindings}
+                onChange={(bindings) => {
+                  setDynamicBindings(bindings)
+                  if (props.collaborative) {
+                    collaboration?.setFieldState(`${id}._bindings`, cleanBindings(bindings))
+                  }
+                  removeRelatedErrors(`${id}.${fieldName}`)
+                }}
+                open={dynamicOpen}
+                onOpenChange={setDynamicOpen}
+                mode="dialog"
+              />
+            ) : null
 
-          const canCollapse =
-            fieldValue.config.ui === 'ContentType' &&
-            (fieldValue as EncodedRelationField).only === 'new' &&
-            collapsible
+            const canCollapse =
+              fieldValue.config.ui === 'ContentType' &&
+              (fieldValue as EncodedRelationField).only === 'new' &&
+              collapsible
 
-          if (canCollapse) {
-            return (
-              <Collapsible defaultOpen key={fieldName} className="group/relation">
-                <Card
-                  className={cn(
-                    errorStyle({ error: !!error }),
-                    'group-data-[state=closed]/relation:gap-0 group-data-[state=closed]/relation:py-2'
-                  )}
-                >
-                  <CardHeader className="gap-0">
-                    <div className="flex min-w-0 flex-wrap items-center gap-3">
-                      <CollapsibleTrigger asChild>
-                        <button
-                          type="button"
-                          className="min-w-0 flex-[1_1_8rem] cursor-pointer text-left"
+            if (canCollapse) {
+              return (
+                <Collapsible defaultOpen key={fieldName} className="group/relation">
+                  <Card
+                    className={cn(
+                      errorStyle({ error: !!error }),
+                      'group-data-[state=closed]/relation:gap-0 group-data-[state=closed]/relation:py-2'
+                    )}
+                  >
+                    <CardHeader className="gap-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-3">
+                        <CollapsibleTrigger asChild>
+                          <button
+                            type="button"
+                            className="min-w-0 flex-[1_1_8rem] cursor-pointer text-left"
+                          >
+                            <CardTitle className="flex min-w-0 items-center gap-2">
+                              <Button variant="ghost" size="icon" className="size-8" asChild>
+                                <span>
+                                  <ChevronsUpDown />
+                                  <span className="sr-only">{t('common.toggle')}</span>
+                                </span>
+                              </Button>
+                              <FieldLabel
+                                fieldName={fieldName}
+                                isRequired={fieldValue.isRequired}
+                              />
+                            </CardTitle>
+                          </button>
+                        </CollapsibleTrigger>
+                        <FieldTags
+                          isTranslatable={fieldValue.isTranslatable}
+                          className="ml-auto max-w-full flex-[1_1_16rem] justify-end"
                         >
-                          <CardTitle className="flex min-w-0 items-center gap-2">
-                            <Button variant="ghost" size="icon" className="size-8" asChild>
-                              <span>
-                                <ChevronsUpDown />
-                                <span className="sr-only">{t('common.toggle')}</span>
-                              </span>
-                            </Button>
-                            <FieldLabel fieldName={fieldName} isRequired={fieldValue.isRequired} />
-                          </CardTitle>
-                        </button>
-                      </CollapsibleTrigger>
+                          <FieldHelp help={fieldValue.help} />
+                          {dynamicTrigger}
+                        </FieldTags>
+                      </div>
+                      {dynamicDialog}
+                    </CardHeader>
+                    <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+                      <CardContent>{field}</CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
+              )
+            }
+
+            return (
+              <div key={fieldName} className={`${canCollapse ? 'bg-red-600' : ''}`}>
+                {hideTitle ? null : (
+                  <div className="mb-4 space-y-1">
+                    <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                      <FieldLabel
+                        fieldName={fieldName}
+                        isRequired={fieldValue.isRequired}
+                        className="flex-[0_1_auto]"
+                      />
                       <FieldTags
                         isTranslatable={fieldValue.isTranslatable}
                         className="ml-auto max-w-full flex-[1_1_16rem] justify-end"
@@ -515,47 +594,20 @@ const ContentTypeEdit = forwardRef<
                         <FieldHelp help={fieldValue.help} />
                         {dynamicTrigger}
                       </FieldTags>
-                    </div>
+                    </CardTitle>
+                    {description ? (
+                      <p className="text-sm text-muted-foreground">{t(description)}</p>
+                    ) : null}
                     {dynamicDialog}
-                  </CardHeader>
-                  <CollapsibleContent forceMount className="data-[state=closed]:hidden">
-                    <CardContent>{field}</CardContent>
-                  </CollapsibleContent>
-                </Card>
-              </Collapsible>
+                  </div>
+                )}
+                {field}
+              </div>
             )
-          }
-
-          return (
-            <div key={fieldName} className={`${canCollapse ? 'bg-red-600' : ''}`}>
-              {hideTitle ? null : (
-                <div className="mb-4 space-y-1">
-                  <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                    <FieldLabel
-                      fieldName={fieldName}
-                      isRequired={fieldValue.isRequired}
-                      className="flex-[0_1_auto]"
-                    />
-                    <FieldTags
-                      isTranslatable={fieldValue.isTranslatable}
-                      className="ml-auto max-w-full flex-[1_1_16rem] justify-end"
-                    >
-                      <FieldHelp help={fieldValue.help} />
-                      {dynamicTrigger}
-                    </FieldTags>
-                  </CardTitle>
-                  {description ? (
-                    <p className="text-sm text-muted-foreground">{t(description)}</p>
-                  ) : null}
-                  {dynamicDialog}
-                </div>
-              )}
-              {field}
-            </div>
-          )
-        })}
-      </div>
-    </ConditionFieldStateProvider>
+          })}
+        </div>
+      </ConditionFieldStateProvider>
+    </TemplateOrderContext.Provider>
   )
 })
 

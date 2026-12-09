@@ -1,3 +1,4 @@
+import { composeTemplateModules } from '../../../lib/templateComposition'
 import {
   RouteMap,
   Route,
@@ -11,7 +12,7 @@ import type ContentType from '../../../lib/ContentType'
 import { throwAppError } from '../../../lib/errors'
 import { Logger } from '../../../lib/Logger'
 import { getContentTypeByName } from '../../../lib/Registry'
-import { ITERATOR_FIELD_NAME, SEO_FIELD_NAME } from '../../../lib/systemFields'
+import { ITERATOR_FIELD_NAME, SEO_FIELD_NAME, TEMPLATE_ORDER_FIELD_NAME } from '../../../lib/systemFields'
 import type { DBOutput } from '../../../lib/types'
 import { translateObject } from '../../../lib/utils/translateObject'
 import { getLiteralDefinitions } from '../../../literals'
@@ -27,9 +28,7 @@ import { resolveRedirect } from '../../utils/redirects/resolveRedirect'
 import { validateModule } from '../../utils/validateModule'
 import { resolveSeo } from './seo'
 import {
-  applyContentTemplate,
   getContentTemplate,
-  isTemplateContentSlot,
 } from '../../utils/contentTemplate'
 import { isIteratorItemVisible } from '../../utils/iteratorVisibility'
 import type { IteratorItemVisibilityCondition } from '../../../lib/fields/List'
@@ -92,6 +91,7 @@ export const filterNestedVisibleIteratorItems = (
 
 const PAGE_INFO_COMPOSITION_FIELDS = new Set([
   ITERATOR_FIELD_NAME,
+  TEMPLATE_ORDER_FIELD_NAME,
   SEO_FIELD_NAME,
   '_iteratorUnlinked',
 ])
@@ -235,24 +235,18 @@ export const buildPageOutput = async ({
   const configuredTemplate = contentType.hasTemplate
     ? (templateModules ?? (await getContentTemplate(db, contentType)).modules)
     : undefined
-  const templateModuleIndexes = new Set<number>()
-  if (configuredTemplate) {
-    let outputIndex = 0
-    for (const entry of configuredTemplate) {
-      if (isTemplateContentSlot(entry)) {
-        outputIndex += iteratorModules.length
-        continue
-      }
-
-      templateModuleIndexes.add(outputIndex++)
-    }
+  const order = data[TEMPLATE_ORDER_FIELD_NAME]
+  const templateOrder = Array.isArray(order) ? order.filter((key): key is string => typeof key === 'string') : []
+  const composition = configuredTemplate
+    ? composeTemplateModules(configuredTemplate, iteratorModules, templateOrder)
+    : iteratorModules.map((module, index) => ({ module, index, source: 'content' as const }))
+  const templateModuleIndexes = new Set(
+    composition.flatMap((entry, index) => entry.source === 'template' ? [index] : [])
+  )
+  const sourceData = {
+    ...data,
+    [ITERATOR_FIELD_NAME]: composition.map(({ module }) => module),
   }
-  const sourceData = configuredTemplate
-    ? ({
-        ...data,
-        [ITERATOR_FIELD_NAME]: applyContentTemplate(configuredTemplate, iteratorModules),
-      } as PageContentData)
-    : data
 
   return runContentHookContext(
     {
@@ -408,8 +402,6 @@ export const buildPageOutput = async ({
             entry: IterableContentTypes[number],
             templateEntry = false
           ) => {
-            if (isTemplateContentSlot(entry)) return entry
-
             const moduleContentType = getContentTypeByName(entry.value._type)
             const resolved = moduleContentType
               ? await resolveContentOutput({

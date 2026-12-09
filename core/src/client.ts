@@ -59,6 +59,7 @@ export {
   ITERATOR_FIELD_NAME,
   SEO_FIELD_NAME,
   TEMPLATE_FIELD_NAME,
+  TEMPLATE_ORDER_FIELD_NAME,
 } from "./lib/systemFields";
 export {
   LOCALE_VARIANT_GROUP_FIELD,
@@ -240,3 +241,5 @@ export { Seo } from "./internal-content-types/Seo";
 export type { LanguageSchema } from "./internal-content-types/Language";
 export { ADMIN_ROLE_NAME, isAdminRole } from "./lib/ManagerRolePolicy";
 export type { ManagerUserSchema } from "./internal-content-types/ManagerUser";
+
+export { composeTemplateModules, getTemplateModuleKey } from './lib/templateComposition'

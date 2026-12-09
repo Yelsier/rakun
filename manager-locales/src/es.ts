@@ -970,6 +970,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'modules.conditional': 'Condicional',
   'modules.hiddenForDocument': 'Oculto para este {contentType}',
   'modules.navigation': 'Navegación de módulos',
+  'modules.templateLocked': 'Módulo compartido del template. Edítalo en Template.',
   'modules.reorder': 'Reordenar módulo',
   'modules.toggleModule': 'Alternar {title}',
   'modules.changeVisibility': 'Cambiar visibilidad de {title}',

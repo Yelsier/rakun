@@ -42,18 +42,24 @@ export type IteratorItemVisibilityCondition = z.infer<typeof IteratorItemVisibil
 export type ListFieldValueItem<S> = {
   name: string
   value: S
+  uid?: string
+  templateBefore?: string
   visibleWhen?: IteratorItemVisibilityCondition
 }
 
 type ListInputValue<Entries extends readonly Entry[]> = Array<{
   name: Entries[number]['name']
   value: InferDb<Entries[number]['field']>
+  uid?: string
+  templateBefore?: string
   visibleWhen?: IteratorItemVisibilityCondition
 }>
 
 type ListOutputValue<Entries extends readonly Entry[]> = Array<{
   name: Entries[number]['name']
   value: InferOutput<Entries[number]['field']>
+  uid?: string
+  templateBefore?: string
   visibleWhen?: IteratorItemVisibilityCondition
 }>
 
@@ -161,6 +167,8 @@ function buildListDbSchema<Entries extends readonly Entry[]>(fields: Entries, ui
       value: unionSchemas(valueSchemas),
       ...(ui === 'Iterator'
         ? {
+            uid: z.string().min(1).optional(),
+            templateBefore: z.string().min(1).optional(),
             visibleWhen: IteratorItemVisibilityConditionSchema.optional(),
           }
         : {}),
@@ -205,6 +213,8 @@ function buildListOutputSchema<Entries extends readonly Entry[]>(
       value: unionSchemas(valueSchemas),
       ...(ui === 'Iterator'
         ? {
+            uid: z.string().min(1).optional(),
+            templateBefore: z.string().min(1).optional(),
             visibleWhen: IteratorItemVisibilityConditionSchema.optional(),
           }
         : {}),

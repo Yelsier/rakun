@@ -556,13 +556,24 @@ create a matching component file.
 `iterator` always belongs to the individual document and is edited in the
 manager's Content tab. When the content type has a configured `hasPage: true`
 route, Rakun automatically enables a separate shared Template tab with the
-same module picker as Content. The manager also offers one special Content slot
-at the template root and inside every `f.blocks(...)` field. The template must
-contain that slot exactly once; web output replaces it with the current
-document's iterator modules. This supports compositions such as a shared hero,
-a `LayoutWithInfo` wrapper containing the unique content, and a shared
-newsletter. Route layout modules such as header and footer still wrap the
-assembled result.
+same module picker as Content. Templates contain ordinary modules only. Content
+shows the shared modules as locked, collapsed cards, with page modules editable
+before, between, and after them. Shared entries have stable `uid` values; each
+page module can use `templateBefore` to anchor itself before a shared entry.
+Drag any card, including a locked shared module, to reorder this page; the
+shared module order is persisted in the page's optional `_templateOrder` array.
+One Add module button appends new page modules. Missing or removed anchors
+place the module after the template. Route layout
+modules such as header and footer still wrap the assembled result.
+
+Existing Content slots need a data migration before deploying this change. Run
+`MONGO_URI=... bun run migrate:template-content -- --db <database>` in this
+repository for a dry-run, then add `--write`. Originals are backed up in
+`_rakunTemplateContentBackup`. Documents, draft/locale variants, trash, and
+historical snapshots are migrated; nested containers become page-owned to
+preserve their layout; declare their supported child modules in `f.blocks(...)`.
+See `docs/index.md` for the maintenance and cache-reset
+steps.
 
 Iterator and template modules can also be made conditional from the manager. A
 condition is stored on the module entry and evaluated against the current

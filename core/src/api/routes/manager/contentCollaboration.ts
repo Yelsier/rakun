@@ -2,6 +2,7 @@ import {
   getCollaborationService,
   getContentCollaborationRoomId,
 } from '../../../collaboration'
+import { TEMPLATE_ORDER_FIELD_NAME } from '../../../lib/systemFields'
 import type ContentType from '../../../lib/ContentType'
 import { getMongoService } from '../../../orm'
 import { collaborationRealtimeTopic, getPlatform } from '../../../platform'
@@ -19,7 +20,7 @@ import { requireContentType } from '../../utils/requireContentType'
 import { decodeBinary, encodeBinary } from './collaborationBinary'
 import { updateHandler } from './update'
 
-const editableMetadataFields = ['_bindings', '_type', '_visibility'] as const
+const editableMetadataFields = ['_bindings', '_type', '_visibility', TEMPLATE_ORDER_FIELD_NAME] as const
 
 export { getContentCollaborationRoomId }
 
