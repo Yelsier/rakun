@@ -52,6 +52,11 @@ It must remain usable from external adapters. Do not assume it always runs insid
 - Sanitize payloads before sending (`trim`, `undefined` for optional empty values, explicit numeric casts).
 - Reuse core schemas/types when they already exist in client contracts.
 
+## Design reference
+
+- Read `design/DESIGN_SYSTEM.md` before changing built-in screen composition.
+- Use internal page recipes; pages own padding and the layout owns the global header.
+
 ## Styles
 
 - Tailwind in `className`; prefer existing tokens/components.

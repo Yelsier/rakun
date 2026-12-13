@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import type { ManagerOperationOutput } from '@rakun-kit/core/manager'
 import { Eye, Filter, RotateCcw, Trash2, XIcon } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
@@ -192,19 +194,21 @@ export const ManagerSettingsLogsScreen = () => {
   }
 
   return (
-    <div className="container mx-auto flex flex-col gap-6 py-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('settings.logs')}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{t('settings.logs.description')}</p>
-        </div>
-        {canManageLogs ? (
-          <Button type="button" variant="destructive" onClick={openCleanupDialog}>
-            <Trash2 />
-            {t('settings.logs.cleanup')}
-          </Button>
-        ) : null}
-      </div>
+    <ManagerPage>
+      <PageHeader
+        title={t('settings.logs')}
+        description={t('settings.logs.description')}
+        actions={
+          <>
+            {canManageLogs ? (
+              <Button type="button" variant="destructive" onClick={openCleanupDialog}>
+                <Trash2 />
+                {t('settings.logs.cleanup')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <Card>
         <CardContent>
@@ -423,7 +427,7 @@ export const ManagerSettingsLogsScreen = () => {
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <span className="text-muted-foreground text-sm">
           {t('settings.logs.page', { page: previousCursors.length + 1 })}
         </span>
@@ -598,6 +602,6 @@ export const ManagerSettingsLogsScreen = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </ManagerPage>
   )
 }

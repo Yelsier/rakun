@@ -51,8 +51,8 @@ export const ManagerLoadingFallback = () => {
         </div>
       </aside>
 
-      <main className="bg-background m-0 flex min-w-0 flex-1 flex-col p-4 pt-0 md:m-2 md:ml-0 md:rounded-xl md:border">
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3">
+      <main className="bg-background m-0 flex min-w-0 flex-1 flex-col md:m-2 md:ml-0 md:rounded-xl md:border">
+        <header className="flex h-16 shrink-0 items-center justify-between gap-3 px-[var(--manager-page-inline)]">
           <div className="flex min-w-0 items-center gap-3">
             <Skeleton className="size-8 rounded-md" />
             <Skeleton className="hidden h-4 w-px sm:block" />
@@ -61,7 +61,7 @@ export const ManagerLoadingFallback = () => {
           <Skeleton className="h-8 w-24 rounded-md" />
         </header>
 
-        <div className="flex flex-1 flex-col gap-4 overflow-hidden p-4 pt-0">
+        <div className="manager-page flex-1 overflow-hidden">
           <div className="grid auto-rows-min gap-4 md:grid-cols-3">
             {cards.map((card) => (
               <Skeleton key={card} className="aspect-video rounded-xl" />
@@ -99,34 +99,34 @@ export const ManagerAuthLoadingFallback = () => {
 
   return (
     <div
-      aria-busy='true'
-      aria-live='polite'
-      className='bg-background flex min-h-svh items-center justify-center p-6 md:p-10'
-      role='status'
+      aria-busy="true"
+      aria-live="polite"
+      className="bg-background flex min-h-svh items-center justify-center p-6 md:p-10"
+      role="status"
     >
-      <span className='sr-only'>{t('common.loadingManager')}</span>
-      <div className='w-full max-w-sm'>
-        <div className='flex w-full flex-col gap-7'>
-          <div className='flex flex-col items-center gap-6 text-center'>
-            <RakunLogoMark className='h-14 w-auto text-primary' />
-            <Skeleton className='h-7 w-48 max-w-full' />
+      <span className="sr-only">{t('common.loadingManager')}</span>
+      <div className="w-full max-w-sm">
+        <div className="flex w-full flex-col gap-7">
+          <div className="flex flex-col items-center gap-6 text-center">
+            <RakunLogoMark className="h-14 w-auto text-[var(--manager-brand)]" />
+            <Skeleton className="h-7 w-48 max-w-full" />
           </div>
-          <div className='flex w-full flex-col gap-3'>
-            <Skeleton className='h-4 w-24' />
-            <Skeleton className='h-9 w-full rounded-md' />
+          <div className="flex w-full flex-col gap-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-9 w-full rounded-md" />
           </div>
-          <div className='flex w-full flex-col gap-3'>
-            <Skeleton className='h-4 w-32' />
-            <Skeleton className='h-9 w-full rounded-md' />
+          <div className="flex w-full flex-col gap-3">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-9 w-full rounded-md" />
           </div>
-          <Skeleton className='h-9 w-full rounded-md' />
-          <div className='relative -my-2 h-5'>
-            <Skeleton className='absolute inset-x-0 top-1/2 h-px' />
-            <Skeleton className='relative mx-auto h-5 w-8' />
+          <Skeleton className="h-9 w-full rounded-md" />
+          <div className="relative -my-2 h-5">
+            <Skeleton className="absolute inset-x-0 top-1/2 h-px" />
+            <Skeleton className="relative mx-auto h-5 w-8" />
           </div>
-          <div className='grid gap-4 sm:grid-cols-2'>
-            <Skeleton className='h-9 w-full rounded-md' />
-            <Skeleton className='h-9 w-full rounded-md' />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Skeleton className="h-9 w-full rounded-md" />
+            <Skeleton className="h-9 w-full rounded-md" />
           </div>
         </div>
       </div>

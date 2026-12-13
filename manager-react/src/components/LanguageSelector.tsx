@@ -21,12 +21,8 @@ const ManagerLanguageSelector: React.FC<{ className?: string }> = (props) => {
 
   return (
     <Select value={locale} onValueChange={setLocale}>
-      <SelectTrigger className={cx('w-45', props.className)}>
-        <SelectValue
-          placeholder={
-            locales.find((item) => item.code === locale)?.name ?? locale
-          }
-        />
+      <SelectTrigger aria-label={t('navUser.language')} className={cx('w-45', props.className)}>
+        <SelectValue placeholder={locales.find((item) => item.code === locale)?.name ?? locale} />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
@@ -55,7 +51,7 @@ const ContentLanguageSelector: React.FC<{ className?: string }> = (props) => {
         setLanguage(languageList.find((lang) => lang.code === value)!)
       }}
     >
-      <SelectTrigger className={cx('w-45', props.className)}>
+      <SelectTrigger aria-label={t('navUser.language')} className={cx('w-45', props.className)}>
         <SelectValue placeholder={language.name} />
       </SelectTrigger>
       <SelectContent>
@@ -72,9 +68,7 @@ const ContentLanguageSelector: React.FC<{ className?: string }> = (props) => {
   )
 }
 
-const LanguageSelector: React.FC<{ manager?: boolean; className?: string }> = (
-  props,
-) => {
+const LanguageSelector: React.FC<{ manager?: boolean; className?: string }> = (props) => {
   if (props.manager) {
     return <ManagerLanguageSelector className={props.className} />
   }

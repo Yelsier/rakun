@@ -24,7 +24,7 @@ export const CreateLanguage = ({ refetch }: { refetch: () => void }) => {
       <DialogTrigger asChild>
         <Button>{t('settings.languages.add')}</Button>
       </DialogTrigger>
-      <DialogContent aria-describedby='Create a new language'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('settings.languages.createTitle')}</DialogTitle>
         </DialogHeader>

@@ -1,18 +1,18 @@
 'use client'
 
+import { RowActionsTrigger } from '@/components/row-actions-trigger'
+
 import type { Permission } from '@rakun-kit/core/client'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Edit, MoreHorizontal, Star, Trash } from 'lucide-react'
+import { Edit, Star, Trash } from 'lucide-react'
 
 import { BooleanIndicator } from '@/components/boolean-indicator'
 import IDColumn from '@/components/IDColumnt'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { useTranslations } from '@/i18n'
 
@@ -51,9 +51,7 @@ export const columns = ({
   {
     accessorKey: 'default',
     header: () => <span className="ml-2">{t('common.default')}</span>,
-    cell: ({ row }) => (
-      <BooleanIndicator value={Boolean(row.getValue('default'))} />
-    ),
+    cell: ({ row }) => <BooleanIndicator value={Boolean(row.getValue('default'))} />,
   },
   {
     accessorKey: 'code',
@@ -82,15 +80,7 @@ export const columns = ({
       return (
         <DropdownMenu>
           {hasAnyPermission(['content.Language.updateAny', 'content.Language.deleteAny']) && (
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className="m-auto flex h-8 w-8 items-center justify-center p-0!"
-              >
-                <span className="sr-only">{t('common.openMenu')}</span>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
+            <RowActionsTrigger />
           )}
           <DropdownMenuContent align="end">
             {hasPermissions(['content.Language.updateAny']) && (

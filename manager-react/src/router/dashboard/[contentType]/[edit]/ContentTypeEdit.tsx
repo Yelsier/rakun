@@ -1,5 +1,7 @@
 'use client'
 
+import { FieldAccessibilityContext } from '@/components/field-accessibility'
+
 import { CircleHelp, ChevronsUpDown, Languages } from 'lucide-react'
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -78,6 +80,7 @@ const FieldMetaIcon = ({ label, children }: { label: string; children: ReactNode
   <Tooltip>
     <TooltipTrigger asChild>
       <span
+        role="img"
         aria-label={label}
         className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         tabIndex={0}
@@ -102,7 +105,7 @@ const FieldHelp = ({ help }: { help?: string }) => {
         <button
           type="button"
           aria-label={t('contentEdit.fieldHelp')}
-          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="manager-field-action inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <CircleHelp className="size-4" />
         </button>
@@ -117,17 +120,22 @@ const FieldHelp = ({ help }: { help?: string }) => {
 
 const FieldLabel = ({
   fieldName,
+  labelId,
   isRequired,
   className,
 }: {
   fieldName: string
+  labelId?: string
   isRequired?: boolean
   className?: string
 }) => {
   const t = useTranslations()
   const label = translateFieldLabel(t, fieldName)
   return (
-    <span className={cn('flex min-w-0 items-center gap-1', className)}>
+    <span
+      id={labelId}
+      className={cn('flex min-w-0 items-center gap-1 text-sm font-medium leading-5', className)}
+    >
       <span className="truncate">{label}</span>
       {isRequired ? (
         <span
@@ -467,7 +475,7 @@ const ContentTypeEdit = forwardRef<
               : dynamicBindings?.fields?.[fieldName]
             const dynamicFallbackPlaceholder =
               showDynamicData && dynamicBinding ? t('contentEdit.fallbackValue') : undefined
-            const field = FieldComponent ? (
+            const fieldControl = FieldComponent ? (
               <FieldComponent
                 id={id + '.' + fieldName}
                 ref={setRef(i)}
@@ -480,6 +488,22 @@ const ContentTypeEdit = forwardRef<
               />
             ) : (
               <MissingUI field={fieldValue.config} />
+            )
+            const fieldLabelId = `${id}.${fieldName}-label`
+            const descriptionId =
+              description && !hideTitle ? `${id}.${fieldName}-description` : undefined
+            const errorId = error ? `${id}.${fieldName}-error` : undefined
+            const field = (
+              <FieldAccessibilityContext.Provider
+                value={{ labelId: fieldLabelId, descriptionId, errorId }}
+              >
+                {hideTitle && (
+                  <span id={fieldLabelId} className="sr-only">
+                    {translateFieldLabel(t, fieldName)}
+                  </span>
+                )}
+                {fieldControl}
+              </FieldAccessibilityContext.Provider>
             )
             const dynamicOpen = dynamicEditorOpen === fieldName
             const setDynamicOpen = (open: boolean) => setDynamicEditorOpen(open ? fieldName : null)
@@ -554,6 +578,7 @@ const ContentTypeEdit = forwardRef<
                               </Button>
                               <FieldLabel
                                 fieldName={fieldName}
+                                labelId={fieldLabelId}
                                 isRequired={fieldValue.isRequired}
                               />
                             </CardTitle>
@@ -570,7 +595,14 @@ const ContentTypeEdit = forwardRef<
                       {dynamicDialog}
                     </CardHeader>
                     <CollapsibleContent forceMount className="data-[state=closed]:hidden">
-                      <CardContent>{field}</CardContent>
+                      <CardContent>
+                        {description && (
+                          <p id={descriptionId} className="mb-4 text-sm text-muted-foreground">
+                            {t(description)}
+                          </p>
+                        )}
+                        {field}
+                      </CardContent>
                     </CollapsibleContent>
                   </Card>
                 </Collapsible>
@@ -578,12 +610,13 @@ const ContentTypeEdit = forwardRef<
             }
 
             return (
-              <div key={fieldName} className={`${canCollapse ? 'bg-red-600' : ''}`}>
+              <div key={fieldName}>
                 {hideTitle ? null : (
                   <div className="mb-4 space-y-1">
-                    <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                    <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-normal">
                       <FieldLabel
                         fieldName={fieldName}
+                        labelId={fieldLabelId}
                         isRequired={fieldValue.isRequired}
                         className="flex-[0_1_auto]"
                       />
@@ -596,7 +629,9 @@ const ContentTypeEdit = forwardRef<
                       </FieldTags>
                     </CardTitle>
                     {description ? (
-                      <p className="text-sm text-muted-foreground">{t(description)}</p>
+                      <p id={descriptionId} className="text-sm text-muted-foreground">
+                        {t(description)}
+                      </p>
                     ) : null}
                     {dynamicDialog}
                   </div>

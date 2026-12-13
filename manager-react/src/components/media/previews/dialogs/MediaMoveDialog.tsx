@@ -56,7 +56,7 @@ export default function MediaMoveDialog({
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby='Move media item'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {bulkCount > 1 ? t('media.moveFilesTitle') : t('media.moveFileTitle')}

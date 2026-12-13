@@ -1,13 +1,10 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+import { PageState } from '@/components/page-state'
+
 import type { EncodedContentType, Permission } from '@rakun-kit/core/client'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleX,
-  History,
-  SearchCheck,
-} from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CircleX, History, SearchCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -21,13 +18,7 @@ import {
 import { useManagerClient, useManagerMutation, useManagerQuery } from '@/client/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import Loading from '@/components/loading'
 import { PaginationController } from '@/components/PaginationController'
 import UnauthorizedMessage from '@/components/unauthorized'
@@ -69,9 +60,9 @@ type SeoSettingsRecord = {
 
 const scoreStyles = (score: number) =>
   score >= 80
-    ? 'text-emerald-700 dark:text-emerald-300'
+    ? 'text-[var(--status-success-foreground)]'
     : score >= 50
-      ? 'text-amber-700 dark:text-amber-300'
+      ? 'text-[var(--status-warning-foreground)]'
       : 'text-destructive'
 
 const parsePayload = (value: string): SiteSeoAuditPayload | null => {
@@ -173,7 +164,7 @@ export const ManagerSeoScreen = ({
         const permissions = getEncodedContentPermissions(contentType, ['own', 'readAny'])
         return permissions.length === 0 || hasAnyPermission(permissions)
       }),
-    [contentTypes, hasAnyPermission],
+    [contentTypes, hasAnyPermission]
   )
 
   useEffect(() => {
@@ -226,16 +217,14 @@ export const ManagerSeoScreen = ({
             documentVisibility: contentType.documentVisibility,
             documents: result.items,
           }
-        }),
+        })
       )
       const payload = buildSiteSeoAudit({
         contents,
-        defaultDescription: (
-          seoSettingsQuery.data?.items?.[0] as SeoSettingsRecord | undefined
-        )?.defaultSeo?.description,
-        defaultTitle: (
-          seoSettingsQuery.data?.items?.[0] as SeoSettingsRecord | undefined
-        )?.defaultSeo?.title,
+        defaultDescription: (seoSettingsQuery.data?.items?.[0] as SeoSettingsRecord | undefined)
+          ?.defaultSeo?.description,
+        defaultTitle: (seoSettingsQuery.data?.items?.[0] as SeoSettingsRecord | undefined)
+          ?.defaultSeo?.title,
         homePageGroupId: managerUiQuery.data?.homePageGroupId,
         resolveValue: (value) => {
           if (value === undefined || value === null) return value
@@ -297,18 +286,13 @@ export const ManagerSeoScreen = ({
   }
 
   return (
-    <div className='container mx-auto flex flex-col gap-6 px-4 py-10'>
-      <Card>
-        <CardHeader className='gap-4 sm:flex-row sm:items-center sm:justify-between'>
-          <div className='space-y-1.5'>
-            <CardTitle className='flex items-center gap-2'>
-              <SearchCheck className='size-5' />
-              {t('seoAudit.title')}
-            </CardTitle>
-            <CardDescription>{t('seoAudit.description')}</CardDescription>
-          </div>
+    <ManagerPage>
+      <PageHeader
+        title={t('seoAudit.title')}
+        description={t('seoAudit.description')}
+        actions={
           <Button
-            className='shrink-0'
+            className="shrink-0"
             disabled={!canCreate || routableContentTypes.length === 0}
             loading={createAudit.isPending}
             onClick={() => void runAudit()}
@@ -318,94 +302,101 @@ export const ManagerSeoScreen = ({
               ? t('seoAudit.regenerate')
               : t('seoAudit.generate')}
           </Button>
-        </CardHeader>
-        <CardContent className='text-sm text-muted-foreground'>
+        }
+      />
+      <Card>
+        <CardContent className="text-sm text-muted-foreground">
           {t('seoAudit.scope', { count: routableContentTypes.length })}
         </CardContent>
       </Card>
 
       {displayedPayload && displayedCounts ? (
         <>
-          <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>
-              <CardContent className='pt-6'>
-                <p className='text-sm text-muted-foreground'>{t('seoAudit.score')}</p>
-                <p className={cn('mt-2 text-4xl font-semibold', scoreStyles(displayedCounts.score))}>
+              <CardContent className="pt-6">
+                <p className="text-sm text-muted-foreground">{t('seoAudit.score')}</p>
+                <p
+                  className={cn('mt-2 text-4xl font-semibold', scoreStyles(displayedCounts.score))}
+                >
                   {displayedCounts.score}
                 </p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className='pt-6'>
-                <p className='text-sm text-muted-foreground'>{t('seoAudit.documents')}</p>
-                <p className='mt-2 text-4xl font-semibold'>{displayedPayload.pages.length}</p>
+              <CardContent className="pt-6">
+                <p className="text-sm text-muted-foreground">{t('seoAudit.documents')}</p>
+                <p className="mt-2 text-4xl font-semibold">{displayedPayload.pages.length}</p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className='pt-6'>
-                <p className='flex items-center gap-2 text-sm text-muted-foreground'>
-                  <CircleX className='size-4 text-destructive' />
+              <CardContent className="pt-6">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CircleX className="size-4 text-destructive" />
                   {t('seoAudit.errors')}
                 </p>
-                <p className='mt-2 text-4xl font-semibold'>{displayedCounts.errorCount}</p>
+                <p className="mt-2 text-4xl font-semibold">{displayedCounts.errorCount}</p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className='pt-6'>
-                <p className='flex items-center gap-2 text-sm text-muted-foreground'>
-                  <AlertTriangle className='size-4 text-amber-500' />
+              <CardContent className="pt-6">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <AlertTriangle className="size-4 text-[var(--status-warning-foreground)]" />
                   {t('seoAudit.warnings')}
                 </p>
-                <p className='mt-2 text-4xl font-semibold'>{displayedCounts.warningCount}</p>
+                <p className="mt-2 text-4xl font-semibold">{displayedCounts.warningCount}</p>
               </CardContent>
             </Card>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('seoAudit.pagesTitle')}</CardTitle>
+              <h2 className="manager-section-title">{t('seoAudit.pagesTitle')}</h2>
               <CardDescription>{t('seoAudit.pagesDescription')}</CardDescription>
             </CardHeader>
-            <CardContent className='space-y-3'>
+            <CardContent className="space-y-3">
               {displayedPayload.pages
                 .slice()
                 .sort((a, b) => b.findings.length - a.findings.length)
                 .map((page) => (
-                  <details key={`${page.contentType}:${page.documentId}`} className='rounded-lg border'>
-                    <summary className='flex cursor-pointer list-none items-center gap-3 p-4'>
+                  <details
+                    key={`${page.contentType}:${page.documentId}`}
+                    className="rounded-lg border"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
                       {page.findings.some((finding) => finding.severity === 'error') ? (
-                        <CircleX className='size-4 shrink-0 text-destructive' />
+                        <CircleX className="size-4 shrink-0 text-destructive" />
                       ) : page.findings.length ? (
-                        <AlertTriangle className='size-4 shrink-0 text-amber-500' />
+                        <AlertTriangle className="size-4 shrink-0 text-[var(--status-warning-foreground)]" />
                       ) : (
-                        <CheckCircle2 className='size-4 shrink-0 text-emerald-500' />
+                        <CheckCircle2 className="size-4 shrink-0 text-[var(--status-success-foreground)]" />
                       )}
-                      <span className='min-w-0 flex-1 truncate font-medium'>{page.label}</span>
-                      <Badge variant='outline'>{page.contentType}</Badge>
+                      <span className="min-w-0 flex-1 truncate font-medium">{page.label}</span>
+                      <Badge variant="outline">{page.contentType}</Badge>
                       <Badge variant={page.findings.length ? 'secondary' : 'outline'}>
                         {t('seoAudit.issueCount', { count: page.findings.length })}
                       </Badge>
                     </summary>
-                    <div className='border-t p-4'>
+                    <div className="border-t p-4">
                       {page.findings.length ? (
-                        <ul className='space-y-2 text-sm'>
+                        <ul className="space-y-2 text-sm">
                           {page.findings.map((finding, index) => (
-                            <li key={`${finding.code}:${index}`} className='flex items-start gap-2'>
+                            <li key={`${finding.code}:${index}`} className="flex items-start gap-2">
                               {finding.severity === 'error' ? (
-                                <CircleX className='mt-0.5 size-4 shrink-0 text-destructive' />
+                                <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" />
                               ) : (
-                                <AlertTriangle className='mt-0.5 size-4 shrink-0 text-amber-500' />
+                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--status-warning-foreground)]" />
                               )}
                               {getFindingCopy(finding)}
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <p className='text-sm text-muted-foreground'>{t('seoAudit.noIssues')}</p>
+                        <p className="text-sm text-muted-foreground">{t('seoAudit.noIssues')}</p>
                       )}
                       <ManagerLink
                         href={`/${page.contentType}/${page.documentId}`}
-                        className='mt-4 inline-flex text-sm font-medium text-primary hover:underline'
+                        className="mt-4 inline-flex text-sm font-medium text-primary hover:underline"
                       >
                         {t('seoAudit.openDocument')}
                       </ManagerLink>
@@ -416,31 +407,32 @@ export const ManagerSeoScreen = ({
           </Card>
         </>
       ) : (
-        <div className='flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground'>
-          <SearchCheck className='size-9' />
-          <div>
-            <p className='font-medium text-foreground'>{t('seoAudit.emptyTitle')}</p>
-            <p className='mt-1 max-w-lg text-sm'>{t('seoAudit.emptyDescription')}</p>
-          </div>
-        </div>
+        <PageState
+          variant="empty"
+          title={t('seoAudit.emptyTitle')}
+          className="flex min-h-64 flex-col items-center justify-center border-dashed p-8 text-center"
+        >
+          <SearchCheck aria-hidden="true" className="mb-3 size-9" />
+          <p className="max-w-lg">{t('seoAudit.emptyDescription')}</p>
+        </PageState>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle className='flex items-center gap-2'>
-            <History className='size-4' />
+          <h2 className="flex items-center gap-2">
+            <History className="size-4" />
             {t('seoAudit.historyTitle')}
-          </CardTitle>
+          </h2>
           <CardDescription>{t('seoAudit.historyDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
           {siteHistory.length ? (
-            <div className='space-y-4'>
-              <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
+            <div className="space-y-4">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {siteHistory.map((audit) => (
-                  <div key={audit._id} className='rounded-lg border p-4'>
-                    <div className='flex items-center justify-between gap-3'>
-                      <span className='text-sm text-muted-foreground'>
+                  <div key={audit._id} className="rounded-lg border p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm text-muted-foreground">
                         {audit.createdAt
                           ? formatDate(new Date(audit.createdAt))
                           : t('common.unknown')}
@@ -449,13 +441,13 @@ export const ManagerSeoScreen = ({
                         {t('seoAudit.scoreValue', { score: audit.score })}
                       </strong>
                     </div>
-                    <div className='mt-3 h-2 overflow-hidden rounded-full bg-muted'>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className='h-full rounded-full bg-primary'
+                        className="h-full rounded-full bg-primary"
                         style={{ width: `${Math.max(0, Math.min(100, audit.score))}%` }}
                       />
                     </div>
-                    <p className='mt-3 text-xs text-muted-foreground'>
+                    <p className="mt-3 text-xs text-muted-foreground">
                       {t('seoAudit.historySummary', {
                         documents: audit.documentCount,
                         errors: audit.errorCount,
@@ -475,7 +467,7 @@ export const ManagerSeoScreen = ({
               ) : null}
             </div>
           ) : (
-            <p className='text-sm text-muted-foreground'>{t('seoAudit.noHistory')}</p>
+            <p className="text-sm text-muted-foreground">{t('seoAudit.noHistory')}</p>
           )}
         </CardContent>
       </Card>
@@ -483,29 +475,27 @@ export const ManagerSeoScreen = ({
       {pageHistory.length ? (
         <Card>
           <CardHeader>
-            <CardTitle>{t('seoAudit.pageHistoryTitle')}</CardTitle>
+            <h2 className="manager-section-title">{t('seoAudit.pageHistoryTitle')}</h2>
             <CardDescription>{t('seoAudit.pageHistoryDescription')}</CardDescription>
           </CardHeader>
-          <CardContent className='space-y-4'>
-            <div className='space-y-2'>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
               {pageHistory.map((audit) => (
                 <div
                   key={audit._id}
-                  className='flex flex-wrap items-center gap-3 rounded-lg border p-3'
+                  className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
                 >
                   <strong className={cn('w-12', scoreStyles(audit.score))}>{audit.score}</strong>
-                  <span className='min-w-0 flex-1 truncate text-sm'>
+                  <span className="min-w-0 flex-1 truncate text-sm">
                     {audit.contentType ?? t('common.unknown')}
                   </span>
-                  <span className='text-xs text-muted-foreground'>
-                    {audit.createdAt
-                      ? formatDate(new Date(audit.createdAt))
-                      : t('common.unknown')}
+                  <span className="text-xs text-muted-foreground">
+                    {audit.createdAt ? formatDate(new Date(audit.createdAt)) : t('common.unknown')}
                   </span>
                   {audit.contentType && audit.documentId ? (
                     <ManagerLink
                       href={`/${audit.contentType}/${audit.documentId}`}
-                      className='text-sm font-medium text-primary hover:underline'
+                      className="text-sm font-medium text-primary hover:underline"
                     >
                       {t('seoAudit.openDocument')}
                     </ManagerLink>
@@ -524,6 +514,6 @@ export const ManagerSeoScreen = ({
           </CardContent>
         </Card>
       ) : null}
-    </div>
+    </ManagerPage>
   )
 }

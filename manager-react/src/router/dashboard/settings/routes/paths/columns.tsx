@@ -75,16 +75,16 @@ export const columns = ({ t }: { t: Translate }): ColumnDef<RouteMapRecord>[] =>
   },
   {
     accessorKey: 'view',
-    header: 'View',
+    header: () => <span className="sr-only">{t('common.view')}</span>,
     cell: ({ row }) => {
       const contentType = row.getValue('contentType')
       const itemId = row.getValue('contentTypeId')
       return contentType ? (
-        <ManagerLink href={`/${contentType}/${itemId}`}>
-          <Button size="icon" variant="outline">
+        <Button asChild size="icon" variant="ghost" aria-label={t('common.view')}>
+          <ManagerLink href={`/${contentType}/${itemId}`}>
             <Eye className="h-5 w-5" />
-          </Button>
-        </ManagerLink>
+          </ManagerLink>
+        </Button>
       ) : null
     },
   },

@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import { ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -8,7 +10,7 @@ import Loading from '@/components/loading'
 import UnauthorizedMessage from '@/components/unauthorized'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import {
   Table,
   TableBody,
@@ -59,12 +61,13 @@ export const ManagerSettingsSecurityScreen = () => {
   const data = query.data
 
   return (
-    <div className="container mx-auto flex flex-col gap-6 py-10">
+    <ManagerPage>
+      <PageHeader title={t('settings.security.title')} />
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
             <ShieldCheck />
-            <CardTitle>{t('settings.security.title')}</CardTitle>
+            <h2 className="manager-section-title">{t('settings.security.title')}</h2>
           </div>
           <CardDescription>
             {data?.maxAttempts
@@ -112,7 +115,7 @@ export const ManagerSettingsSecurityScreen = () => {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t('settings.security.recentFailures')}</CardTitle>
+          <h2 className="manager-section-title">{t('settings.security.recentFailures')}</h2>
           <CardDescription>{t('settings.security.recentFailuresDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -150,6 +153,6 @@ export const ManagerSettingsSecurityScreen = () => {
           )}
         </CardContent>
       </Card>
-    </div>
+    </ManagerPage>
   )
 }

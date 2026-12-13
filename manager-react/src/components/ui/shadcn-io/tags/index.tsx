@@ -23,6 +23,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useFieldAccessibility } from '@/components/field-accessibility'
 import { cn } from '@/lib/utils'
 
 type TagsContextType = {
@@ -96,7 +97,7 @@ export const Tags = ({
   return (
     <TagsContext.Provider value={{ value, setValue, open, onOpenChange, width, setWidth }}>
       <Popover onOpenChange={onOpenChange} open={open}>
-        <div className={cn("relative w-full", className)} ref={ref}>
+        <div className={cn('relative w-full', className)} ref={ref}>
           {children}
         </div>
       </Popover>
@@ -113,22 +114,26 @@ export const TagsTrigger = ({
   children,
   placeholder = 'Select a tag...',
   ...props
-}: TagsTriggerProps) => (
-  <PopoverTrigger asChild>
-    <Button
-      className={cn("h-auto w-full justify-between p-2", className)}
-      // biome-ignore lint/a11y/useSemanticElements: "Required"
-      role="combobox"
-      variant="outline"
-      {...props}
-    >
-      <div className="flex flex-wrap items-center gap-1">
-        {children}
-        <span className="px-2 py-px text-muted-foreground">{placeholder}</span>
-      </div>
-    </Button>
-  </PopoverTrigger>
-)
+}: TagsTriggerProps) => {
+  const accessibility = useFieldAccessibility(props)
+  return (
+    <PopoverTrigger asChild>
+      <Button
+        className={cn('h-auto w-full justify-between p-2', className)}
+        // biome-ignore lint/a11y/useSemanticElements: "Required"
+        {...accessibility}
+        role="combobox"
+        variant="outline"
+        {...props}
+      >
+        <div className="flex flex-wrap items-center gap-1">
+          {children}
+          <span className="px-2 py-px text-muted-foreground">{placeholder}</span>
+        </div>
+      </Button>
+    </PopoverTrigger>
+  )
+}
 
 export type TagsValueProps = ComponentProps<typeof Badge>
 
@@ -145,7 +150,7 @@ export const TagsValue = ({
   }
 
   return (
-    <Badge className={cn("flex items-center gap-2", className)} {...props}>
+    <Badge className={cn('flex items-center gap-2', className)} {...props}>
       {children}
       {onRemove && (
         // biome-ignore lint/a11y/noStaticElementInteractions: "This is a clickable badge"
@@ -167,7 +172,7 @@ export const TagsContent = ({ className, children, ...props }: TagsContentProps)
   const { width } = useTagsContext()
 
   return (
-    <PopoverContent className={cn("p-0", className)} style={{ width }} {...props}>
+    <PopoverContent className={cn('p-0', className)} style={{ width }} {...props}>
       <Command>{children}</Command>
     </PopoverContent>
   )
@@ -176,13 +181,13 @@ export const TagsContent = ({ className, children, ...props }: TagsContentProps)
 export type TagsInputProps = ComponentProps<typeof CommandInput>
 
 export const TagsInput = ({ className, ...props }: TagsInputProps) => (
-  <CommandInput className={cn("h-9", className)} {...props} />
+  <CommandInput className={cn('h-9', className)} {...props} />
 )
 
 export type TagsListProps = ComponentProps<typeof CommandList>
 
 export const TagsList = ({ className, ...props }: TagsListProps) => (
-  <CommandList className={cn("max-h-[200px]", className)} {...props} />
+  <CommandList className={cn('max-h-[200px]', className)} {...props} />
 )
 
 export type TagsEmptyProps = ComponentProps<typeof CommandEmpty>
@@ -199,7 +204,7 @@ export type TagsItemProps = ComponentProps<typeof CommandItem>
 
 export const TagsItem = ({ className, ...props }: TagsItemProps) => (
   <CommandItem
-    className={cn("cursor-pointer items-center justify-between", className)}
+    className={cn('cursor-pointer items-center justify-between', className)}
     {...props}
   />
 )

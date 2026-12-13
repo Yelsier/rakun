@@ -93,7 +93,7 @@ export const EditTabPanels = ({
               data-rakun-manager-tab-panel="template"
               data-tour="content-edit-fields"
             >
-              <div className="mb-2 flex items-start gap-3 rounded-md border border-amber-300 bg-amber-500/10 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:text-amber-100">
+              <div className="mb-2 flex items-start gap-3 rounded-md border manager-status manager-status-warning p-3 text-sm">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <p>
                   {t('contentEdit.sharedTemplateWarning', {

@@ -1,4 +1,6 @@
 'use client'
+
+import { ManagerPage, PageHeader, ListToolbar } from '@/components/manager-page'
 import { keepPreviousData } from '@tanstack/react-query'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { Archive, Languages, Plus, RotateCcw, Trash } from 'lucide-react'
@@ -44,7 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { useLanguage } from '@/state/language'
 import { useSession } from '@/state/session'
@@ -103,7 +105,7 @@ const ContentListSearch = memo(function ContentListSearch({
     <SearchInput
       value={value}
       onChange={(event) => setValue(event.target.value)}
-      placeholder={t("contentList.search")}
+      placeholder={t('contentList.search')}
       className={className}
     />
   )
@@ -114,57 +116,49 @@ const ContentListToolbar = memo(function ContentListToolbar({
   onTrashChange,
   showSearch,
   contentType,
-  canCreate,
   onDebouncedSearch,
 }: {
   isTrash: boolean
   onTrashChange: (value: string) => void
   showSearch: boolean
   contentType: string
-  canCreate: boolean
   onDebouncedSearch: (value: string) => void
 }) {
   const t = useTranslations()
   return (
-    <Tabs value={isTrash ? 'trash' : 'active'} onValueChange={onTrashChange} className="w-full">
-      <div className="grid gap-3 border-b pb-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
+    <div className="w-full">
+      <ListToolbar className="border-b pb-3">
         <div className="flex items-center gap-3">
-          <TabsList variant="line">
-            <TabsTrigger value="active">
+          <ToggleGroup
+            type="single"
+            value={isTrash ? 'trash' : 'active'}
+            onValueChange={(value) => {
+              if (value) onTrashChange(value)
+            }}
+          >
+            <ToggleGroupItem value="active">
               <Archive />
               {t('contentList.active')}
-            </TabsTrigger>
-            <TabsTrigger value="trash">
+            </ToggleGroupItem>
+            <ToggleGroupItem value="trash">
               <Trash />
               {t('contentList.trash')}
-            </TabsTrigger>
-          </TabsList>
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
-        <div className="flex min-w-0 flex-col gap-3 min-[420px]:flex-row min-[420px]:items-center md:contents">
+        <div className="min-w-0 flex-[1_1_16rem]">
           {showSearch ? (
             <ContentListSearch
               resetKey={contentType}
               onDebouncedChange={onDebouncedSearch}
-              className="min-w-0 flex-1 md:max-w-md md:justify-self-end lg:w-md"
+              className="min-w-0 w-full md:max-w-md"
             />
           ) : (
             <div className="hidden min-w-0 flex-1 md:block" />
           )}
-          {canCreate ? (
-            <ManagerLink
-              href={`/${contentType}/create`}
-              data-tour="content-list-create"
-              className="shrink-0 self-stretch min-[420px]:self-auto md:justify-self-end"
-            >
-              <Button className="w-full min-[420px]:w-auto">
-                <Plus />
-                {t('contentList.create')}
-              </Button>
-            </ManagerLink>
-          ) : null}
         </div>
-      </div>
-    </Tabs>
+      </ListToolbar>
+    </div>
   )
 })
 
@@ -215,11 +209,12 @@ const ContentListTableSkeleton = ({
 }
 
 const ListContents: React.FC<{
+  title?: string
   contentType: string
   fields?: string[]
   documentVisibility?: boolean
   hasPageRoutes?: boolean
-}> = ({ contentType, fields, documentVisibility, hasPageRoutes }) => {
+}> = ({ title, contentType, fields, documentVisibility, hasPageRoutes }) => {
   const [page, setPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -330,9 +325,7 @@ const ListContents: React.FC<{
   const hasDeleteAnyPermission = hasPermissions([
     `content.${displayContentType}.deleteAny` as Permission,
   ])
-  const hasOwnPermission = hasPermissions([
-    `content.${displayContentType}.own` as Permission,
-  ])
+  const hasOwnPermission = hasPermissions([`content.${displayContentType}.own` as Permission])
   const selectedItems = selectedIds
     .map((id) => items.find((item) => (item as { _id?: unknown })._id === id))
     .filter((item): item is object => Boolean(item))
@@ -450,15 +443,11 @@ const ListContents: React.FC<{
     if (selectedIds.length === 0) return
 
     await confirm({
-      title: isTrash
-        ? t('contentList.deleteSelectedTitle')
-        : t('contentList.moveSelectedTitle'),
+      title: isTrash ? t('contentList.deleteSelectedTitle') : t('contentList.moveSelectedTitle'),
       description: isTrash
         ? t('contentList.deleteSelectedDescription', { count: selectedCount })
         : t('contentList.moveSelectedDescription', { count: selectedCount }),
-      confirmLabel: isTrash
-        ? t('contentList.deletePermanently')
-        : t('contentList.moveToTrash'),
+      confirmLabel: isTrash ? t('contentList.deletePermanently') : t('contentList.moveToTrash'),
       variant: 'destructive',
       onConfirm: async () => {
         const mutation = isTrash ? permanentDeleteMutation : trashMutation
@@ -482,7 +471,7 @@ const ListContents: React.FC<{
           toast.success(
             isTrash
               ? t('contentList.bulkDeleted', { count: successCount })
-              : t('contentList.bulkMoved', { count: successCount }),
+              : t('contentList.bulkMoved', { count: successCount })
           )
         }
 
@@ -491,7 +480,7 @@ const ListContents: React.FC<{
             t('contentList.bulkFailed', {
               count: failedCount,
               reason: getActionErrorMessage(lastError),
-            }),
+            })
           )
           throw new Error('bulk delete partial failure')
         }
@@ -562,15 +551,32 @@ const ListContents: React.FC<{
   ])
 
   return (
-    <div className="container mx-auto flex flex-col gap-6 px-4 py-10">
+    <ManagerPage aria-busy={showInitialSkeleton}>
+      <PageHeader
+        title={t(title ?? contentType)}
+        actions={
+          canCreate ? (
+            <Button asChild>
+              <ManagerLink href={`/${contentType}/create`} data-tour="content-list-create">
+                <Plus />
+                {t('contentList.create')}
+              </ManagerLink>
+            </Button>
+          ) : null
+        }
+      />
       <ContentListToolbar
         isTrash={isTrash}
         onTrashChange={handleTrashChange}
         showSearch={searchableFields.length > 0}
         contentType={contentType}
-        canCreate={canCreate}
         onDebouncedSearch={handleDebouncedSearch}
       />
+      {showInitialSkeleton && (
+        <span role="status" className="sr-only">
+          {t('common.loading')}
+        </span>
+      )}
       <DeleteCT
         refetch={refetch}
         setDeleteItem={setDeleteItem}
@@ -670,7 +676,7 @@ const ListContents: React.FC<{
                           }}
                         >
                           <SelectTrigger>
-                            <SelectValue placeholder={t("contentList.selectSource")} />
+                            <SelectValue placeholder={t('contentList.selectSource')} />
                           </SelectTrigger>
                           <SelectContent>
                             {languageList.map((item) => (
@@ -735,15 +741,9 @@ const ListContents: React.FC<{
                 </Dialog>
               ) : null}
               {canBulkDelete ? (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => void bulkDeleteItems()}
-                >
+                <Button variant="destructive" size="sm" onClick={() => void bulkDeleteItems()}>
                   <Trash />
-                  {isTrash
-                    ? t('contentList.deletePermanently')
-                    : t('contentList.moveToTrash')}
+                  {isTrash ? t('contentList.deletePermanently') : t('contentList.moveToTrash')}
                 </Button>
               ) : null}
             </div>
@@ -773,7 +773,7 @@ const ListContents: React.FC<{
           />
         </div>
       ) : null}
-    </div>
+    </ManagerPage>
   )
 }
 export default ListContents

@@ -32,8 +32,8 @@ import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import { useSession } from '@/state/session'
 
 const statusStyles = {
-  good: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300',
-  warning: 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300',
+  good: 'manager-status manager-status-success',
+  warning: 'manager-status manager-status-warning',
   error: 'border-destructive/30 bg-destructive/5 text-destructive',
 } as const
 

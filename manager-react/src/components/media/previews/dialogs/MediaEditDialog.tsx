@@ -39,7 +39,7 @@ export default function MediaEditDialog({
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby='Edit media item'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {target?.contentType === 'MediaFolder'

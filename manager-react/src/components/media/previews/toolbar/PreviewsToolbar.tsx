@@ -26,6 +26,7 @@ import { ToggleGroup, ToggleGroupItem } from '../../../ui/toggle-group'
 import { useMediaLibrary } from '../../contexts/MediaLibraryContext'
 import { useMediaPreview } from '../context/MediaPreviewContext'
 
+import { WorkspaceToolbar } from '@/components/manager-page'
 import { SearchInput } from '@/components/search-input'
 import { useTranslations } from '@/i18n'
 
@@ -59,7 +60,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
   } = useMediaLibrary()
 
   return (
-    <div
+    <WorkspaceToolbar
       className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
       data-tour="media-toolbar"
     >
@@ -82,12 +83,6 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
           data-tour="media-search"
         />
         <div className="order-2 flex flex-wrap items-center gap-2 md:col-start-2 md:row-start-1 md:justify-end">
-          <FileUploadTrigger asChild>
-            <Button size="sm" variant="outline">
-              <Upload className="size-4" />
-              {t('common.upload')}
-            </Button>
-          </FileUploadTrigger>
           <FileUploadClear className="inline-flex h-8 items-center rounded-md border px-3 font-medium text-sm hover:bg-accent/40">
             {t('common.clear')}
           </FileUploadClear>
@@ -107,6 +102,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
               <div className="flex items-center justify-between gap-2">
                 <p className="font-medium text-sm">{t('media.enableOptimization')}</p>
                 <Switch
+                  aria-label={t('media.enableOptimization')}
                   checked={optimizeEnabled}
                   disabled={optimizeLocked}
                   onCheckedChange={setOptimizeEnabled}
@@ -122,7 +118,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
                   disabled={!optimizeEnabled}
                   onValueChange={(value) => setOptimizationMediaType(value as 'image' | 'video')}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger aria-label={t('media.format')} className="w-full">
                     <SelectValue placeholder={t('media.selectFormat')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -143,7 +139,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
                       })
                     }
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger aria-label={t('media.outputFormat')} className="w-full">
                       <SelectValue placeholder={t('media.selectFormat')} />
                     </SelectTrigger>
                     <SelectContent>
@@ -166,6 +162,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
               <div className="space-y-2">
                 <p className="text-muted-foreground text-xs">{t('media.qualityRange')}</p>
                 <Input
+                  aria-label={t('media.qualityRange')}
                   type="number"
                   min={1}
                   max={100}
@@ -192,6 +189,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm">{t('media.generatePreview')}</p>
                     <Switch
+                      aria-label={t('media.generatePreview')}
                       checked={optimizeOptions.generatePreview}
                       disabled={!optimizeEnabled}
                       onCheckedChange={(value) => setOptimizeOptions({ generatePreview: value })}
@@ -200,6 +198,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm">{t('media.generateResponsiveSizes')}</p>
                     <Switch
+                      aria-label={t('media.generateResponsiveSizes')}
                       checked={optimizeOptions.generateSizes ?? true}
                       disabled={!optimizeEnabled}
                       onCheckedChange={(value) => setOptimizeOptions({ generateSizes: value })}
@@ -213,6 +212,12 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
               )}
             </PopoverContent>
           </Popover>
+          <FileUploadTrigger asChild>
+            <Button size="sm">
+              <Upload className="size-4" />
+              {t('common.upload')}
+            </Button>
+          </FileUploadTrigger>
           {isUploading ? (
             <span className="inline-flex items-center gap-1 text-muted-foreground text-sm">
               <Loader2 className="size-4 animate-spin" />
@@ -221,7 +226,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
           ) : null}
         </div>
       </div>
-      <div className="order-6 flex w-full min-w-0 items-center justify-between gap-2 md:col-start-2 md:row-start-4 md:justify-end">
+      <div className="order-6 flex w-full min-w-0 flex-wrap items-center justify-between gap-2 md:col-start-2 md:row-start-4 md:justify-end">
         {!isMediaTypeFilterLocked ? (
           <ToggleGroup
             type="single"
@@ -231,7 +236,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
               if (value) setMediaTypeFilter(value as 'all' | 'image' | 'video' | 'document')
             }}
             variant="outline"
-            className="min-w-0 flex-1 sm:w-fit sm:flex-none"
+            className="min-w-0 flex-[1_1_11rem] sm:w-fit sm:flex-none"
           >
             <ToggleGroupItem
               value="all"
@@ -288,7 +293,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
-    </div>
+    </WorkspaceToolbar>
   )
 }
 

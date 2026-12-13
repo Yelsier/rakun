@@ -46,12 +46,7 @@ const statusVariant = (status?: string) => {
 
 export const ContentReviewPanel = ({ open }: { open: boolean }) => {
   const t = useTranslations()
-  const {
-    contentTypeId,
-    contentTypeName,
-    documentActions,
-    languageCode,
-  } = useEditPageContext()
+  const { contentTypeId, contentTypeName, documentActions, languageCode } = useEditPageContext()
   const { user } = useSession()
   const { usersById } = useManagerUsers()
   const queryClient = useQueryClient()
@@ -78,8 +73,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
     const value = reviewQuery.data?.review
     if (!value) return value
 
-    const resolveUser = (reviewUser: MentionUser) =>
-      usersById.get(reviewUser._id) ?? reviewUser
+    const resolveUser = (reviewUser: MentionUser) => usersById.get(reviewUser._id) ?? reviewUser
 
     return {
       ...value,
@@ -101,39 +95,30 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
         ...candidate,
         user: usersById.get(candidate.user._id) ?? candidate.user,
       })),
-    [candidatesQuery.data, usersById],
+    [candidatesQuery.data, usersById]
   )
-  const currentDecision = review?.decisions.find(
-    (decision) => decision.reviewer._id === user._id,
-  )
-  const currentReviewer = review?.reviewers.find(
-    (reviewer) => reviewer.user._id === user._id,
-  )
-  const canDecide =
-    review?.status === 'pending' && Boolean(currentReviewer) && !currentDecision
+  const currentDecision = review?.decisions.find((decision) => decision.reviewer._id === user._id)
+  const currentReviewer = review?.reviewers.find((reviewer) => reviewer.user._id === user._id)
+  const canDecide = review?.status === 'pending' && Boolean(currentReviewer) && !currentDecision
   const requiredApprovals =
     reviewQuery.data?.policy?.requiredApprovals ?? review?.requiredApprovals ?? 1
   const approvingCandidates = useMemo(
     () =>
       candidates.filter(
-        (candidate) =>
-          selectedReviewers.includes(candidate.user._id) && candidate.canApprove,
+        (candidate) => selectedReviewers.includes(candidate.user._id) && candidate.canApprove
       ).length,
-    [candidates, selectedReviewers],
+    [candidates, selectedReviewers]
   )
   const selectedCandidates = useMemo(
-    () =>
-      candidates.filter((candidate) =>
-        selectedReviewers.includes(candidate.user._id),
-      ),
-    [candidates, selectedReviewers],
+    () => candidates.filter((candidate) => selectedReviewers.includes(candidate.user._id)),
+    [candidates, selectedReviewers]
   )
 
   const toggleReviewer = (reviewerId: string) => {
     setSelectedReviewers((current) =>
       current.includes(reviewerId)
         ? current.filter((id) => id !== reviewerId)
-        : [...current, reviewerId],
+        : [...current, reviewerId]
     )
   }
 
@@ -182,9 +167,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
       setFeedback('')
       await refresh()
       toast.success(
-        decision === 'approve'
-          ? t('review.approvedToast')
-          : t('review.changesRequestedToast'),
+        decision === 'approve' ? t('review.approvedToast') : t('review.changesRequestedToast')
       )
     } catch (error) {
       toast.error(getActionErrorMessage(error, t('review.couldNotSubmit')))
@@ -258,13 +241,10 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
           <div className="grid gap-2">
             {review.reviewers.map((reviewer) => {
               const decision = review.decisions.find(
-                (item) => item.reviewer._id === reviewer.user._id,
+                (item) => item.reviewer._id === reviewer.user._id
               )
               return (
-                <div
-                  key={reviewer.user._id}
-                  className="space-y-2 rounded-md border px-2 py-1.5"
-                >
+                <div key={reviewer.user._id} className="space-y-2 rounded-md border px-2 py-1.5">
                   <div className="flex items-center gap-2">
                     <UserAvatar
                       name={reviewer.user.name || reviewer.user.user}
@@ -285,7 +265,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
                     <span
                       className={
                         decision?.decision === 'approve'
-                          ? 'flex items-center gap-1 text-xs text-emerald-600'
+                          ? 'flex items-center gap-1 text-xs text-[var(--status-success-foreground)]'
                           : decision?.decision === 'request_changes'
                             ? 'flex items-center gap-1 text-xs text-destructive'
                             : 'text-xs text-muted-foreground'
@@ -324,9 +304,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
             </p>
           ) : null}
           {review.status === 'outdated' ? (
-            <p className="text-muted-foreground">
-              {t('review.documentChanged')}
-            </p>
+            <p className="text-muted-foreground">{t('review.documentChanged')}</p>
           ) : null}
         </div>
       ) : null}
@@ -346,9 +324,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
             <Button
               size="sm"
               loading={documentActions.pending.promote}
-              onClick={() =>
-                void documentActions.handlePublishApprovedDraft()
-              }
+              onClick={() => void documentActions.handlePublishApprovedDraft()}
             >
               {t('review.publishPage')}
             </Button>
@@ -361,11 +337,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
           <Separator />
           <Popover open={reviewerPickerOpen} onOpenChange={setReviewerPickerOpen}>
             <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-start font-normal"
-              >
+              <Button type="button" variant="outline" className="w-full justify-start font-normal">
                 <UserPlus className="size-4" />
                 {selectedReviewers.length
                   ? t('review.reviewersSelected', { count: selectedReviewers.length })
@@ -379,9 +351,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
                   <CommandEmpty>{t('review.noReviewersFound')}</CommandEmpty>
                   <CommandGroup heading={t('review.reviewers')}>
                     {candidates.map((candidate) => {
-                      const selected = selectedReviewers.includes(
-                        candidate.user._id,
-                      )
+                      const selected = selectedReviewers.includes(candidate.user._id)
                       return (
                         <CommandItem
                           key={candidate.user._id}

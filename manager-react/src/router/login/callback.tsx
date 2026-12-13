@@ -52,7 +52,7 @@ export const ManagerLoginCallbackScreen = ({
 
   return (
     <div className="flex flex-col items-center gap-6 text-center">
-      <RakunLogoMark className="h-14 w-auto text-primary" />
+      <RakunLogoMark className="h-14 w-auto text-[var(--manager-brand)]" />
       <h1 className="text-xl font-bold">
         {failed ? t('login.externalError') : t('login.externalCompleting')}
       </h1>

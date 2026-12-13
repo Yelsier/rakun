@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import { Save, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -11,7 +13,7 @@ import { useManagerClient, useManagerMutation, useManagerQuery } from '@/client/
 import Loading from '@/components/loading'
 import { UserAvatar } from '@/components/user-avatar'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { UpdatePassword } from '@/components/update-password'
@@ -113,17 +115,24 @@ export function ManagerAccountScreen() {
   }
 
   if (!accountInfoQuery.data) {
-    return <Loading />
+    return <Loading variant="form" />
   }
 
   return (
-    <div className="container mx-auto flex flex-col items-start gap-6 px-4 py-10">
+    <ManagerPage variant="form">
+      <PageHeader title={t('navUser.account')} />
       <Card className="w-full rounded-lg" data-tour="account-profile">
-        <CardHeader className="flex-row items-center justify-between gap-4">
-          <CardTitle>{t('account.profile')}</CardTitle>
-          <UpdatePassword />
+        <CardHeader className="sticky top-0 z-10 flex-row flex-wrap items-center justify-between gap-4 bg-card">
+          <h2 className="manager-section-title">{t('account.profile')}</h2>
+          <div className="manager-page-actions">
+            <UpdatePassword />{' '}
+            <Button loading={updateAccountMutation.isPending} onClick={() => void saveProfile()}>
+              <Save />
+              {t('common.save')}
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent className="flex flex-col gap-5 md:flex-row">
+        <CardContent className="flex flex-col gap-5 xl:flex-row xl:flex-wrap">
           <div className="flex items-center gap-4">
             <UserAvatar
               name={name || username}
@@ -134,6 +143,7 @@ export function ManagerAccountScreen() {
             />
             <div className="flex flex-col   gap-2 ">
               <input
+                id="account-avatar"
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
@@ -165,15 +175,6 @@ export function ManagerAccountScreen() {
               onChange={(event) => setUsername(event.target.value)}
             />
           </div>
-
-          <Button
-            className="md:ml-auto"
-            loading={updateAccountMutation.isPending}
-            onClick={() => void saveProfile()}
-          >
-            <Save />
-            {t('common.save')}
-          </Button>
         </CardContent>
       </Card>
       <Mfa {...accountInfoQuery.data} />
@@ -181,6 +182,6 @@ export function ManagerAccountScreen() {
         current={accountInfoQuery.data.currentSession}
         sessions={accountInfoQuery.data.sessions}
       />
-    </div>
+    </ManagerPage>
   )
 }

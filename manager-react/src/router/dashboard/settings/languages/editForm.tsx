@@ -133,15 +133,15 @@ export const EditLanguageForm = ({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-8'>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <FormField
           control={form.control}
-          name='code'
+          name="code"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('common.code')}</FormLabel>
               <FormControl>
-                <Input autoComplete='off' placeholder='en' {...field} />
+                <Input autoComplete="off" placeholder="en" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -149,12 +149,16 @@ export const EditLanguageForm = ({
         />
         <FormField
           control={form.control}
-          name='name'
+          name="name"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('fields.name')}</FormLabel>
               <FormControl>
-                <Input autoComplete='off' placeholder={t('settings.languages.namePlaceholder')} {...field} />
+                <Input
+                  autoComplete="off"
+                  placeholder={t('settings.languages.namePlaceholder')}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -162,7 +166,7 @@ export const EditLanguageForm = ({
         />
         <FormField
           control={form.control}
-          name='parent'
+          name="parent"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('common.parent')}</FormLabel>
@@ -175,21 +179,22 @@ export const EditLanguageForm = ({
                           contentType: 'Language',
                           _id: value,
                           type: 'self',
-                        },
+                        }
                   )
                 }
                 value={field.value?._id ?? '__none__'}
               >
-                <SelectTrigger className='w-full'>
-                  <SelectValue placeholder={t('settings.languages.selectParent')} />
-                </SelectTrigger>
+                <FormControl>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder={t('settings.languages.selectParent')} />
+                  </SelectTrigger>
+                </FormControl>
                 <SelectContent>
-                  <SelectItem value='__none__'>{t('settings.languages.noParent')}</SelectItem>
+                  <SelectItem value="__none__">{t('settings.languages.noParent')}</SelectItem>
                   {languages
                     .filter(
                       (lang) =>
-                        lang._id !== defaultValues?._id &&
-                        lang.parent?._id !== defaultValues?._id,
+                        lang._id !== defaultValues?._id && lang.parent?._id !== defaultValues?._id
                     )
                     .map((lang) => (
                       <SelectItem key={lang._id} value={lang._id}>
@@ -203,10 +208,7 @@ export const EditLanguageForm = ({
           )}
         />
         <DialogFooter>
-          <Button
-            type='submit'
-            loading={createMutation.isPending || updateMutation.isPending}
-          >
+          <Button type="submit" loading={createMutation.isPending || updateMutation.isPending}>
             {t('common.save')}
           </Button>
         </DialogFooter>

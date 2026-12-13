@@ -12,15 +12,17 @@ const IDColumn: React.FC<{ _id: string }> = ({ _id }) => {
   const [open, setOpen] = useState(false)
 
   return (
-    <Tooltip open={open}>
+    <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <Button
           onClick={() => {
             navigator.clipboard.writeText(_id)
             setCopiedID(true)
           }}
-          className="cursor-pointer justify-start tabular-nums"
-          variant="outline"
+          className="cursor-pointer justify-start font-mono text-xs text-muted-foreground"
+          variant="ghost"
+          size="sm"
+          aria-label={t('idColumn.copyToClipboard', { id: _id })}
           onMouseOver={() => setOpen(true)}
           onMouseOut={() => {
             setOpen(false)
@@ -31,11 +33,7 @@ const IDColumn: React.FC<{ _id: string }> = ({ _id }) => {
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        <p>
-          {copiedID
-            ? t('idColumn.copied')
-            : t('idColumn.copyToClipboard', { id: _id })}
-        </p>
+        <p>{copiedID ? t('idColumn.copied') : t('idColumn.copyToClipboard', { id: _id })}</p>
       </TooltipContent>
     </Tooltip>
   )

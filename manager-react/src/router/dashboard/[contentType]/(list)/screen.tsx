@@ -1,6 +1,7 @@
 import ListContents from './list'
 
 export const ManagerContentTypeListScreen = ({
+  title,
   contentType,
   fields,
   documentVisibility,
@@ -13,6 +14,7 @@ export const ManagerContentTypeListScreen = ({
   hasPageRoutes?: boolean
 }) => (
   <ListContents
+    title={title}
     contentType={contentType}
     fields={fields}
     documentVisibility={documentVisibility}

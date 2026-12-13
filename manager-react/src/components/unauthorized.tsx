@@ -1,10 +1,10 @@
 'use client'
 
-import { Permission } from '@rakun-kit/core/client'
+import type { Permission } from '@rakun-kit/core/client'
 
 import { decodeCamelCase } from '@/helpers/decode-camel-case'
 import { useTranslations } from '@/i18n'
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
+import { PageState } from './page-state'
 
 export type UnauthorizedProps = {
   message?: string
@@ -23,13 +23,8 @@ const UnauthorizedMessage: React.FC<UnauthorizedProps> = ({
   const resolvedMessage = message ?? t('unauthorized.defaultMessage')
 
   return (
-    <Card className="border-red-500 gap-4">
-      <CardHeader>
-        <CardTitle className="text-destructive">
-          {t('unauthorized.title')}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="text-destructive flex flex-col gap-4">
+    <PageState variant="permission" title={t('unauthorized.title')}>
+      <div className="flex flex-col gap-4">
         <p>{resolvedMessage}</p>
         {details && <pre>{details}</pre>}
         {neededPermission && (
@@ -50,8 +45,8 @@ const UnauthorizedMessage: React.FC<UnauthorizedProps> = ({
             </ul>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </PageState>
   )
 }
 

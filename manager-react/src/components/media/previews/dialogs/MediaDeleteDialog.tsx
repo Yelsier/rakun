@@ -44,7 +44,7 @@ export default function MediaDeleteDialog({
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby='Delete media item'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {isFolder ? t('media.deleteFolderTitle') : t('media.deleteFileTitle')}

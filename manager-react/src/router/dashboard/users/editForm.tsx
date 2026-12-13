@@ -58,11 +58,7 @@ type ManagerRoleRecord = {
   name?: string
 }
 
-export function EditUserForm({
-  defaultValues,
-  refetch,
-  setOpen,
-}: Props) {
+export function EditUserForm({ defaultValues, refetch, setOpen }: Props) {
   const t = useTranslations()
   const rolesQuery = useManagerQuery({
     name: 'manager.list',
@@ -129,11 +125,7 @@ export function EditUserForm({
 
       refetch()
       setOpen(false)
-      toast.success(
-        defaultValues?._id
-          ? t('users.updated')
-          : t('users.created'),
-      )
+      toast.success(defaultValues?._id ? t('users.updated') : t('users.created'))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('users.saveError'))
     }
@@ -141,15 +133,15 @@ export function EditUserForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit((values) => void onSubmit(values))} className='space-y-8'>
+      <form onSubmit={form.handleSubmit((values) => void onSubmit(values))} className="space-y-8">
         <FormField
           control={form.control}
-          name='email'
+          name="email"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('common.email')}</FormLabel>
               <FormControl>
-                <Input autoComplete='off' placeholder='user@example.com' {...field} />
+                <Input autoComplete="off" placeholder="user@example.com" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -157,12 +149,12 @@ export function EditUserForm({
         />
         <FormField
           control={form.control}
-          name='name'
+          name="name"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('fields.name')}</FormLabel>
               <FormControl>
-                <Input autoComplete='off' placeholder={t('fields.name')} {...field} />
+                <Input autoComplete="off" placeholder={t('fields.name')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -170,12 +162,12 @@ export function EditUserForm({
         />
         <FormField
           control={form.control}
-          name='user'
+          name="user"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('common.username')}</FormLabel>
               <FormControl>
-                <Input autoComplete='off' placeholder={t('common.username')} {...field} />
+                <Input autoComplete="off" placeholder={t('common.username')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -183,14 +175,14 @@ export function EditUserForm({
         />
         <FormField
           control={form.control}
-          name='password'
+          name="password"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('common.password')}</FormLabel>
               <FormControl>
                 <Input
-                  autoComplete='off'
-                  type='password'
+                  autoComplete="off"
+                  type="password"
                   placeholder={t('users.passwordPlaceholder')}
                   {...field}
                 />
@@ -201,55 +193,54 @@ export function EditUserForm({
         />
         <FormField
           control={form.control}
-          name='role'
+          name="role"
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('common.role')}</FormLabel>
-              <FormControl>
-                <div className='flex items-center gap-2'>
-                  {field.value ? (
-                    <Button
-                      size='icon'
-                      variant='ghost'
-                      onClick={(event) => {
-                        event.preventDefault()
-                        field.onChange(null)
-                      }}
-                    >
-                      <X />
-                    </Button>
-                  ) : null}
-                  <Select
-                    onValueChange={(value) =>
-                      field.onChange({
-                        contentType: 'ManagerRole',
-                        _id: value,
-                        type: 'existing',
-                      })
-                    }
-                    value={field.value?._id || ''}
+              <div className="flex items-center gap-2">
+                {field.value ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={t('common.clear')}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      field.onChange(null)
+                    }}
                   >
-                    <SelectTrigger className='w-full'>
+                    <X />
+                  </Button>
+                ) : null}
+                <Select
+                  onValueChange={(value) =>
+                    field.onChange({
+                      contentType: 'ManagerRole',
+                      _id: value,
+                      type: 'existing',
+                    })
+                  }
+                  value={field.value?._id || ''}
+                >
+                  <FormControl>
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder={t('users.selectRole')} />
                     </SelectTrigger>
-                    <SelectContent>
-                      {(rolesQuery.data?.items as ManagerRoleRecord[] | undefined)?.map(
-                        (role) => (
-                          <SelectItem key={role._id} value={role._id}>
-                            <span>{role.name}</span>
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </FormControl>
+                  </FormControl>
+                  <SelectContent>
+                    {(rolesQuery.data?.items as ManagerRoleRecord[] | undefined)?.map((role) => (
+                      <SelectItem key={role._id} value={role._id}>
+                        <span>{role.name}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <FormMessage />
             </FormItem>
           )}
         />
         <DialogFooter>
-          <Button type='submit' loading={createMutation.isPending || updateMutation.isPending}>
+          <Button type="submit" loading={createMutation.isPending || updateMutation.isPending}>
             {t('common.save')}
           </Button>
         </DialogFooter>

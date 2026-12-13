@@ -38,7 +38,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
     (): FieldRef => ({
       getValue,
       getState,
-    }),
+    })
   )
 
   useEffect(() => {
@@ -62,16 +62,15 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
 
   const error = errors.find((e) => e.id === id)?.error
   const remoteParticipant = collaboration?.presence.find(
-    (participant) =>
-      participant.clientId !== collaboration.clientId && participant.fieldId === id,
+    (participant) => participant.clientId !== collaboration.clientId && participant.fieldId === id
   )
-  const presenceStyle: (CSSProperties & {
-    '--collaboration-presence-color': string
-  }) | undefined = remoteParticipant
+  const presenceStyle:
+    | (CSSProperties & {
+        '--collaboration-presence-color': string
+      })
+    | undefined = remoteParticipant
     ? {
-        '--collaboration-presence-color': getCollaborationPresenceColor(
-          remoteParticipant.clientId,
-        ),
+        '--collaboration-presence-color': getCollaborationPresenceColor(remoteParticipant.clientId),
       }
     : undefined
 
@@ -82,7 +81,11 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
       data-remote-presence={Boolean(remoteParticipant) || undefined}
       style={presenceStyle}
     >
-      {error && <p className='mb-1 text-sm text-red-500'>{error}</p>}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="mb-1 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       {children}
     </div>
   )

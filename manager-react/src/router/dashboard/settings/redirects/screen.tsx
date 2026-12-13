@@ -1,8 +1,10 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import type { Permission } from '@rakun-kit/core/client'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { HelpCircle, Plus, Waypoints } from 'lucide-react'
+import { HelpCircle, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -115,20 +117,20 @@ type RedirectFormValues = z.infer<typeof formSchema>
 const HelpTooltip = ({ children }: { children: ReactNode }) => {
   const t = useTranslations()
   return (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <button
-        type="button"
-        className="text-muted-foreground hover:text-foreground inline-flex h-4 w-4 items-center justify-center rounded-full"
-      >
-        <HelpCircle className="h-3.5 w-3.5" />
-        <span className="sr-only">{t('settings.redirects.showHelp')}</span>
-      </button>
-    </TooltipTrigger>
-    <TooltipContent className="max-w-xs leading-relaxed" sideOffset={6}>
-      {children}
-    </TooltipContent>
-  </Tooltip>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground inline-flex h-4 w-4 items-center justify-center rounded-full"
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
+          <span className="sr-only">{t('settings.redirects.showHelp')}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs leading-relaxed" sideOffset={6}>
+        {children}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -309,9 +311,7 @@ export const ManagerSettingsRedirectsScreen = () => {
           toast.success(t('settings.redirects.deleted'))
           await listQuery.refetch()
         } catch (error) {
-          toast.error(
-            error instanceof Error ? error.message : t('settings.redirects.deleteError'),
-          )
+          toast.error(error instanceof Error ? error.message : t('settings.redirects.deleteError'))
           throw error
         }
       },
@@ -327,26 +327,20 @@ export const ManagerSettingsRedirectsScreen = () => {
   const items = listQuery.data.items as RedirectManager[]
 
   return (
-    <div className="container mx-auto flex flex-col gap-6 px-4 py-10">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Waypoints className="h-5 w-5" />
-            {t('settings.redirects.title')}
-          </CardTitle>
-          <CardDescription>
-            {t('settings.redirects.description')}
-          </CardDescription>
-        </CardHeader>
-      </Card>
-
-      <div className="flex justify-end">
-        {canCreate ? (
-          <Button data-tour="redirects-create" onClick={openForCreate}>
-            <Plus className="mr-1 h-4 w-4" /> {t('settings.redirects.new')}
-          </Button>
-        ) : null}
-      </div>
+    <ManagerPage>
+      <PageHeader
+        title={t('settings.redirects.title')}
+        description={t('settings.redirects.description')}
+        actions={
+          <>
+            {canCreate ? (
+              <Button data-tour="redirects-create" onClick={openForCreate}>
+                <Plus className="mr-1 h-4 w-4" /> {t('settings.redirects.new')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <div data-tour="redirects-table">
         <DataTable
@@ -371,12 +365,10 @@ export const ManagerSettingsRedirectsScreen = () => {
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] w-screen max-w-7xl! overflow-y-auto">
+        <DialogContent size="workspace">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit redirect' : 'Create redirect'}</DialogTitle>
-            <DialogDescription>
-              {t('settings.redirects.formDescription')}
-            </DialogDescription>
+            <DialogDescription>{t('settings.redirects.formDescription')}</DialogDescription>
           </DialogHeader>
 
           <Form {...form}>
@@ -391,9 +383,7 @@ export const ManagerSettingsRedirectsScreen = () => {
                       <FormControl>
                         <Input {...field} placeholder={t('settings.redirects.namePlaceholder')} />
                       </FormControl>
-                      <FormDescription>
-                        {t('settings.redirects.nameHelp')}
-                      </FormDescription>
+                      <FormDescription>{t('settings.redirects.nameHelp')}</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -404,15 +394,15 @@ export const ManagerSettingsRedirectsScreen = () => {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('common.enabled')}</FormLabel>
-                      <FormControl>
-                        <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2">
+                        <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
-                          <Label>{field.value ? 'Active' : 'Inactive'}</Label>
-                        </div>
-                      </FormControl>
-                      <FormDescription>
-                        {t('settings.redirects.enabledHelp')}
-                      </FormDescription>
+                        </FormControl>
+                        <span className="text-sm">
+                          {field.value ? t('common.on') : t('common.off')}
+                        </span>
+                      </div>
+                      <FormDescription>{t('settings.redirects.enabledHelp')}</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -431,9 +421,7 @@ export const ManagerSettingsRedirectsScreen = () => {
                       <FormControl>
                         <Input {...field} placeholder="/blog/{slug}" />
                       </FormControl>
-                      <FormDescription>
-                        {t('settings.redirects.sourcePathHelp')}
-                      </FormDescription>
+                      <FormDescription>{t('settings.redirects.sourcePathHelp')}</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -464,9 +452,7 @@ export const ManagerSettingsRedirectsScreen = () => {
                     <div className="grid gap-2">
                       <div className="flex items-center gap-1.5">
                         <Label>{t('settings.redirects.previewSample')}</Label>
-                        <HelpTooltip>
-                          {t('settings.redirects.previewHelp')}
-                        </HelpTooltip>
+                        <HelpTooltip>{t('settings.redirects.previewHelp')}</HelpTooltip>
                       </div>
                       <Input
                         value={samplePath}
@@ -507,9 +493,7 @@ export const ManagerSettingsRedirectsScreen = () => {
                           </SelectContent>
                         </Select>
                       </FormControl>
-                      <FormDescription>
-                        {t('settings.redirects.statusHelp')}
-                      </FormDescription>
+                      <FormDescription>{t('settings.redirects.statusHelp')}</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -551,17 +535,17 @@ export const ManagerSettingsRedirectsScreen = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('settings.redirects.preserveQuery')}</FormLabel>
-                    <FormControl>
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
+                      <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        <Label>
-                          {field.value ? 'Keep original query params' : 'Drop query params'}
-                        </Label>
-                      </div>
-                    </FormControl>
-                    <FormDescription>
-                      {t('settings.redirects.preserveQueryHelp')}
-                    </FormDescription>
+                      </FormControl>
+                      <span className="text-sm">
+                        {field.value
+                          ? t('settings.redirects.keepQuery')
+                          : t('settings.redirects.dropQuery')}
+                      </span>
+                    </div>
+                    <FormDescription>{t('settings.redirects.preserveQueryHelp')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -571,13 +555,9 @@ export const ManagerSettingsRedirectsScreen = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     {t('settings.redirects.headerConditions')}
-                    <HelpTooltip>
-                      {t('settings.redirects.headerConditionsTooltip')}
-                    </HelpTooltip>
+                    <HelpTooltip>{t('settings.redirects.headerConditionsTooltip')}</HelpTooltip>
                   </CardTitle>
-                  <CardDescription>
-                    {t('settings.redirects.headerConditionsHelp')}
-                  </CardDescription>
+                  <CardDescription>{t('settings.redirects.headerConditionsHelp')}</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <FormField
@@ -594,11 +574,21 @@ export const ManagerSettingsRedirectsScreen = () => {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="none">{t('settings.redirects.noCondition')}</SelectItem>
-                              <SelectItem value="exists">{t('settings.redirects.headerExists')}</SelectItem>
-                              <SelectItem value="equals">{t('settings.redirects.equals')}</SelectItem>
-                              <SelectItem value="contains">{t('settings.redirects.contains')}</SelectItem>
-                              <SelectItem value="startsWith">{t('settings.redirects.startsWith')}</SelectItem>
+                              <SelectItem value="none">
+                                {t('settings.redirects.noCondition')}
+                              </SelectItem>
+                              <SelectItem value="exists">
+                                {t('settings.redirects.headerExists')}
+                              </SelectItem>
+                              <SelectItem value="equals">
+                                {t('settings.redirects.equals')}
+                              </SelectItem>
+                              <SelectItem value="contains">
+                                {t('settings.redirects.contains')}
+                              </SelectItem>
+                              <SelectItem value="startsWith">
+                                {t('settings.redirects.startsWith')}
+                              </SelectItem>
                               <SelectItem value="regex">{t('settings.redirects.regex')}</SelectItem>
                             </SelectContent>
                           </Select>
@@ -658,13 +648,9 @@ export const ManagerSettingsRedirectsScreen = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     {t('settings.redirects.miniFunction')}
-                    <HelpTooltip>
-                      {t('settings.redirects.miniFunctionTooltip')}
-                    </HelpTooltip>
+                    <HelpTooltip>{t('settings.redirects.miniFunctionTooltip')}</HelpTooltip>
                   </CardTitle>
-                  <CardDescription>
-                    {t('settings.redirects.miniFunctionHelp')}
-                  </CardDescription>
+                  <CardDescription>{t('settings.redirects.miniFunctionHelp')}</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4">
                   <FormField
@@ -689,9 +675,7 @@ export const ManagerSettingsRedirectsScreen = () => {
                             </SelectContent>
                           </Select>
                         </FormControl>
-                        <FormDescription>
-                          {t('settings.redirects.functionHints')}
-                        </FormDescription>
+                        <FormDescription>{t('settings.redirects.functionHints')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -744,6 +728,6 @@ export const ManagerSettingsRedirectsScreen = () => {
           </Form>
         </DialogContent>
       </Dialog>
-    </div>
+    </ManagerPage>
   )
 }

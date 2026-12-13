@@ -44,6 +44,41 @@ The Bun web handler resolves the preview token through Rakun's
 rendered modules on hover and opens their editing section on click. Inspection
 also works in production preview requests.
 
+## Local media
+
+For filesystem storage, configure the Bun helper in bootstrap. Keep the media
+root outside `dist` so builds preserve uploaded files:
+
+```ts
+import { createLocalMediaServiceConfig } from '@rakun-kit/bun/media'
+
+const config: RakunBunConfig = {
+  bootstrap: {
+    // ...content types, MongoDB and routes
+    media: createLocalMediaServiceConfig({
+      rootDir: './.rakun/media',
+      baseUrl: '/api',
+      tokenSecret: process.env.RAKUN_MEDIA_TOKEN_SECRET!,
+      defaultAccess: 'public',
+    }),
+  },
+}
+```
+
+`baseUrl` must match the configured API base path. `publicBaseUrl` can override
+that base with an absolute application URL. The helper also accepts
+`getExpiresInSeconds` for private URL expiry. Keep `tokenSecret` stable across
+restarts and shared by instances using the same media directory.
+
+Uploads use Rakun's authenticated binary upload endpoint (`/api/media/upload`)
+and retain its permission checks, optimization and mutation events. Public
+objects are streamed through `/api/media/<key-without-public-prefix>`; private
+objects use expiring signed URLs under `/api/media/local/private/`. Reads
+support GET, HEAD and a single byte range. Private responses use `no-store`;
+public responses retain the core public-media caching and ETag behavior.
+Media read errors are recorded in the persistent event log without URLs, tokens
+or filesystem details. Successful reads are not logged.
+
 ## Module rules
 
 Create `src/modules/Name.tsx` or `src/modules/Name/index.tsx`. Do not create or

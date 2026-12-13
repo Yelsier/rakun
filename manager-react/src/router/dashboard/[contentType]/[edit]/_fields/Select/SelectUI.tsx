@@ -20,24 +20,18 @@ import { useTranslations } from '@/i18n'
 
 const SelectUI: React.FC<SelectPropsRef> = ({ id, ref, ...props }) => {
   const t = useTranslations()
-  const { value, errors, onValueChange, getValue, getState } =
-    useStringFieldValues({
-      id,
-      ...props,
-    })
+  const { value, errors, onValueChange, getValue, getState } = useStringFieldValues({
+    id,
+    ...props,
+  })
 
   return (
-    <FieldWrapper
-      id={id}
-      errors={errors}
-      getValue={getValue}
-      getState={getState}
-      ref={ref}
-    >
-      <div className='flex gap-2'>
+    <FieldWrapper id={id} errors={errors} getValue={getValue} getState={getState} ref={ref}>
+      <div className="flex gap-2">
         {!props.isRequired && value && (
           <Button
             onClick={() => onValueChange('')}
+            aria-label={t('common.clear')}
             variant={'ghost'}
             size={'icon'}
           >
@@ -45,11 +39,9 @@ const SelectUI: React.FC<SelectPropsRef> = ({ id, ref, ...props }) => {
           </Button>
         )}
         <Select value={value} onValueChange={onValueChange}>
-          <SelectTrigger className='w-full'>
+          <SelectTrigger className="w-full">
             <SelectValue
-              placeholder={
-                props.dynamicFallbackPlaceholder ?? t('contentEdit.selectAnOption')
-              }
+              placeholder={props.dynamicFallbackPlaceholder ?? t('contentEdit.selectAnOption')}
             />
           </SelectTrigger>
           <SelectContent>

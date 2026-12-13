@@ -128,7 +128,7 @@ export function LoginForm({
         <FieldGroup>
           <div className="flex flex-col items-center gap-6 text-center">
             <a href="#" className="flex flex-col items-center gap-2 font-medium">
-              <RakunLogoMark className="h-14 w-auto text-primary" />
+              <RakunLogoMark className="h-14 w-auto text-[var(--manager-brand)]" />
               <span className="sr-only">{t('login.brand')}</span>
             </a>
             <h1 className="text-xl font-bold">{t('login.welcome')}</h1>

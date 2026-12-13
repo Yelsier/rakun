@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, FormActions } from '@/components/manager-page'
+
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
@@ -36,11 +38,7 @@ const formSchema = z.object({
   _type: z.literal('ManagerRole'),
 })
 
-export const EditRole = ({
-  defaultValues,
-}: {
-  defaultValues?: ManagerRoleRecord
-}) => {
+export const EditRole = ({ defaultValues }: { defaultValues?: ManagerRoleRecord }) => {
   const t = useTranslations()
   const permissionsQuery = useManagerQuery({
     name: 'manager.permissions',
@@ -78,7 +76,7 @@ export const EditRole = ({
       {
         groups: {} as Record<string, string[]>,
         loose: [] as string[],
-      },
+      }
     )
   }, [permissionsQuery.data])
 
@@ -97,9 +95,7 @@ export const EditRole = ({
           data: values,
         })
         const id =
-          typeof result === 'object' && result && '_id' in result
-            ? String(result._id)
-            : undefined
+          typeof result === 'object' && result && '_id' in result ? String(result._id) : undefined
         toast.success(t('settings.roles.created'))
         if (id) {
           navigation.pushPath?.(`/settings/user-roles/${id}`)
@@ -111,36 +107,38 @@ export const EditRole = ({
   }
 
   return (
-    <div className='container mx-auto px-4 py-10'>
+    <ManagerPage variant="form">
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className='flex flex-col items-start gap-6'
-        >
-          <Button
-            type='submit'
-            loading={createMutation.isPending || updateMutation.isPending}
-            className='self-end'
-          >
-            {t('common.save')}
-          </Button>
-          <div className='space-y-8'>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+          <FormActions
+            title={t('settings.userRoles')}
+            actions={
+              <Button type="submit" loading={createMutation.isPending || updateMutation.isPending}>
+                {t('common.save')}
+              </Button>
+            }
+          />
+          <div className="space-y-8">
             <FormField
               control={form.control}
-              name='name'
+              name="name"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('fields.name')}</FormLabel>
                   <FormControl>
-                    <Input autoComplete='off' placeholder={t('settings.roles.namePlaceholder')} {...field} />
+                    <Input
+                      autoComplete="off"
+                      placeholder={t('settings.roles.namePlaceholder')}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <div className='flex items-center gap-2'>
+            <div className="flex items-center gap-2">
               <Switch
-                id='toggle-all'
+                id="toggle-all"
                 checked={
                   (form.getValues('permissions')?.length ?? 0) ===
                   (permissionsQuery.data?.length ?? 0)
@@ -149,18 +147,19 @@ export const EditRole = ({
                   form.setValue('permissions', checked ? permissionsQuery.data || [] : [])
                 }}
               />
-              <Label htmlFor='toggle-all' className='text-lg font-bold'>
+              <Label htmlFor="toggle-all" className="text-lg font-bold">
                 {t('settings.roles.toggleAll')}
               </Label>
             </div>
-            <Separator className='my-8' />
-            <div className='flex flex-wrap gap-6'>
+            <Separator className="my-8" />
+            <div className="flex flex-wrap gap-6">
               {Object.entries(groupedPermissions.groups).map(([group, permissions]) => (
-                <div className='w-full' key={group}>
-                  <h3 className='mb-4 flex items-center gap-2 text-lg font-bold'>
+                <div className="w-full" key={group}>
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
                     <Switch
+                      aria-label={decodeCamelCase(group).replaceAll('.', ' ')}
                       checked={permissions.every((permission) =>
-                        form.watch('permissions')?.includes(`${group}.${permission}`),
+                        form.watch('permissions')?.includes(`${group}.${permission}`)
                       )}
                       onCheckedChange={(checked) => {
                         if (checked) {
@@ -170,8 +169,8 @@ export const EditRole = ({
                               new Set([
                                 ...(form.getValues('permissions') || []),
                                 ...permissions.map((permission) => `${group}.${permission}`),
-                              ]),
-                            ),
+                              ])
+                            )
                           )
                         } else {
                           form.setValue(
@@ -179,9 +178,9 @@ export const EditRole = ({
                             (form.getValues('permissions') || []).filter(
                               (value) =>
                                 !permissions.some(
-                                  (permission) => value === `${group}.${permission}`,
-                                ),
-                            ),
+                                  (permission) => value === `${group}.${permission}`
+                                )
+                            )
                           )
                         }
                       }}
@@ -189,7 +188,7 @@ export const EditRole = ({
                     {decodeCamelCase(group).replaceAll('.', ' ')}
                   </h3>
                   <Card>
-                    <CardContent className='grid grid-cols-4 gap-2'>
+                    <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                       {permissions.map((permission) => {
                         const fullPermission = `${group}.${permission}`
                         const disabledWrite =
@@ -203,33 +202,30 @@ export const EditRole = ({
                           <FormField
                             key={fullPermission}
                             control={form.control}
-                            name='permissions'
+                            name="permissions"
                             render={({ field }) => (
                               <FormItem>
-                                <FormControl>
-                                  <FormLabel htmlFor={fullPermission}>
+                                <FormLabel
+                                  htmlFor={fullPermission}
+                                  className="flex min-w-0 items-start gap-2 break-words leading-5"
+                                >
+                                  <FormControl>
                                     <Checkbox
                                       id={fullPermission}
                                       disabled={disabledWrite}
                                       checked={field.value?.includes(fullPermission)}
                                       onCheckedChange={(checked) => {
                                         if (checked) {
-                                          field.onChange([
-                                            ...(field.value || []),
-                                            fullPermission,
-                                          ])
+                                          field.onChange([...(field.value || []), fullPermission])
                                           return
                                         }
 
                                         let finalList =
                                           field.value?.filter(
-                                            (value) => value !== fullPermission,
+                                            (value) => value !== fullPermission
                                           ) || []
 
-                                        if (
-                                          permission === 'own' ||
-                                          permission === 'readAny'
-                                        ) {
+                                        if (permission === 'own' || permission === 'readAny') {
                                           if (
                                             !finalList.includes(`${group}.own`) &&
                                             !finalList.includes(`${group}.readAny`)
@@ -237,7 +233,7 @@ export const EditRole = ({
                                             finalList = finalList.filter(
                                               (value) =>
                                                 value !== `${group}.updateAny` &&
-                                                value !== `${group}.deleteAny`,
+                                                value !== `${group}.deleteAny`
                                             )
                                           }
                                         }
@@ -245,9 +241,9 @@ export const EditRole = ({
                                         field.onChange(finalList)
                                       }}
                                     />
-                                    <span className='ml-2'>{permission}</span>
-                                  </FormLabel>
-                                </FormControl>
+                                  </FormControl>
+                                  <span className="min-w-0">{permission}</span>
+                                </FormLabel>
                               </FormItem>
                             )}
                           />
@@ -261,6 +257,6 @@ export const EditRole = ({
           </div>
         </form>
       </Form>
-    </div>
+    </ManagerPage>
   )
 }

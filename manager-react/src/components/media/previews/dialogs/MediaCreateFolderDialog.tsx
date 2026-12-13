@@ -33,7 +33,7 @@ export default function MediaCreateFolderDialog({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
-      <DialogContent aria-describedby='Create folder'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('media.createFolder')}</DialogTitle>
         </DialogHeader>

@@ -1,5 +1,7 @@
 'use client'
 
+import { useTranslations } from '@/i18n'
+
 import { X } from 'lucide-react'
 
 import { useFieldValues, type DefaultDataTypes } from '../shared'
@@ -25,6 +27,7 @@ const ContentReferenceSelectUI: React.FC<ContentReferencePropsRef> = ({
   contentType,
   ...props
 }) => {
+  const t = useTranslations()
   const { value, errors, onValueChange, getValue, getState } =
     useFieldValues<string>({
       id,
@@ -49,6 +52,7 @@ const ContentReferenceSelectUI: React.FC<ContentReferencePropsRef> = ({
             onClick={() => onValueChange('')}
             variant={'ghost'}
             size={'icon'}
+            aria-label={t('common.clear')}
           >
             <X />
           </Button>

@@ -54,25 +54,18 @@ export default function BreadcrumbComponent({
         } as never),
     enabled: Boolean(editRoute),
   })
-  const paths = useMemo(
-    () => pathname.split('/').filter((path) => path !== ''),
-    [pathname],
-  )
-  const document = documentQuery.data as
-    | { title?: MaybeTranslatableValue<string> }
-    | undefined
-  const translatedTitle = document?.title
-    ? getTranslation(document.title)
-    : undefined
+  const paths = useMemo(() => pathname.split('/').filter((path) => path !== ''), [pathname])
+  const document = documentQuery.data as { title?: MaybeTranslatableValue<string> } | undefined
+  const translatedTitle = document?.title ? getTranslation(document.title) : undefined
   const editLabel =
     typeof translatedTitle === 'string' && translatedTitle.trim()
       ? translatedTitle.trim()
       : undefined
 
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem className='hidden md:block'>
+    <Breadcrumb className="min-w-0">
+      <BreadcrumbList className="flex-nowrap overflow-x-auto whitespace-nowrap">
+        <BreadcrumbItem className="hidden md:block">
           <BreadcrumbLink asChild>
             <ManagerLink href={basePath}>{t('nav.dashboard')}</ManagerLink>
           </BreadcrumbLink>
@@ -82,10 +75,7 @@ export default function BreadcrumbComponent({
           const contentType = contentTypesByName.get(part)
           const menuTitle = contentType?.menu?.title
           const label =
-            editRoute &&
-            index === paths.length - 1 &&
-            part === editRoute.id &&
-            editLabel
+            editRoute && index === paths.length - 1 && part === editRoute.id && editLabel
               ? editLabel
               : menuTitle
                 ? t(menuTitle)
@@ -93,10 +83,12 @@ export default function BreadcrumbComponent({
 
           return (
             <Fragment key={index}>
-              <BreadcrumbSeparator className='hidden md:block' />
-              <BreadcrumbItem key={index}>
+              <BreadcrumbSeparator className="hidden md:block" />
+              <BreadcrumbItem key={index} className="shrink-0">
                 <BreadcrumbLink asChild>
-                  <ManagerLink href={href}>{label}</ManagerLink>
+                  <ManagerLink href={href} title={label} className="block max-w-48 truncate">
+                    {label}
+                  </ManagerLink>
                 </BreadcrumbLink>
               </BreadcrumbItem>
             </Fragment>

@@ -1,7 +1,9 @@
 'use client'
 
+import { RowActionsTrigger } from '@/components/row-actions-trigger'
+
 import type { ColumnDef } from '@tanstack/react-table'
-import { Check, Copy, Edit, ListFilter, MoreHorizontal, RotateCcw, Trash, X } from 'lucide-react'
+import { Check, Copy, Edit, ListFilter, RotateCcw, Trash, X } from 'lucide-react'
 import type { MaybeTranslatableValue, MentionUser, Permission } from '@rakun-kit/core/client'
 
 import IDColumn from '../../../../components/IDColumnt'
@@ -20,12 +22,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { translateFieldLabel } from '@/i18n/fieldLabel'
 
@@ -73,10 +70,10 @@ export const columns = ({
   type DocumentVisibility = 'draft' | 'hidden' | 'published' | 'trash'
 
   const visibilityStyles: Record<DocumentVisibility, string> = {
-    draft: 'border-blue-500/70 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-    hidden: 'border-purple-500/70 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-    published: 'border-primary/70 bg-primary/10 text-primary',
-    trash: 'border-destructive/70 bg-destructive/10 text-destructive',
+    draft: 'manager-status manager-status-draft',
+    hidden: 'manager-status manager-status-hidden',
+    published: 'manager-status manager-status-published',
+    trash: 'manager-status manager-status-error',
   }
 
   const getVisibility = (item: Record<string, unknown>): DocumentVisibility => {
@@ -109,7 +106,7 @@ export const columns = ({
             }
             disabled={!hasRows}
             onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-            aria-label={t("common.selectAll")}
+            aria-label={t('common.selectAll')}
           />
         </div>
       )
@@ -119,7 +116,7 @@ export const columns = ({
         <Checkbox
           checked={row.getIsSelected()}
           onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label={t("common.selectRow")}
+          aria-label={t('common.selectRow')}
         />
       </div>
     ),
@@ -131,7 +128,7 @@ export const columns = ({
     ...(enableSelection ? [selectionColumn] : []),
     {
       accessorKey: '_id',
-      header: () => <span className="ml-2">{t("contentList.id")}</span>,
+      header: () => <span className="ml-2">{t('contentList.id')}</span>,
       cell: ({ row }) => {
         const id = row.getValue('_id') as string
         return <IDColumn _id={id} />
@@ -141,15 +138,12 @@ export const columns = ({
       ? [
           {
             id: 'visibility',
-            header: () => <span className="ml-2">{t("contentList.status")}</span>,
+            header: () => <span className="ml-2">{t('contentList.status')}</span>,
             cell: ({ row }) => {
               const visibility = getVisibility(row.original as Record<string, unknown>)
 
               return (
-                <Badge
-                  variant="outline"
-                  className={`ml-2 ${visibilityStyles[visibility]}`}
-                >
+                <Badge variant="outline" className={`ml-2 ${visibilityStyles[visibility]}`}>
                   {t(`visibility.${visibility}`)}
                 </Badge>
               )
@@ -163,9 +157,7 @@ export const columns = ({
           accessorKey: key,
           header: () => <span className="ml-2">{translateFieldLabel(t, key)}</span>,
           cell: ({ row }) => {
-            const value = key
-              .split('.')
-              .reduce((acc, key) => acc?.[key], row.original as any)
+            const value = key.split('.').reduce((acc, key) => acc?.[key], row.original as any)
 
             if (typeof value === 'boolean') {
               return <BooleanIndicator value={value} className="ml-2" />
@@ -173,7 +165,7 @@ export const columns = ({
 
             if (i === 0 && typeof getTranslation(value) === 'string') {
               return (
-                <Button variant={'link'} className="p-0">
+                <Button asChild variant={'link'} className="p-0">
                   <ManagerLink
                     href={`/${contentType}/${row.getValue('_id')}`}
                     className="flex items-center ml-2"
@@ -196,9 +188,9 @@ export const columns = ({
             <button
               type="button"
               className="ml-2 inline-flex items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={t("contentList.filterByCreator")}
+              aria-label={t('contentList.filterByCreator')}
             >
-              <span>{t("contentList.createdBy")}</span>
+              <span>{t('contentList.createdBy')}</span>
               {creatorFilterIds.length ? (
                 <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[10px]">
                   {creatorFilterIds.length}
@@ -210,12 +202,13 @@ export const columns = ({
           </HoverCardTrigger>
           <HoverCardContent align="start" className="w-72 p-0">
             <Command>
-              <CommandInput placeholder={t("contentList.searchPeople")} />
+              <CommandInput placeholder={t('contentList.searchPeople')} />
               <CommandList>
-                <CommandEmpty>{t("contentList.noPeopleFound")}</CommandEmpty>
-                <CommandGroup heading={t("contentList.createdBy")}>
+                <CommandEmpty>{t('contentList.noPeopleFound')}</CommandEmpty>
+                <CommandGroup heading={t('contentList.createdBy')}>
                   {creators.map((creator) => {
-                    const creatorName = creator.name?.trim() || creator.user || t('common.unknownUser')
+                    const creatorName =
+                      creator.name?.trim() || creator.user || t('common.unknownUser')
                     const selected = creatorFilterIds.includes(creator._id)
 
                     return (
@@ -290,7 +283,7 @@ export const columns = ({
       ? [
           {
             accessorKey: '_variantCount',
-            header: () => <span className="ml-2">{t("contentList.variants")}</span>,
+            header: () => <span className="ml-2">{t('contentList.variants')}</span>,
             cell: ({ row }) => (
               <span className="ml-2">{Number(row.getValue('_variantCount') ?? 0)}</span>
             ),
@@ -327,14 +320,7 @@ export const columns = ({
         return (
           <>
             <DropdownMenu>
-              {hasActions && (
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">{t("common.openMenu")}</span>
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-              )}
+              {hasActions && <RowActionsTrigger />}
               <DropdownMenuContent align="end">
                 {isTrash && canUpdate && (
                   <DropdownMenuItem onClick={() => setRestoreItem(item)}>

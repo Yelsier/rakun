@@ -66,8 +66,7 @@ export const ManagerDashboardLayout = ({
   headerStart,
   headerEnd,
 }: ManagerDashboardLayoutProps) => {
-  const hasInternalPageScroll =
-    route?.kind === 'content-create' || route?.kind === 'content-edit'
+  const hasInternalPageScroll = route?.kind === 'content-create' || route?.kind === 'content-edit'
 
   return (
     <SidebarProvider className="fixed inset-0 min-h-0 overflow-hidden">
@@ -81,23 +80,16 @@ export const ManagerDashboardLayout = ({
             secondaryItems={secondaryItems}
           />
         )}
-        <SidebarInset className="min-h-0 overflow-hidden p-4 pt-0">
+        <SidebarInset className="min-h-0 overflow-hidden">
           <SidebarHeader
-            className="flex h-16 shrink-0 flex-row items-center justify-between gap-2"
+            className="flex h-16 shrink-0 flex-row items-center justify-between gap-2 px-[var(--manager-page-inline)]"
             data-slot="manager-header"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <SidebarTrigger className="-ml-1" />
-              <Separator
-                orientation="vertical"
-                className="mr-2 data-[orientation=vertical]:h-4"
-              />
+              <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
               {headerStart ?? (
-                <BreadcrumbComponent
-                  basePath={basePath}
-                  pathname={pathname}
-                  route={route}
-                />
+                <BreadcrumbComponent basePath={basePath} pathname={pathname} route={route} />
               )}
             </div>
             {headerEnd}

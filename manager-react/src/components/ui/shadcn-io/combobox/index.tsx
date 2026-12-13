@@ -1,5 +1,7 @@
 'use client'
 
+import { useFieldAccessibility } from '@/components/field-accessibility'
+
 import { useControllableState } from '@radix-ui/react-use-controllable-state'
 import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react'
 import {
@@ -22,11 +24,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 
@@ -119,11 +117,8 @@ export type ComboboxTriggerProps = ComponentProps<typeof Button> & {
   placeholder?: string
 }
 
-export const ComboboxTrigger = ({
-  children,
-  placeholder,
-  ...props
-}: ComboboxTriggerProps) => {
+export const ComboboxTrigger = ({ children, placeholder, ...props }: ComboboxTriggerProps) => {
+  const accessibility = useFieldAccessibility(props)
   const { value, data, type, setWidth } = useContext(ComboboxContext)
   const ref = useRef<HTMLButtonElement>(null)
 
@@ -150,16 +145,13 @@ export const ComboboxTrigger = ({
 
   return (
     <PopoverTrigger asChild>
-      <Button variant='outline' {...props} ref={ref}>
+      <Button variant="outline" {...accessibility} {...props} ref={ref}>
         {children ?? (
-          <span className='flex w-full items-center justify-between gap-2'>
+          <span className="flex w-full items-center justify-between gap-2">
             {value
               ? data.find((item) => item.value === value)?.label
-              : placeholder ?? `Select ${type}...`}
-            <ChevronsUpDownIcon
-              className='shrink-0 text-muted-foreground'
-              size={16}
-            />
+              : (placeholder ?? `Select ${type}...`)}
+            <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" size={16} />
           </span>
         )}
       </Button>
@@ -171,19 +163,11 @@ export type ComboboxContentProps = ComponentProps<typeof Command> & {
   popoverOptions?: ComponentProps<typeof PopoverContent>
 }
 
-export const ComboboxContent = ({
-  className,
-  popoverOptions,
-  ...props
-}: ComboboxContentProps) => {
+export const ComboboxContent = ({ className, popoverOptions, ...props }: ComboboxContentProps) => {
   const { width } = useContext(ComboboxContext)
 
   return (
-    <PopoverContent
-      className={cn('p-0', className)}
-      style={{ width }}
-      {...popoverOptions}
-    >
+    <PopoverContent className={cn('p-0', className)} style={{ width }} {...popoverOptions}>
       <Command {...props} />
     </PopoverContent>
   )
@@ -227,25 +211,19 @@ export const ComboboxInput = ({
 
 export type ComboboxListProps = ComponentProps<typeof CommandList>
 
-export const ComboboxList = (props: ComboboxListProps) => (
-  <CommandList {...props} />
-)
+export const ComboboxList = (props: ComboboxListProps) => <CommandList {...props} />
 
 export type ComboboxEmptyProps = ComponentProps<typeof CommandEmpty>
 
 export const ComboboxEmpty = ({ children, ...props }: ComboboxEmptyProps) => {
   const { type } = useContext(ComboboxContext)
 
-  return (
-    <CommandEmpty {...props}>{children ?? `No ${type} found.`}</CommandEmpty>
-  )
+  return <CommandEmpty {...props}>{children ?? `No ${type} found.`}</CommandEmpty>
 }
 
 export type ComboboxGroupProps = ComponentProps<typeof CommandGroup>
 
-export const ComboboxGroup = (props: ComboboxGroupProps) => (
-  <CommandGroup {...props} />
-)
+export const ComboboxGroup = (props: ComboboxGroupProps) => <CommandGroup {...props} />
 
 export type ComboboxItemProps = ComponentProps<typeof CommandItem>
 
@@ -265,9 +243,7 @@ export const ComboboxItem = (props: ComboboxItemProps) => {
 
 export type ComboboxSeparatorProps = ComponentProps<typeof CommandSeparator>
 
-export const ComboboxSeparator = (props: ComboboxSeparatorProps) => (
-  <CommandSeparator {...props} />
-)
+export const ComboboxSeparator = (props: ComboboxSeparatorProps) => <CommandSeparator {...props} />
 
 export type ComboboxCreateNewProps = {
   onCreateNew: (value: string) => void
@@ -275,14 +251,9 @@ export type ComboboxCreateNewProps = {
   className?: string
 }
 
-export const ComboboxCreateNew = ({
-  onCreateNew,
-  children,
-  className,
-}: ComboboxCreateNewProps) => {
+export const ComboboxCreateNew = ({ onCreateNew, children, className }: ComboboxCreateNewProps) => {
   const t = useTranslations()
-  const { inputValue, type, onValueChange, onOpenChange } =
-    useContext(ComboboxContext)
+  const { inputValue, type, onValueChange, onOpenChange } = useContext(ComboboxContext)
 
   if (!inputValue.trim()) {
     return null
@@ -298,19 +269,17 @@ export const ComboboxCreateNew = ({
     <button
       className={cn(
         'relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        className,
+        className
       )}
       onClick={handleCreateNew}
-      type='button'
+      type="button"
     >
       {children ? (
         children(inputValue)
       ) : (
         <>
-          <PlusIcon className='h-4 w-4 text-muted-foreground' />
-          <span>
-            {t('combobox.createNew', { type, value: inputValue })}
-          </span>
+          <PlusIcon className="h-4 w-4 text-muted-foreground" />
+          <span>{t('combobox.createNew', { type, value: inputValue })}</span>
         </>
       )}
     </button>

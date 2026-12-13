@@ -1,4 +1,6 @@
+import { resolve } from 'node:path'
 import type { RakunBootstrapOptions, RakunBunConfig } from '@rakun-kit/bun'
+import { createLocalMediaServiceConfig } from '@rakun-kit/bun/media'
 import tailwindcss from '@tailwindcss/postcss'
 
 import {
@@ -81,6 +83,12 @@ export const bootstrap: RakunBootstrapOptions = {
     MONGO_URI: process.env.MONGO_URI ?? 'mongodb://127.0.0.1:27017/rakun_preview_bun',
     ENVIRONMENT: process.env.NODE_ENV === 'production' ? 'production' : 'development',
   },
+  media: createLocalMediaServiceConfig({
+    rootDir: resolve(process.env.RAKUN_MEDIA_DIR ?? '.rakun/media'),
+    baseUrl: '/api',
+    tokenSecret: process.env.RAKUN_MEDIA_TOKEN_SECRET ?? 'preview-bun-local-media-secret',
+    defaultAccess: 'public',
+  }),
   logger: {
     level: 'debug',
     prettify: true,

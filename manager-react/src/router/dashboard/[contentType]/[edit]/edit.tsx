@@ -172,7 +172,8 @@ const EditPageContent = () => {
   }, [setLayoutSidebarOpen, setLayoutSidebarOpenMobile])
 
   return (
-    <div className="h-full min-h-0 w-full md:px-3 pt-3 pb-3">
+    <div className="h-full min-h-0 w-full px-[var(--manager-page-inline)] pt-3 pb-3">
+      <h1 className="sr-only">{contentTypeName}</h1>
       <Tabs
         value={activeTab}
         onValueChange={handleTabChange}

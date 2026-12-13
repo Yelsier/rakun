@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import { keepPreviousData } from '@tanstack/react-query'
 import { startTransition, useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 
@@ -51,12 +53,21 @@ export const ManagerSettingsUserRolesScreen = () => {
   }
 
   return (
-    <div className="container mx-auto flex flex-col items-start gap-6 py-10">
-      {hasPermissions(['content.ManagerRole.updateAny']) && (
-        <Button asChild className="self-end">
-          <ManagerLink href="/settings/user-roles/create">{t('settings.roles.add')}</ManagerLink>
-        </Button>
-      )}
+    <ManagerPage>
+      <PageHeader
+        title={t('settings.userRoles')}
+        actions={
+          <>
+            {hasPermissions(['content.ManagerRole.updateAny']) && (
+              <Button asChild>
+                <ManagerLink href="/settings/user-roles/create">
+                  {t('settings.roles.add')}
+                </ManagerLink>
+              </Button>
+            )}
+          </>
+        }
+      />
       <DeleteRole
         role={deleteRole}
         refetch={() => void listQuery.refetch()}
@@ -78,6 +89,6 @@ export const ManagerSettingsUserRolesScreen = () => {
         itemsPerPage={itemsPerPage}
         setItemsPerPage={setItemsPerPageTransition}
       />
-    </div>
+    </ManagerPage>
   )
 }

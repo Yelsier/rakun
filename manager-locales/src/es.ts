@@ -2,6 +2,27 @@ import type { ManagerLocalePack } from '@rakun-kit/manager-react/i18n'
 
 /** Spanish manager UI messages. */
 export const esManagerMessages: ManagerLocalePack['messages'] = {
+  'settings.redirects.keepQuery': 'Mantener los parámetros originales',
+  'settings.redirects.dropQuery': 'Eliminar los parámetros de consulta',
+
+  'dynamicData.editLink': 'Editar vínculo de datos dinámicos',
+  'dynamicData.linkField': 'Vincular datos dinámicos',
+
+  'settings.reviewPolicies.edit': 'Editar política',
+  'settings.reviewPolicies.new': 'Nueva política',
+  'settings.reviewPolicies.update': 'Actualizar política',
+  'settings.reviewPolicies.create': 'Crear política',
+  'settings.reviewPolicies.searchContentTypes': 'Buscar tipos de contenido...',
+  'settings.reviewPolicies.searchReviewers': 'Buscar roles revisores...',
+
+  'common.yes': 'Sí',
+  'common.no': 'No',
+  'common.on': 'Activado',
+  'common.off': 'Desactivado',
+  'common.actions': 'Acciones',
+  'common.view': 'Ver',
+  'pagination.label': 'Paginación',
+
   'brand.name': 'Rakun',
   'brand.tagline': 'Manager',
   'seo.title': 'Rakun Manager',

@@ -36,6 +36,16 @@ names configured for content-type and module-picker icons remain unrestricted;
 the manager accepts kebab-case or PascalCase names and loads the selected icon
 on demand.
 
+## Built-in screen presentation
+
+Built-in screens use a shared page header, separate filter toolbar and page footer.
+Resource Save actions stay in the resource header; Profile, Home page and literal
+forms keep independent save scopes. The editor puts Save after its utility actions.
+The manager uses bundled Inter, accessible action colors and semantic status tokens
+in both themes, and honors reduced motion. Hosts overriding CSS should preserve
+focus indicators, viewport insets, touch targets and internal workspace scrolling.
+Page recipes are internal and are not package exports.
+
 ## Realtime synchronization
 
 The runtime loads `platform.realtime` from `manager.uiLocales` and selects

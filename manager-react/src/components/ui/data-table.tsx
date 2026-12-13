@@ -44,6 +44,11 @@ interface DataTableProps<TData, TValue> {
   getRowId?: (originalRow: TData, index: number, parent?: Row<TData>) => string
 }
 
+function ActionColumnHeading() {
+  const t = useTranslations()
+  return <span className="sr-only">{t('common.actions')}</span>
+}
+
 const selectColumnWidth = 44
 const idColumnWidth = 140
 const createdByColumnWidth = 160
@@ -69,11 +74,7 @@ const getColumnId = <TData, TValue>(column: ColumnDef<TData, TValue>) => {
 const getDefaultColumnSize = (columnId: string | undefined) => {
   if (columnId === 'select') return selectColumnWidth
   if (columnId === 'actions' || columnId === 'view') return actionColumnWidth
-  if (
-    columnId === 'id' ||
-    columnId === '_id' ||
-    columnId?.endsWith('Id')
-  ) {
+  if (columnId === 'id' || columnId === '_id' || columnId?.endsWith('Id')) {
     return idColumnWidth
   }
   if (columnId === 'createdBy') return createdByColumnWidth
@@ -103,16 +104,9 @@ const isCompactColumn = (columnId: string | undefined) => {
 
 /** Content-sized layout until the user resizes; then every column is an explicit
  *  px width driven by CSS variables on the table (so the body can stay memoized). */
-const getContentColumnStyle = (
-  columnId: string,
-  size: number,
-): CSSProperties => {
+const getContentColumnStyle = (columnId: string, size: number): CSSProperties => {
   if (isCompactColumn(columnId)) {
-    if (
-      columnId === 'id' ||
-      columnId === '_id' ||
-      columnId.endsWith('Id')
-    ) {
+    if (columnId === 'id' || columnId === '_id' || columnId.endsWith('Id')) {
       return {
         width: size,
         minWidth: size,
@@ -135,13 +129,11 @@ const getContentColumnStyle = (
 const getLockedColumnStyle = (columnId: string): CSSProperties => ({
   width: `calc(var(--col-${columnId}-size) * 1px)`,
   minWidth: `calc(var(--col-${columnId}-size) * 1px)`,
-  ...(isFixedWidthColumn(columnId)
-    ? { maxWidth: `calc(var(--col-${columnId}-size) * 1px)` }
-    : {}),
+  ...(isFixedWidthColumn(columnId) ? { maxWidth: `calc(var(--col-${columnId}-size) * 1px)` } : {}),
 })
 
 const withResizableDefaults = <TData, TValue>(
-  columns: ColumnDef<TData, TValue>[],
+  columns: ColumnDef<TData, TValue>[]
 ): ColumnDef<TData, TValue>[] =>
   columns.map((column) => {
     const columnId = getColumnId(column)
@@ -175,7 +167,7 @@ const useHorizontalScrollOverflow = (contentKey: string | number) => {
       leftFade.classList.toggle(fadeVisibleClassName, scrollLeft > 1)
       rightFade.classList.toggle(
         fadeVisibleClassName,
-        maxScrollLeft > 1 && scrollLeft < maxScrollLeft - 1,
+        maxScrollLeft > 1 && scrollLeft < maxScrollLeft - 1
       )
     }
 
@@ -222,7 +214,7 @@ const DataTableBody = <TData, TValue>({
     return (
       <TableBody>
         <TableRow>
-          <TableCell colSpan={columnCount} className='h-24 text-center'>
+          <TableCell colSpan={columnCount} className="h-24 text-center">
             {emptyLabel}
           </TableCell>
         </TableRow>
@@ -237,14 +229,11 @@ const DataTableBody = <TData, TValue>({
           {row.getVisibleCells().map((cell) => (
             <TableCell
               key={cell.id}
-              className='overflow-hidden'
+              className="overflow-hidden"
               style={
                 sizingLocked
                   ? getLockedColumnStyle(cell.column.id)
-                  : getContentColumnStyle(
-                      cell.column.id,
-                      cell.column.getSize(),
-                    )
+                  : getContentColumnStyle(cell.column.id, cell.column.getSize())
               }
             >
               {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -262,25 +251,22 @@ const DataTableBody = <TData, TValue>({
  *  Compare React-owned props only. TanStack mutates a stable table instance, so
  *  reading `table.options.data` in the comparer always sees the latest value on
  *  both prev/next and freezes the body after the first lock. */
-const MemoizedDataTableBody = memo(
-  DataTableBody,
-  (prev, next) => {
-    if (next.isResizing) {
-      return (
-        prev.data === next.data &&
-        prev.columnIdsKey === next.columnIdsKey &&
-        prev.sizingLocked === next.sizingLocked
-      )
-    }
-
+const MemoizedDataTableBody = memo(DataTableBody, (prev, next) => {
+  if (next.isResizing) {
     return (
       prev.data === next.data &&
       prev.columnIdsKey === next.columnIdsKey &&
-      prev.sizingLocked === next.sizingLocked &&
-      prev.columnSizing === next.columnSizing
+      prev.sizingLocked === next.sizingLocked
     )
-  },
-) as typeof DataTableBody
+  }
+
+  return (
+    prev.data === next.data &&
+    prev.columnIdsKey === next.columnIdsKey &&
+    prev.sizingLocked === next.sizingLocked &&
+    prev.columnSizing === next.columnSizing
+  )
+}) as typeof DataTableBody
 
 export function DataTable<TData, TValue>({
   columns,
@@ -297,22 +283,14 @@ export function DataTable<TData, TValue>({
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({})
   columnSizingRef.current = columnSizing
 
-  const resizableColumns = useMemo(
-    () => withResizableDefaults(columns),
-    [columns],
-  )
+  const resizableColumns = useMemo(() => withResizableDefaults(columns), [columns])
   const columnIdsKey = useMemo(
-    () =>
-      resizableColumns
-        .map((column) => getColumnId(column) ?? '')
-        .join('\0'),
-    [resizableColumns],
+    () => resizableColumns.map((column) => getColumnId(column) ?? '').join('\0'),
+    [resizableColumns]
   )
 
   useEffect(() => {
-    setColumnSizing((previous) =>
-      Object.keys(previous).length === 0 ? previous : {},
-    )
+    setColumnSizing((previous) => (Object.keys(previous).length === 0 ? previous : {}))
   }, [columnIdsKey])
 
   const table = useReactTable({
@@ -340,14 +318,11 @@ export function DataTable<TData, TValue>({
 
   const leafColumns = table.getAllLeafColumns()
   const sizingLocked = Object.keys(columnSizing).length > 0
-  const isResizingColumn = Boolean(
-    table.getState().columnSizingInfo.isResizingColumn,
-  )
+  const isResizingColumn = Boolean(table.getState().columnSizingInfo.isResizingColumn)
   const useFixedLayout = sizingLocked || isResizingColumn
   const totalSize = table.getTotalSize()
   const contentKey = `${leafColumns.length}:${data.length}:${sizingLocked}:${useFixedLayout ? totalSize : 'auto'}`
-  const { scrollRef, leftFadeRef, rightFadeRef } =
-    useHorizontalScrollOverflow(contentKey)
+  const { scrollRef, leftFadeRef, rightFadeRef } = useHorizontalScrollOverflow(contentKey)
 
   const columnSizeVars = useMemo(() => {
     const headers = table.getFlatHeaders()
@@ -367,9 +342,7 @@ export function DataTable<TData, TValue>({
     const root = tableWrapperRef.current?.querySelector('table')
     if (!root) return
 
-    const headerCells = root.querySelectorAll<HTMLElement>(
-      '[data-slot="table-header"] th',
-    )
+    const headerCells = root.querySelectorAll<HTMLElement>('[data-slot="table-header"] th')
     if (!headerCells.length) return
 
     const nextSizing: ColumnSizingState = {}
@@ -378,7 +351,7 @@ export function DataTable<TData, TValue>({
       if (width && Number.isFinite(width)) {
         nextSizing[column.id] = Math.max(
           column.columnDef.minSize ?? defaultMinColumnWidth,
-          Math.round(width),
+          Math.round(width)
         )
       }
     })
@@ -398,7 +371,7 @@ export function DataTable<TData, TValue>({
         resize(event)
       }
     },
-    [lockRenderedColumnSizes],
+    [lockRenderedColumnSizes]
   )
 
   /** Once columns are locked to px widths, size the table to their sum — not
@@ -406,28 +379,26 @@ export function DataTable<TData, TValue>({
    *  column when one is resized (especially the last), so the whole table jumps. */
   const tableStyle = {
     ...columnSizeVars,
-    ...(useFixedLayout
-      ? { width: totalSize, minWidth: totalSize }
-      : { width: '100%' }),
+    ...(useFixedLayout ? { width: totalSize, minWidth: totalSize } : { width: '100%' }),
   } as CSSProperties
 
   return (
-    <div className='relative w-full max-w-full min-w-0'>
+    <div className="relative w-full max-w-full min-w-0">
       <div
         ref={scrollRef}
-        className='w-full max-w-full min-w-0 overflow-x-auto pb-4 [contain:inline-size]'
+        className="w-full max-w-full min-w-0 overflow-x-auto pb-4 [contain:inline-size]"
       >
         <div
           ref={tableWrapperRef}
           className={cn(
             'min-w-full overflow-hidden rounded-lg border',
-            useFixedLayout ? 'w-full' : 'w-max',
+            useFixedLayout ? 'w-full' : 'w-max'
           )}
           style={useFixedLayout ? { minWidth: totalSize } : undefined}
         >
           <Table
             className={cn(useFixedLayout ? 'table-fixed' : 'w-full')}
-            containerClassName='overflow-visible'
+            containerClassName="overflow-visible"
             style={tableStyle}
           >
             <colgroup>
@@ -442,35 +413,32 @@ export function DataTable<TData, TValue>({
                 />
               ))}
             </colgroup>
-            <TableHeader className='bg-muted'>
+            <TableHeader className="bg-muted">
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className='relative overflow-hidden'
+                      className="relative overflow-hidden"
                       style={
                         useFixedLayout
                           ? {
                               width: `calc(var(--header-${header.id}-size) * 1px)`,
                               minWidth: `calc(var(--header-${header.id}-size) * 1px)`,
                             }
-                          : getContentColumnStyle(
-                              header.column.id,
-                              header.getSize(),
-                            )
+                          : getContentColumnStyle(header.column.id, header.getSize())
                       }
                     >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
+                      {header.isPlaceholder ? null : header.column.id === 'actions' ||
+                        header.column.id === 'view' ? (
+                        <ActionColumnHeading />
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
                       {header.column.getCanResize() ? (
                         <div
-                          role='separator'
-                          aria-orientation='vertical'
+                          role="separator"
+                          aria-orientation="vertical"
                           aria-label={t('dataTable.resizeColumn')}
                           onDoubleClick={() => {
                             header.column.resetSize()
@@ -481,7 +449,7 @@ export function DataTable<TData, TValue>({
                           className={cn(
                             'group/resizer absolute inset-y-0 right-0 z-20 flex w-3 cursor-col-resize touch-none select-none items-center justify-center',
                             'hover:bg-primary/15',
-                            header.column.getIsResizing() && 'bg-primary/20',
+                            header.column.getIsResizing() && 'bg-primary/20'
                           )}
                         >
                           <span
@@ -489,7 +457,7 @@ export function DataTable<TData, TValue>({
                             className={cn(
                               'h-4 w-px rounded-full bg-border transition-colors',
                               'group-hover/resizer:bg-primary',
-                              header.column.getIsResizing() && 'bg-primary',
+                              header.column.getIsResizing() && 'bg-primary'
                             )}
                           />
                         </div>

@@ -187,7 +187,7 @@ const DiffText = ({ before, after }: { before: unknown; after: unknown }) => {
           return (
             <span
               key={`${part.type}:${index}`}
-              className="rounded-sm bg-red-500/15 px-0.5 text-red-700 line-through decoration-red-700 dark:text-red-300"
+              className="rounded-sm manager-status manager-status-error px-0.5 line-through"
             >
               {part.value}
             </span>
@@ -198,7 +198,7 @@ const DiffText = ({ before, after }: { before: unknown; after: unknown }) => {
           return (
             <span
               key={`${part.type}:${index}`}
-              className="rounded-sm bg-emerald-500/15 px-0.5 text-emerald-700 underline decoration-emerald-600 underline-offset-2 dark:text-emerald-300"
+              className="rounded-sm manager-status manager-status-success px-0.5 underline underline-offset-2"
             >
               {part.value}
             </span>
@@ -375,9 +375,7 @@ const getTranslatableLanguages = (...values: unknown[]) =>
   Array.from(
     new Set(
       values.flatMap((value) =>
-        isTranslatableDiffRecord(value)
-          ? Object.keys(value).filter((key) => key !== '_tag')
-          : []
+        isTranslatableDiffRecord(value) ? Object.keys(value).filter((key) => key !== '_tag') : []
       )
     )
   )
@@ -444,9 +442,9 @@ const ActionShell = ({
   children?: ReactNode
 }) => {
   const styles = {
-    added: 'border-emerald-500/25 bg-emerald-500/5 text-emerald-900 dark:text-emerald-100',
-    removed: 'border-red-500/25 bg-red-500/5 text-red-900 dark:text-red-100',
-    updated: 'border-amber-500/25 bg-amber-500/5 text-amber-900 dark:text-amber-100',
+    added: 'manager-status manager-status-success',
+    removed: 'manager-status manager-status-error',
+    updated: 'manager-status manager-status-warning',
   }
 
   const labels = {
@@ -529,7 +527,9 @@ const ModuleListDiff = ({ entry }: { entry: VersionDiffEntry }) => {
       </div>
       <div className="flex flex-col gap-3 px-3 py-3">
         {changes.length === 0 ? (
-          <div className="text-muted-foreground text-sm">{t('contentEdit.noVisibleModuleChanges')}</div>
+          <div className="text-muted-foreground text-sm">
+            {t('contentEdit.noVisibleModuleChanges')}
+          </div>
         ) : null}
         {changes.map((change, index) => {
           const module = change.after ?? change.before
@@ -578,17 +578,19 @@ const DiffBlock = ({ entry }: { entry: VersionDiffEntry }) => {
           <TranslatableDiff before={entry.before} after={entry.after} />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="min-w-0 rounded-md border border-red-500/20 bg-red-500/5 p-3">
-              <div className="mb-2 text-xs font-medium text-red-700 dark:text-red-300">{t('common.removed')}</div>
-              <pre className="max-h-56 overflow-auto whitespace-pre-wrap wrap-break-word text-xs text-red-900 line-through dark:text-red-200">
+            <div className="min-w-0 rounded-md border manager-status manager-status-error p-3">
+              <div className="mb-2 text-xs font-medium text-[var(--status-error-foreground)]">
+                {t('common.removed')}
+              </div>
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap wrap-break-word text-xs text-[var(--status-error-foreground)] line-through">
                 {beforeText || t('common.empty')}
               </pre>
             </div>
-            <div className="min-w-0 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3">
-              <div className="mb-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            <div className="min-w-0 rounded-md border manager-status manager-status-success p-3">
+              <div className="mb-2 text-xs font-medium text-[var(--status-success-foreground)]">
                 {t('common.added')}
               </div>
-              <pre className="max-h-56 overflow-auto whitespace-pre-wrap wrap-break-word text-xs text-emerald-900 dark:text-emerald-200">
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap wrap-break-word text-xs text-[var(--status-success-foreground)]">
                 {afterText || t('common.empty')}
               </pre>
             </div>

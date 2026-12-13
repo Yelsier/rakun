@@ -17,13 +17,7 @@ import {
   PaginationPrevious,
 } from './ui/pagination'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 
 const itemsPerPageOptions = [10, 25, 50, 100]
 
@@ -50,7 +44,7 @@ export const PaginationController: React.FC<{
       <PaginationItem className={className}>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size={'icon'}>
+            <Button variant="ghost" size={'icon'} aria-label={t('pagination.morePages')}>
               <PaginationEllipsis />
             </Button>
           </PopoverTrigger>
@@ -86,47 +80,41 @@ export const PaginationController: React.FC<{
     <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Pagination className="mx-0 w-full justify-center sm:w-auto sm:justify-start">
         <PaginationContent>
-          <PaginationItem
-            className="cursor-pointer select-none"
-            onClick={() => updatePage((p) => Math.max(1, p - 1))}
-          >
-            <PaginationPrevious />
+          <PaginationItem>
+            <PaginationPrevious
+              disabled={page <= 1}
+              onClick={() => updatePage((p) => Math.max(1, p - 1))}
+            />
           </PaginationItem>
           {totalPages > 3 && page > 2 && ellipsis('hidden sm:block')}
           {page > 1 && (
-            <PaginationItem
-              className={`cursor-pointer select-none ${compactPagination ? '' : 'hidden sm:block'}`}
-              onClick={() => updatePage((p) => Math.max(1, p - 1))}
-            >
-              <PaginationLink>{page - 1}</PaginationLink>
+            <PaginationItem className={compactPagination ? '' : 'hidden sm:block'}>
+              <PaginationLink onClick={() => updatePage(page - 1)}>{page - 1}</PaginationLink>
             </PaginationItem>
           )}
           <PaginationItem>
-            <PaginationLink isActive>{page}</PaginationLink>
+            <PaginationLink isActive onClick={() => updatePage(page)}>
+              {page}
+            </PaginationLink>
           </PaginationItem>
           {page < totalPages && (
-            <PaginationItem
-              className={`cursor-pointer select-none ${compactPagination ? '' : 'hidden sm:block'}`}
-              onClick={() => updatePage((p) => Math.min(totalPages, p + 1))}
-            >
-              <PaginationLink>{page + 1}</PaginationLink>
+            <PaginationItem className={compactPagination ? '' : 'hidden sm:block'}>
+              <PaginationLink onClick={() => updatePage(page + 1)}>{page + 1}</PaginationLink>
             </PaginationItem>
           )}
           {totalPages > 3 && page < totalPages - 1 && ellipsis('hidden sm:block')}
-          <PaginationItem
-            className="cursor-pointer select-none"
-            onClick={() => updatePage((p) => Math.min(totalPages, p + 1))}
-          >
-            <PaginationNext />
+          <PaginationItem>
+            <PaginationNext
+              disabled={page >= totalPages}
+              onClick={() => updatePage((p) => Math.min(totalPages, p + 1))}
+            />
           </PaginationItem>
         </PaginationContent>
       </Pagination>
       <div className="flex w-full flex-wrap items-center justify-center gap-3 text-muted-foreground text-sm sm:w-auto sm:justify-end sm:self-auto">
         <div className="flex items-center gap-2">
           <span className="whitespace-nowrap sm:hidden">{t('pagination.rows')}</span>
-          <span className="hidden whitespace-nowrap sm:inline">
-            {t('pagination.itemsPerPage')}
-          </span>
+          <span className="hidden whitespace-nowrap sm:inline">{t('pagination.itemsPerPage')}</span>
           <Select
             value={String(itemsPerPage)}
             disabled={!setItemsPerPage}
@@ -137,7 +125,7 @@ export const PaginationController: React.FC<{
               })
             }}
           >
-            <SelectTrigger className="h-9 w-20">
+            <SelectTrigger aria-label={t('pagination.itemsPerPage')} className="h-9 w-20">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">

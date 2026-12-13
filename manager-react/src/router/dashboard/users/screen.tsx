@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import { keepPreviousData } from '@tanstack/react-query'
 import { startTransition, useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 
@@ -62,22 +64,21 @@ export function ManagerUsersScreen() {
   }
 
   return (
-    <div className="container mx-auto flex flex-col items-start gap-6 px-4 py-10">
-      {hasPermissions(['content.ManagerUser.updateAny']) ? (
-        <div className="self-end" data-tour="users-create">
-          <CreateUser refetch={refetchUsers} />
-        </div>
-      ) : null}
-      <EditUser
-        refetch={refetchUsers}
-        setEdit={setEdit}
-        defaultValues={edit}
+    <ManagerPage>
+      <PageHeader
+        title={t('sidebar.users')}
+        actions={
+          <>
+            {hasPermissions(['content.ManagerUser.updateAny']) ? (
+              <div className="flex" data-tour="users-create">
+                <CreateUser refetch={refetchUsers} />
+              </div>
+            ) : null}
+          </>
+        }
       />
-      <DeleteUser
-        refetch={refetchUsers}
-        setDeleteUser={setDeleteUser}
-        user={deleteUser}
-      />
+      <EditUser refetch={refetchUsers} setEdit={setEdit} defaultValues={edit} />
+      <DeleteUser refetch={refetchUsers} setDeleteUser={setDeleteUser} user={deleteUser} />
       <div className="w-full" data-tour="users-table">
         <DataTable
           columns={columns({
@@ -97,6 +98,6 @@ export function ManagerUsersScreen() {
         itemsPerPage={itemsPerPage}
         setItemsPerPage={setItemsPerPageTransition}
       />
-    </div>
+    </ManagerPage>
   )
 }

@@ -18,6 +18,12 @@ Open `http://localhost:4200/`, `http://localhost:4200/about`, or
 `admin@example.com` / `admin123`. MongoDB defaults to
 `mongodb://127.0.0.1:27017/rakun_preview_bun`.
 
+The media library uses Bun local storage in `.rakun/media` (outside the build
+output). Override the directory with `RAKUN_MEDIA_DIR` and the private URL signing
+secret with `RAKUN_MEDIA_TOKEN_SECRET`. The preview supplies a development secret
+by default. Files upload through `/api/media/upload`; public and signed private
+URLs are served by the same Bun application.
+
 To try the rich text editor, open **Pages → Home → Content** in the manager
 and edit **Rich text demo**. The Home page renders the saved module.
 

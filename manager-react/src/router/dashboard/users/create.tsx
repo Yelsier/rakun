@@ -24,7 +24,7 @@ export default function CreateUser({ refetch }: { refetch: () => void }) {
       <DialogTrigger asChild>
         <Button>{t('users.add')}</Button>
       </DialogTrigger>
-      <DialogContent aria-describedby='Create a new user'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('users.createTitle')}</DialogTitle>
         </DialogHeader>

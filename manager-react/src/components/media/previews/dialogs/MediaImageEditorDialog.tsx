@@ -1,13 +1,6 @@
 'use client'
 
-import {
-  Circle,
-  FlipHorizontal2,
-  FlipVertical2,
-  RotateCcw,
-  RotateCw,
-  Square,
-} from 'lucide-react'
+import { Circle, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '../../../ui/button'
@@ -130,9 +123,7 @@ const circleCropInputs: Array<{ key: keyof CropArea | 'diameter'; label: string 
   { key: 'diameter', label: 'D' },
 ]
 
-const circleResizeHandles = resizeHandles.filter(({ mode }) =>
-  ['n', 'e', 's', 'w'].includes(mode)
-)
+const circleResizeHandles = resizeHandles.filter(({ mode }) => ['n', 'e', 's', 'w'].includes(mode))
 
 const normalizeCrop = (crop: CropArea): CropArea => {
   const width = clamp(crop.width, MIN_CROP_SIZE, 100)
@@ -262,7 +253,11 @@ const getCropFromPointer = ({
       left = right - diameter
       top = rect.centerY - diameter / 2
     } else if (drag.mode.includes('e')) {
-      diameter = clamp(rect.width + dxPx, minDiameter, Math.min(bounds.width - left, maxCenteredHeight))
+      diameter = clamp(
+        rect.width + dxPx,
+        minDiameter,
+        Math.min(bounds.width - left, maxCenteredHeight)
+      )
       top = rect.centerY - diameter / 2
     } else if (drag.mode.includes('n')) {
       const bottom = rect.bottom
@@ -270,7 +265,11 @@ const getCropFromPointer = ({
       left = rect.centerX - diameter / 2
       top = bottom - diameter
     } else if (drag.mode.includes('s')) {
-      diameter = clamp(rect.height + dyPx, minDiameter, Math.min(bounds.height - top, maxCenteredWidth))
+      diameter = clamp(
+        rect.height + dyPx,
+        minDiameter,
+        Math.min(bounds.height - top, maxCenteredWidth)
+      )
       left = rect.centerX - diameter / 2
     }
 
@@ -440,7 +439,8 @@ export default function MediaImageEditorDialog({
     const bounds = getCircleBounds()
     if (!bounds) return Number(Math.min(crop.width, crop.height).toFixed(1))
 
-    const diameter = (cropToPixelRect(crop, bounds).width / Math.min(bounds.width, bounds.height)) * 100
+    const diameter =
+      (cropToPixelRect(crop, bounds).width / Math.min(bounds.width, bounds.height)) * 100
     return Number(diameter.toFixed(1))
   }
 
@@ -551,12 +551,10 @@ export default function MediaImageEditorDialog({
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] w-screen max-w-5xl! overflow-y-auto">
+      <DialogContent size="workspace">
         <DialogHeader>
           <DialogTitle>{t('media.cropTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('media.cropDescription')}
-          </DialogDescription>
+          <DialogDescription>{t('media.cropDescription')}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">

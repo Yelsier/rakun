@@ -1,8 +1,10 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import type { Permission } from '@rakun-kit/core/client'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Bot, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -16,7 +18,6 @@ import Loading from '@/components/loading'
 import { PaginationController } from '@/components/PaginationController'
 import UnauthorizedMessage from '@/components/unauthorized'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable } from '@/components/ui/data-table'
 import {
   Dialog,
@@ -36,7 +37,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -64,7 +64,10 @@ const formSchema = z
     if ((data.directive === 'allow' || data.directive === 'disallow') && !data.path?.trim()) {
       ctx.addIssue({ code: 'custom', path: ['path'], message: 'Path is required.' })
     }
-    if ((data.directive === 'sitemap' || data.directive === 'host' || data.directive === 'comment') && !data.value?.trim()) {
+    if (
+      (data.directive === 'sitemap' || data.directive === 'host' || data.directive === 'comment') &&
+      !data.value?.trim()
+    ) {
       ctx.addIssue({ code: 'custom', path: ['value'], message: 'Value is required.' })
     }
     if (data.directive === 'crawlDelay' && typeof data.crawlDelay !== 'number') {
@@ -195,9 +198,7 @@ export const ManagerSettingsRobotsScreen = () => {
           toast.success(t('settings.robots.deleted'))
           await listQuery.refetch()
         } catch (error) {
-          toast.error(
-            error instanceof Error ? error.message : t('settings.robots.deleteError'),
-          )
+          toast.error(error instanceof Error ? error.message : t('settings.robots.deleteError'))
           throw error
         }
       },
@@ -211,26 +212,20 @@ export const ManagerSettingsRobotsScreen = () => {
   if (!listQuery.data) return <Loading />
 
   return (
-    <div className='container mx-auto flex flex-col gap-6 px-4 py-10'>
-      <Card>
-        <CardHeader>
-          <CardTitle className='flex items-center gap-2'>
-            <Bot className='h-5 w-5' />
-            {t('settings.robots.title')}
-          </CardTitle>
-          <CardDescription>
-            {t('settings.robots.description')}
-          </CardDescription>
-        </CardHeader>
-      </Card>
-
-      <div className='flex justify-end'>
-        {canCreate ? (
-          <Button onClick={openForCreate}>
-            <Plus className='mr-1 h-4 w-4' /> {t('settings.robots.newRule')}
-          </Button>
-        ) : null}
-      </div>
+    <ManagerPage>
+      <PageHeader
+        title={t('settings.robots.title')}
+        description={t('settings.robots.description')}
+        actions={
+          <>
+            {canCreate ? (
+              <Button onClick={openForCreate}>
+                <Plus className="mr-1 h-4 w-4" /> {t('settings.robots.newRule')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DataTable
         columns={columns({
@@ -253,18 +248,18 @@ export const ManagerSettingsRobotsScreen = () => {
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className='max-h-[85vh] w-screen max-w-3xl! overflow-y-auto'>
+        <DialogContent size="wide">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit robots rule' : 'Create robots rule'}</DialogTitle>
             <DialogDescription>{t('settings.robots.formDescription')}</DialogDescription>
           </DialogHeader>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
-              <div className='grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_11rem] md:items-start'>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_11rem] md:items-start">
                 <FormField
                   control={form.control}
-                  name='name'
+                  name="name"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('fields.name')}</FormLabel>
@@ -277,41 +272,47 @@ export const ManagerSettingsRobotsScreen = () => {
                 />
                 <FormField
                   control={form.control}
-                  name='enabled'
+                  name="enabled"
                   render={({ field }) => (
-                    <FormItem >
+                    <FormItem>
                       <FormLabel>{t('common.enabled')}</FormLabel>
-                      <FormControl>
-                        <div className='flex h-9 items-center gap-2'>
+                      <div className="flex h-9 items-center gap-2">
+                        <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
-                          <Label>{field.value ? 'Active' : 'Inactive'}</Label>
-                        </div>
-                      </FormControl>
+                        </FormControl>
+                        <span className="text-sm">
+                          {field.value ? t('common.on') : t('common.off')}
+                        </span>
+                      </div>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
 
-              <div className='grid grid-cols-1 gap-4 md:grid-cols-[13rem_minmax(0,1fr)_10rem] md:items-start'>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-[13rem_minmax(0,1fr)_10rem] md:items-start">
                 <FormField
                   control={form.control}
-                  name='directive'
+                  name="directive"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('settings.robots.directive')}</FormLabel>
                       <FormControl>
                         <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger className='w-full'>
+                          <SelectTrigger className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value='allow'>{t('settings.robots.allow')}</SelectItem>
-                            <SelectItem value='disallow'>{t('settings.robots.disallow')}</SelectItem>
-                            <SelectItem value='crawlDelay'>{t('settings.robots.crawlDelayOption')}</SelectItem>
-                            <SelectItem value='sitemap'>{t('settings.robots.sitemap')}</SelectItem>
-                            <SelectItem value='host'>{t('settings.robots.host')}</SelectItem>
-                            <SelectItem value='comment'>{t('settings.robots.comment')}</SelectItem>
+                            <SelectItem value="allow">{t('settings.robots.allow')}</SelectItem>
+                            <SelectItem value="disallow">
+                              {t('settings.robots.disallow')}
+                            </SelectItem>
+                            <SelectItem value="crawlDelay">
+                              {t('settings.robots.crawlDelayOption')}
+                            </SelectItem>
+                            <SelectItem value="sitemap">{t('settings.robots.sitemap')}</SelectItem>
+                            <SelectItem value="host">{t('settings.robots.host')}</SelectItem>
+                            <SelectItem value="comment">{t('settings.robots.comment')}</SelectItem>
                           </SelectContent>
                         </Select>
                       </FormControl>
@@ -321,7 +322,7 @@ export const ManagerSettingsRobotsScreen = () => {
                 />
                 <FormField
                   control={form.control}
-                  name='userAgent'
+                  name="userAgent"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('settings.robots.userAgent')}</FormLabel>
@@ -329,7 +330,7 @@ export const ManagerSettingsRobotsScreen = () => {
                         <Input
                           {...field}
                           disabled={['sitemap', 'host', 'comment'].includes(directive)}
-                          placeholder='*'
+                          placeholder="*"
                         />
                       </FormControl>
                       <FormMessage />
@@ -338,13 +339,13 @@ export const ManagerSettingsRobotsScreen = () => {
                 />
                 <FormField
                   control={form.control}
-                  name='order'
+                  name="order"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('common.order')}</FormLabel>
                       <FormControl>
                         <Input
-                          type='number'
+                          type="number"
                           value={field.value}
                           onChange={(event) => field.onChange(Number(event.target.value))}
                         />
@@ -358,12 +359,12 @@ export const ManagerSettingsRobotsScreen = () => {
               {directive === 'allow' || directive === 'disallow' ? (
                 <FormField
                   control={form.control}
-                  name='path'
+                  name="path"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('common.path')}</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value ?? ''} placeholder='/private/' />
+                        <Input {...field} value={field.value ?? ''} placeholder="/private/" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -374,17 +375,19 @@ export const ManagerSettingsRobotsScreen = () => {
               {directive === 'crawlDelay' ? (
                 <FormField
                   control={form.control}
-                  name='crawlDelay'
+                  name="crawlDelay"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('settings.robots.crawlDelay')}</FormLabel>
                       <FormControl>
                         <Input
-                          type='number'
+                          type="number"
                           min={0}
                           value={field.value ?? ''}
                           onChange={(event) =>
-                            field.onChange(event.target.value ? Number(event.target.value) : undefined)
+                            field.onChange(
+                              event.target.value ? Number(event.target.value) : undefined
+                            )
                           }
                         />
                       </FormControl>
@@ -397,7 +400,7 @@ export const ManagerSettingsRobotsScreen = () => {
               {['sitemap', 'host', 'comment'].includes(directive) ? (
                 <FormField
                   control={form.control}
-                  name='value'
+                  name="value"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('common.value')}</FormLabel>
@@ -421,10 +424,13 @@ export const ManagerSettingsRobotsScreen = () => {
               ) : null}
 
               <DialogFooter>
-                <Button type='button' variant='ghost' onClick={() => setOpen(false)}>
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                   {t('common.cancel')}
                 </Button>
-                <Button type='submit' loading={createMutation.isPending || updateMutation.isPending}>
+                <Button
+                  type="submit"
+                  loading={createMutation.isPending || updateMutation.isPending}
+                >
                   {editing ? 'Save changes' : 'Create rule'}
                 </Button>
               </DialogFooter>
@@ -432,6 +438,6 @@ export const ManagerSettingsRobotsScreen = () => {
           </Form>
         </DialogContent>
       </Dialog>
-    </div>
+    </ManagerPage>
   )
 }

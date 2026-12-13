@@ -9,8 +9,9 @@ import ApiPlayground from './test'
 import { createDefaultInput, operationNameToTitle } from './shared'
 import { SchemaViewer } from './SchemaViewer'
 
+import { PageState } from '@/components/page-state'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SearchInput } from '@/components/search-input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -116,7 +117,7 @@ const renderTree = ({
           <CollapsibleTrigger asChild>
             <button
               type="button"
-              style={{ marginLeft: depth * 12 }}
+              style={{ paddingInlineStart: depth * 12 + 12 }}
               className="flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <Folder className="size-4" />
@@ -142,7 +143,7 @@ const renderTree = ({
       <button
         type="button"
         key={value.name}
-        style={{ marginLeft: depth * 12 }}
+        style={{ paddingInlineStart: depth * 12 + 12 }}
         className={`flex items-center gap-2 rounded px-3 py-1.5 text-left text-sm transition-colors ${
           selected === value.name
             ? 'bg-accent text-accent-foreground'
@@ -182,32 +183,26 @@ export default function ApiTest() {
 
   if (operationsQuery.isLoading) {
     return (
-      <div className="rounded-xl border p-6 text-sm text-muted-foreground">
-        {t('apiRoutes.loading')}
-      </div>
+      <PageState variant="loading">{t('apiRoutes.loading')}</PageState>
     )
   }
 
   if (operationsQuery.isError) {
     return (
-      <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
-        {t('apiRoutes.loadFailed')}
-      </div>
+      <PageState variant="error">{t('apiRoutes.loadFailed')}</PageState>
     )
   }
 
   if (!selectedDoc) {
     return (
-      <div className="rounded-xl border p-6 text-sm text-muted-foreground">
-        {t('apiRoutes.empty')}
-      </div>
+      <PageState variant="empty">{t('apiRoutes.empty')}</PageState>
     )
   }
 
   return (
-    <div className="grid w-full grid-cols-[20rem_minmax(0,1fr)] rounded-xl border h-full">
+    <div className="grid min-w-0 w-full grid-cols-1 rounded-xl border lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)]">
       <ScrollArea
-        className="relative h-full overflow-y-auto border-r p-4"
+        className="relative h-64 min-w-0 overflow-y-auto border-b p-4 lg:h-full lg:border-b-0 lg:border-r"
         data-tour="api-routes-list"
       >
         <div className="sticky top-0 z-10 mb-4" data-tour="api-routes-search">
@@ -245,7 +240,7 @@ export default function ApiTest() {
         })}
       </ScrollArea>
 
-      <ScrollArea className="h-full overflow-y-auto p-4" data-tour="api-routes-detail">
+      <ScrollArea className="min-w-0 lg:h-full overflow-y-auto p-4" data-tour="api-routes-detail">
         <section className="space-y-6">
           <div>
             <div className="flex items-center gap-2">
@@ -259,7 +254,7 @@ export default function ApiTest() {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('apiRoutes.route')}</CardTitle>
+              <h2 className="manager-section-title">{t('apiRoutes.route')}</h2>
               <CardDescription>{selectedDoc.name}</CardDescription>
             </CardHeader>
             <CardContent>
@@ -270,7 +265,7 @@ export default function ApiTest() {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>{t('apiRoutes.inputSchema')}</CardTitle>
+                <h2 className="manager-section-title">{t('apiRoutes.inputSchema')}</h2>
                 <CardDescription>{t('apiRoutes.inputSchemaDescription')}</CardDescription>
               </CardHeader>
               <CardContent>
@@ -280,7 +275,7 @@ export default function ApiTest() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{t('apiRoutes.outputSchema')}</CardTitle>
+                <h2 className="manager-section-title">{t('apiRoutes.outputSchema')}</h2>
                 <CardDescription>{t('apiRoutes.outputSchemaDescription')}</CardDescription>
               </CardHeader>
               <CardContent>
@@ -291,7 +286,7 @@ export default function ApiTest() {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('apiRoutes.playground')}</CardTitle>
+              <h2 className="manager-section-title">{t('apiRoutes.playground')}</h2>
               <CardDescription>{t('apiRoutes.playgroundDescription')}</CardDescription>
             </CardHeader>
             <CardContent>

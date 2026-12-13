@@ -83,7 +83,7 @@ const ExistingRelation: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
       {error ? (
         <ErrorMessage {...extractErrorProps(error)} />
       ) : !data || isPending ? (
-        <Loading />
+        <Loading compact />
       ) : (
         <Combobox
           value={value ?? ''}

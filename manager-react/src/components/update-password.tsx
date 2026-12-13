@@ -8,14 +8,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useTranslations } from '@/i18n'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from './ui/form'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from './ui/form'
 import {
   Dialog,
   DialogContent,
@@ -41,12 +34,12 @@ export const UpdatePassword = () => {
         .and(
           z.object({
             confirmNewPassword: updatePasswordInput.shape.newPassword,
-          }),
+          })
         )
         .refine((data) => data.newPassword === data.confirmNewPassword, {
           message: t('account.password.mismatch'),
           path: ['confirmNewPassword'],
-        }),
+        })
     ),
     defaultValues: {
       currentPassword: '',
@@ -55,9 +48,7 @@ export const UpdatePassword = () => {
     },
   })
 
-  const { mutate, isPending } = useManagerMutation(
-    'manager.auth.updatePassword',
-  )
+  const { mutate, isPending } = useManagerMutation('manager.auth.updatePassword')
 
   function onSubmit(values: UpdatePasswordFormValues) {
     mutate(values, {
@@ -67,9 +58,7 @@ export const UpdatePassword = () => {
         toast.success(t('account.password.updated'))
       },
       onError(error) {
-        toast.error(
-          t('account.password.updateError', { reason: error.message }),
-        )
+        toast.error(t('account.password.updateError', { reason: error.message }))
       },
     })
   }
@@ -83,15 +72,13 @@ export const UpdatePassword = () => {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>{t('account.password.update')}</Button>
+        <Button variant="outline">{t('account.password.update')}</Button>
       </DialogTrigger>
       <DialogContent aria-describedby={t('account.password.editDescription')}>
         <DialogHeader>
           <DialogTitle>{t('account.password.editTitle')}</DialogTitle>
         </DialogHeader>
-        <DialogDescription>
-          {t('account.password.editDescription')}
-        </DialogDescription>
+        <DialogDescription>{t('account.password.editDescription')}</DialogDescription>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
             <FormField

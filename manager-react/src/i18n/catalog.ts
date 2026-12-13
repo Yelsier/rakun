@@ -8,6 +8,27 @@ export type ManagerMessageDefinition = {
 export const MANAGER_CATALOG_VERSION = 8
 
 export const managerMessages = {
+  'settings.redirects.keepQuery': { defaultMessage: 'Keep original query params' },
+  'settings.redirects.dropQuery': { defaultMessage: 'Drop query params' },
+
+  'dynamicData.editLink': { defaultMessage: 'Edit dynamic data link' },
+  'dynamicData.linkField': { defaultMessage: 'Link dynamic data' },
+
+  'settings.reviewPolicies.edit': { defaultMessage: 'Edit policy' },
+  'settings.reviewPolicies.new': { defaultMessage: 'New policy' },
+  'settings.reviewPolicies.update': { defaultMessage: 'Update policy' },
+  'settings.reviewPolicies.create': { defaultMessage: 'Create policy' },
+  'settings.reviewPolicies.searchContentTypes': { defaultMessage: 'Search content types...' },
+  'settings.reviewPolicies.searchReviewers': { defaultMessage: 'Search reviewer roles...' },
+
+  'common.yes': { defaultMessage: 'Yes' },
+  'common.no': { defaultMessage: 'No' },
+  'common.on': { defaultMessage: 'On' },
+  'common.off': { defaultMessage: 'Off' },
+  'common.actions': { defaultMessage: 'Actions' },
+  'common.view': { defaultMessage: 'View' },
+  'pagination.label': { defaultMessage: 'Pagination' },
+
   'brand.name': { defaultMessage: 'Rakun' },
   'brand.tagline': { defaultMessage: 'Manager' },
 

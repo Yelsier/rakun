@@ -86,7 +86,7 @@ export default function ExpandedPreviewDialog({
         if (!open) onClose()
       }}
     >
-      <DialogContent className="max-w-[95vw] p-4 sm:max-w-6xl">
+      <DialogContent size="workspace" className="p-4">
         <DialogHeader>
           <DialogTitle className="truncate">
             {preview?.name || preview?.title || t('media.preview')}

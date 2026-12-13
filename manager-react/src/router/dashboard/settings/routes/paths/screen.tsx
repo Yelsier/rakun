@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader, ListToolbar } from '@/components/manager-page'
+
 import type { SortingState } from '@tanstack/react-table'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -97,20 +99,29 @@ export const ManagerSettingsRoutePathsScreen = () => {
   }
 
   return (
-    <div className="container mx-auto flex flex-col items-start gap-4 py-10">
-      <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+    <ManagerPage>
+      <PageHeader
+        title={t('settings.routes.routePaths')}
+        actions={
+          <>
+            {canUpdateRoutes ? (
+              <div data-tour="route-paths-regenerate">
+                <Button onClick={() => void handleRegenerate()}>
+                  {t('settings.routes.regenerate')}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        }
+      />
+      <ListToolbar>
         <SearchInput
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t('settings.routes.searchPath')}
           className="max-w-md"
         />
-        {canUpdateRoutes ? (
-          <div data-tour="route-paths-regenerate">
-            <Button onClick={() => void handleRegenerate()}>{t('settings.routes.regenerate')}</Button>
-          </div>
-        ) : null}
-      </div>
+      </ListToolbar>
       <div className="w-full" data-tour="route-paths-table">
         <DataTable
           sorting={sorting}
@@ -126,6 +137,6 @@ export const ManagerSettingsRoutePathsScreen = () => {
         itemsPerPage={itemsPerPage}
         setItemsPerPage={setItemsPerPage}
       />
-    </div>
+    </ManagerPage>
   )
 }

@@ -1,3 +1,4 @@
+import { ManagerPage, PageHeader } from '@/components/manager-page'
 "use client";
 
 import type { ListLiteralsOutput } from "@rakun-kit/core/client";
@@ -10,7 +11,7 @@ import { formatList } from "@/helpers/format-list";
 import { SearchInput } from "@/components/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -242,15 +243,13 @@ export const ManagerSettingsLiteralsScreen = () => {
   };
 
   return (
-    <div className="container mx-auto flex flex-col gap-4 px-4 py-10">
+    <ManagerPage>
+      <PageHeader title={t('settings.literals')} />
       <Card data-tour="literals-toolbar">
-        <CardHeader>
-          <CardTitle>{t('settings.literals')}</CardTitle>
-        </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
-          <label className="text-sm font-medium">{t('common.locale')}</label>
+          <label htmlFor="literal-locale" className="text-sm font-medium">{t('common.locale')}</label>
           <Select value={locale} onValueChange={setLocale}>
-            <SelectTrigger className="w-60">
+            <SelectTrigger id="literal-locale" className="w-60">
               <SelectValue placeholder={t('settings.literals.selectLocale')} />
             </SelectTrigger>
             <SelectContent>
@@ -282,9 +281,9 @@ export const ManagerSettingsLiteralsScreen = () => {
 
       <Card>
         <CardHeader>
-            <CardTitle className="text-base">
+            <h2 className="text-base">
               {t('settings.literals.namespaces')}
-            </CardTitle>
+            </h2>
           </CardHeader>
         <CardContent>
           <Tabs value={selectedNamespace} onValueChange={setSelectedNamespace}>
@@ -309,9 +308,9 @@ export const ManagerSettingsLiteralsScreen = () => {
       >
         <Card className="max-h-[70vh] overflow-auto">
           <CardHeader>
-            <CardTitle className="text-base">
+            <h2 className="text-base">
               {t('settings.literals.keysCount', { count: filteredItems.length })}
-            </CardTitle>
+            </h2>
           </CardHeader>
           <CardContent className="space-y-3">
             {filteredItems.map((item) => {
@@ -351,9 +350,33 @@ export const ManagerSettingsLiteralsScreen = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle className="font-mono text-sm">
+            <h2 className="font-mono text-sm">
               {selectedLiteral ? getLiteralDisplayKey(selectedLiteral.key) : ""}
-            </CardTitle>
+            </h2>
+                {selectedLiteral && hasPermissions(["content.LiteralTranslation.updateAny"]) ? (
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        setMessageDraft(
+                          selectedLiteral.translation ||
+                            selectedLiteral.defaultMessage,
+                        )
+                      }
+                      disabled={!hasDraftChanges}
+                    >
+                      {t('common.reset')}
+                    </Button>
+                    <Button
+                      onClick={() => void onSave()}
+                      loading={upsertMutation.isPending}
+                      disabled={!hasDraftChanges || upsertMutation.isPending}
+                    >
+                      <Save className="size-4" />
+                      {t('settings.literals.saveTranslation')}
+                    </Button>
+                  </div>
+                ) : null}
           </CardHeader>
           <CardContent className="space-y-4">
             {!selectedLiteral ? (
@@ -454,6 +477,7 @@ export const ManagerSettingsLiteralsScreen = () => {
                 <div className="space-y-2">
                   <p className="text-sm font-medium">{t('settings.literals.defaultMessage')}</p>
                   <Textarea
+                    aria-label={t('settings.literals.defaultMessage')}
                     value={selectedLiteral.defaultMessage}
                     readOnly
                     className="min-h-20 font-mono text-xs"
@@ -463,6 +487,7 @@ export const ManagerSettingsLiteralsScreen = () => {
                 <div className="space-y-2">
                   <p className="text-sm font-medium">{t('settings.literals.translation')}</p>
                   <Textarea
+                    aria-label={t('settings.literals.translation')}
                     disabled={!hasPermissions(["content.LiteralTranslation.updateAny"])}
                     value={messageDraft}
                     onChange={(event) => setMessageDraft(event.target.value)}
@@ -492,6 +517,7 @@ export const ManagerSettingsLiteralsScreen = () => {
                             })}
                           </p>
                           <Input
+                            aria-label={variable.name}
                             value={previewValues[variable.name] ?? ""}
                             onChange={(event) =>
                               setPreviewValues((prev) => ({
@@ -513,35 +539,12 @@ export const ManagerSettingsLiteralsScreen = () => {
                   </div>
                 ) : null}
 
-                {hasPermissions(["content.LiteralTranslation.updateAny"]) ? (
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        setMessageDraft(
-                          selectedLiteral.translation ||
-                            selectedLiteral.defaultMessage,
-                        )
-                      }
-                      disabled={!hasDraftChanges}
-                    >
-                      {t('common.reset')}
-                    </Button>
-                    <Button
-                      onClick={() => void onSave()}
-                      loading={upsertMutation.isPending}
-                      disabled={!hasDraftChanges || upsertMutation.isPending}
-                    >
-                      <Save className="size-4" />
-                      {t('settings.literals.saveTranslation')}
-                    </Button>
-                  </div>
-                ) : null}
+
               </>
             )}
           </CardContent>
         </Card>
       </div>
-    </div>
+    </ManagerPage>
   );
 };

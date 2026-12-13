@@ -1,5 +1,7 @@
 'use client'
 
+import { WorkspaceToolbar } from '@/components/manager-page'
+
 import {
   ArrowLeft,
   ChevronDown,
@@ -50,9 +52,9 @@ import { useManagerNavigation } from '@/state/navigation'
 import { useContentCollaboration } from '@/collaboration/ContentCollaborationProvider'
 
 const visibilitySelectStyles: Record<EditableDocumentVisibility, string> = {
-  draft: 'border-blue-500/70 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300',
-  hidden: 'border-purple-500/70 text-purple-700 hover:bg-purple-500/10 dark:text-purple-300',
-  published: 'border-primary/70 text-primary hover:bg-primary/10',
+  draft: 'manager-status manager-status-draft',
+  hidden: 'manager-status manager-status-hidden',
+  published: 'manager-status manager-status-published',
 }
 
 const visibilityIcons = {
@@ -200,7 +202,7 @@ export const EditToolbar = ({
   }
 
   return (
-    <div className="z-50 flex shrink-0 flex-wrap items-center gap-2 bg-background pb-3">
+    <WorkspaceToolbar className="z-40 shrink-0 bg-background pb-3">
       <div className="flex min-w-0 flex-[1_1_20rem] flex-wrap items-center gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -235,6 +237,7 @@ export const EditToolbar = ({
               onValueChange={(value) => handleVisibilityChange(value as EditableDocumentVisibility)}
             >
               <SelectTrigger
+                aria-label={t('contentList.status')}
                 className={cn(
                   'w-[min(100%,9rem)] md:w-36',
                   visibilitySelectStyles[editableVisibility]
@@ -324,7 +327,7 @@ export const EditToolbar = ({
           </>
         ) : null}
       </div>
-      <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {collaborationStatus ? (
           <span
             aria-live="polite"
@@ -336,14 +339,31 @@ export const EditToolbar = ({
             <span
               aria-hidden
               className={cn(
-                'size-2 rounded-full bg-emerald-500',
-                collaborationStatus === 'unsaved' && 'bg-amber-500',
-                collaborationStatus === 'offline' && 'bg-amber-500',
+                'size-2 rounded-full bg-[var(--status-success-foreground)]',
+                collaborationStatus === 'unsaved' && 'bg-[var(--status-warning-foreground)]',
+                collaborationStatus === 'offline' && 'bg-[var(--status-offline-foreground)]',
                 collaborationStatus === 'error' && 'bg-destructive'
               )}
             />
             {t(`contentEdit.collaboration.${collaborationStatus}`)}
           </span>
+        ) : null}
+        {contentTypeId && !isTrashed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label={t('contentEdit.discardChanges')}
+                loading={discardPending}
+                disabled={savePending}
+                size="icon"
+                variant="outline"
+                onClick={openDiscardChangesDialog}
+              >
+                <RotateCcw />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t('contentEdit.discardChanges')}</TooltipContent>
+          </Tooltip>
         ) : null}
         {hasSaveOptions ? (
           <div
@@ -409,24 +429,7 @@ export const EditToolbar = ({
             </TooltipContent>
           </Tooltip>
         )}
-        {contentTypeId && !isTrashed ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label={t('contentEdit.discardChanges')}
-                loading={discardPending}
-                disabled={savePending}
-                size="icon"
-                variant="outline"
-                onClick={openDiscardChangesDialog}
-              >
-                <RotateCcw />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t('contentEdit.discardChanges')}</TooltipContent>
-          </Tooltip>
-        ) : null}
       </div>
-    </div>
+    </WorkspaceToolbar>
   )
 }

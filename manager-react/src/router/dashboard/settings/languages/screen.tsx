@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagerPage, PageHeader } from '@/components/manager-page'
+
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -20,8 +22,7 @@ export const ManagerSettingsLanguagesScreen = () => {
   const [page, setPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [edit, setEdit] = useState<ManagerLanguageRecord | null>(null)
-  const [deleteLanguage, setDeleteLanguage] =
-    useState<ManagerLanguageRecord | null>(null)
+  const [deleteLanguage, setDeleteLanguage] = useState<ManagerLanguageRecord | null>(null)
   const listQuery = useManagerQuery({
     name: 'manager.list',
     input: {
@@ -50,12 +51,19 @@ export const ManagerSettingsLanguagesScreen = () => {
   }
 
   return (
-    <div className='container mx-auto flex flex-col items-start gap-6 px-4 py-10'>
-      {hasPermissions(['content.Language.updateAny']) ? (
-        <div className='self-end'>
-          <CreateLanguage refetch={() => void listQuery.refetch()} />
-        </div>
-      ) : null}
+    <ManagerPage>
+      <PageHeader
+        title={t('settings.languages')}
+        actions={
+          <>
+            {hasPermissions(['content.Language.updateAny']) ? (
+              <div className="flex">
+                <CreateLanguage refetch={() => void listQuery.refetch()} />
+              </div>
+            ) : null}
+          </>
+        }
+      />
       <EditLanguage
         refetch={() => void listQuery.refetch()}
         setEdit={setEdit}
@@ -85,6 +93,6 @@ export const ManagerSettingsLanguagesScreen = () => {
         itemsPerPage={itemsPerPage}
         setItemsPerPage={setItemsPerPage}
       />
-    </div>
+    </ManagerPage>
   )
 }

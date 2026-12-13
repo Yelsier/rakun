@@ -106,6 +106,7 @@ const ContentTypeUI: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
               <Button
                 variant={'outline'}
                 size={'icon'}
+                aria-label={t('common.remove')}
                 onClick={() => {
                   setRelation(undefined)
                   removeRelatedErrors(props.id)
@@ -128,6 +129,7 @@ const ContentTypeUI: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
               <Button
                 variant={'outline'}
                 size={'icon'}
+                aria-label={t('common.remove')}
                 onClick={() => {
                   setRelation(undefined)
                   removeRelatedErrors(props.id)

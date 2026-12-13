@@ -37,7 +37,7 @@ export default function EditUser({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent aria-describedby='Edit user'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('users.editTitle')}</DialogTitle>
         </DialogHeader>

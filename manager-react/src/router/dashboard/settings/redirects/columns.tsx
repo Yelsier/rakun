@@ -1,21 +1,13 @@
 'use client'
 
+import { RowActionsTrigger } from '@/components/row-actions-trigger'
+
 import type { ColumnDef } from '@tanstack/react-table'
-import { Edit, MoreHorizontal, Trash } from 'lucide-react'
+import { Edit, Trash } from 'lucide-react'
 
 import { BooleanIndicator } from '@/components/boolean-indicator'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { useTranslations } from '@/i18n'
 
 type Translate = ReturnType<typeof useTranslations>
@@ -30,13 +22,7 @@ export type RedirectManager = {
   customStatus?: number
   preserveQuery: boolean
   headerName?: string
-  headerMatchMode:
-    | 'none'
-    | 'exists'
-    | 'equals'
-    | 'contains'
-    | 'startsWith'
-    | 'regex'
+  headerMatchMode: 'none' | 'exists' | 'equals' | 'contains' | 'startsWith' | 'regex'
   headerValue?: string
   functionName: 'none' | 'acceptLanguageToParam' | 'headerValueToParam'
   functionConfig?: string
@@ -59,15 +45,15 @@ const TruncatedCell = ({
   const text = <span className={className}>{value}</span>
 
   return (
-    <div className='ml-2 min-w-0 max-w-full'>
+    <div className="ml-2 min-w-0 max-w-full">
       {withTooltip ? (
         <Tooltip>
           <TooltipTrigger asChild>{text}</TooltipTrigger>
           <TooltipContent
-            side='top'
-            align='start'
+            side="top"
+            align="start"
             sideOffset={6}
-            className='max-w-md break-all text-left leading-relaxed'
+            className="max-w-md break-all text-left leading-relaxed"
           >
             {value}
           </TooltipContent>
@@ -96,9 +82,9 @@ export const columns = ({
     {
       accessorKey: 'enabled',
       size: 88,
-      header: () => <span className='ml-2'>{t('common.enabled')}</span>,
+      header: () => <span className="ml-2">{t('common.enabled')}</span>,
       cell: ({ row }) => (
-        <div className='ml-2'>
+        <div className="ml-2">
           <BooleanIndicator value={row.original.enabled} />
         </div>
       ),
@@ -106,29 +92,27 @@ export const columns = ({
     {
       accessorKey: 'sourcePath',
       size: 260,
-      header: () => <span className='ml-2'>{t('common.from')}</span>,
+      header: () => <span className="ml-2">{t('common.from')}</span>,
       cell: ({ row }) => <TruncatedCell value={row.original.sourcePath} mono />,
     },
     {
       accessorKey: 'destinationPath',
       size: 260,
-      header: () => <span className='ml-2'>{t('common.to')}</span>,
-      cell: ({ row }) => (
-        <TruncatedCell value={row.original.destinationPath} mono />
-      ),
+      header: () => <span className="ml-2">{t('common.to')}</span>,
+      cell: ({ row }) => <TruncatedCell value={row.original.destinationPath} mono />,
     },
     {
       accessorKey: 'name',
       size: 220,
-      header: () => <span className='ml-2'>{t('fields.name')}</span>,
+      header: () => <span className="ml-2">{t('fields.name')}</span>,
       cell: ({ row }) => <TruncatedCell value={row.original.name} withTooltip />,
     },
     {
       accessorKey: 'statusMode',
       size: 88,
-      header: () => <span className='ml-2'>{t('fields.status')}</span>,
+      header: () => <span className="ml-2">{t('fields.status')}</span>,
       cell: ({ row }) => (
-        <span className='ml-2'>
+        <span className="ml-2">
           {row.original.statusMode === 'custom'
             ? row.original.customStatus || 'custom'
             : row.original.statusMode}
@@ -138,10 +122,8 @@ export const columns = ({
     {
       accessorKey: 'functionName',
       size: 140,
-      header: () => <span className='ml-2'>{t('common.function')}</span>,
-      cell: ({ row }) => (
-        <TruncatedCell value={row.original.functionName} />
-      ),
+      header: () => <span className="ml-2">{t('common.function')}</span>,
+      cell: ({ row }) => <TruncatedCell value={row.original.functionName} />,
     },
     {
       id: 'actions',
@@ -152,16 +134,8 @@ export const columns = ({
 
         return (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant='ghost'
-                className='m-auto flex h-8 w-8 items-center justify-center p-0!'
-              >
-                <span className='sr-only'>{t('common.openMenu')}</span>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>
+            <RowActionsTrigger />
+            <DropdownMenuContent align="end">
               {canEditItem(item) && (
                 <DropdownMenuItem onClick={() => onEdit(item)}>
                   <Edit />
@@ -169,11 +143,8 @@ export const columns = ({
                 </DropdownMenuItem>
               )}
               {canDeleteItem(item) && (
-                <DropdownMenuItem
-                  onClick={() => onDelete(item)}
-                  className='text-destructive'
-                >
-                  <Trash className='text-destructive' />
+                <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive">
+                  <Trash className="text-destructive" />
                   {t('common.delete')}
                 </DropdownMenuItem>
               )}

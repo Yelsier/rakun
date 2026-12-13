@@ -39,7 +39,7 @@ export const EditLanguage = ({
 
   return (
     <Dialog open={open} onOpenChange={handleDialogChange}>
-      <DialogContent aria-describedby='Edit language'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('settings.languages.editTitle')}</DialogTitle>
         </DialogHeader>

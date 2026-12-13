@@ -317,7 +317,7 @@ const CommentText = ({
           className={cn(
             'inline-flex cursor-default rounded-sm bg-primary/10 px-1 py-0.5 font-medium text-primary outline-none ring-offset-background hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             currentUserMention &&
-              'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/30 hover:bg-amber-500/20 dark:text-amber-300'
+              'manager-status manager-status-warning ring-1 ring-[var(--status-warning-border)] hover:brightness-95'
           )}
         >
           {AT}{mentionUser.user}

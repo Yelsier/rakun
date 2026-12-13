@@ -1,27 +1,20 @@
 'use client'
 
+import { ManagerPage, FormActions } from '@/components/manager-page'
+
 import type { EncodedContentType, Permission } from '@rakun-kit/core/client'
-import { Search } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 
-import ContentTypeEdit, {
-  type FieldRef,
-} from '../../[contentType]/[edit]/ContentTypeEdit'
+import ContentTypeEdit, { type FieldRef } from '../../[contentType]/[edit]/ContentTypeEdit'
 import type { FieldValue } from '../../[contentType]/[edit]/_fields/shared'
 
 import { useManagerMutation, useManagerQuery } from '@/client/react'
 import Loading from '@/components/loading'
 import UnauthorizedMessage from '@/components/unauthorized'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { useSession } from '@/state/session'
 
 const SEO_SETTINGS_CONTENT_TYPE = 'SeoSettings'
@@ -37,9 +30,7 @@ const defaultSeoSettingsData: SeoSettingsRecord = {
   key: 'default',
 }
 
-const createSeoSettingsEditContentType = (
-  encoded: EncodedContentType,
-): EncodedContentType => {
+const createSeoSettingsEditContentType = (encoded: EncodedContentType): EncodedContentType => {
   const { key: _key, ...fields } = encoded.fields
 
   return {
@@ -64,11 +55,9 @@ export const ManagerSettingsSeoScreen = () => {
   const contentType = useMemo(
     () =>
       contentTypeQuery.data
-        ? createSeoSettingsEditContentType(
-            contentTypeQuery.data as EncodedContentType,
-          )
+        ? createSeoSettingsEditContentType(contentTypeQuery.data as EncodedContentType)
         : null,
-    [contentTypeQuery.data],
+    [contentTypeQuery.data]
   )
   const settingsListQuery = useManagerQuery({
     name: 'manager.list',
@@ -81,9 +70,7 @@ export const ManagerSettingsSeoScreen = () => {
     },
     enabled: canRead,
   })
-  const settingsId = (
-    settingsListQuery.data?.items?.[0] as { _id?: string } | undefined
-  )?._id
+  const settingsId = (settingsListQuery.data?.items?.[0] as { _id?: string } | undefined)?._id
   const settingsQuery = useManagerQuery({
     name: 'manager.get',
     input: {
@@ -94,8 +81,7 @@ export const ManagerSettingsSeoScreen = () => {
   })
   const createMutation = useManagerMutation('manager.create')
   const updateMutation = useManagerMutation('manager.update')
-  const defaultData = (settingsQuery.data ??
-    defaultSeoSettingsData) as SeoSettingsRecord
+  const defaultData = (settingsQuery.data ?? defaultSeoSettingsData) as SeoSettingsRecord
   const isLoading =
     contentTypeQuery.isLoading ||
     settingsListQuery.isLoading ||
@@ -138,37 +124,33 @@ export const ManagerSettingsSeoScreen = () => {
         await settingsQuery.refetch()
       }
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : t('settings.seo.saveError'),
-      )
+      toast.error(error instanceof Error ? error.message : t('settings.seo.saveError'))
     }
   }
 
   if (!canRead) {
-    return (
-      <UnauthorizedMessage
-        neededPermission={['content.SeoSettings.readAny' as Permission]}
-      />
-    )
+    return <UnauthorizedMessage neededPermission={['content.SeoSettings.readAny' as Permission]} />
   }
 
-  if (isLoading) return <Loading />
+  if (isLoading) return <Loading variant="form" />
 
   if (!contentType) return null
 
   return (
-    <div className='container mx-auto flex flex-col gap-6 px-4 py-10'>
+    <ManagerPage variant="form">
+      <FormActions
+        title={t('settings.seo')}
+        description={t('settings.seo.description')}
+        actions={
+          canUpdate ? (
+            <Button loading={isSaving} onClick={() => void saveSettings()}>
+              {t('settings.seo.save')}
+            </Button>
+          ) : null
+        }
+      />
       <Card>
-        <CardHeader>
-          <CardTitle className='flex items-center gap-2'>
-            <Search className='h-5 w-5' />
-            {t('settings.seo')}
-          </CardTitle>
-          <CardDescription>
-            {t('settings.seo.description')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className='flex flex-col gap-8'>
+        <CardContent className="flex flex-col gap-8">
           <ContentTypeEdit
             key={settingsId ?? 'new'}
             id={SEO_SETTINGS_CONTENT_TYPE}
@@ -177,21 +159,13 @@ export const ManagerSettingsSeoScreen = () => {
             defaultData={defaultData}
             collapsible
           />
-          {canUpdate ? (
-            <Button
-              className='w-fit'
-              loading={isSaving}
-              onClick={() => void saveSettings()}
-            >
-              {t('settings.seo.save')}
-            </Button>
-          ) : (
+          {!canUpdate && (
             <UnauthorizedMessage
               neededPermission={['content.SeoSettings.updateAny' as Permission]}
             />
           )}
         </CardContent>
       </Card>
-    </div>
+    </ManagerPage>
   )
 }

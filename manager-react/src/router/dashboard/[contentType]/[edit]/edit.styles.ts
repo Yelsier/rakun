@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority'
 export const errorStyle = cva('', {
   variants: {
     error: {
-      true: 'border-red-500',
+      true: 'border-destructive',
     },
   },
 })

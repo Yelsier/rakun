@@ -10,6 +10,7 @@ import {
   getRakunWebPreviewPage,
   getRakunWebStaticPaths,
   getPlatform,
+  getRakunBootstrapOptions,
   handlePublicMediaRequest,
   isRealtimeEndpointRequest,
   recordApiError,
@@ -19,6 +20,7 @@ import {
 } from '@rakun-kit/core'
 import type { PageInput } from '@rakun-kit/core/contracts'
 
+import { handleLocalMediaRequest } from './local-media'
 import { createRakunApiHandler } from './api'
 import { buildRakunCode, describeBuild, writeRakunManifests } from './build'
 import { RakunRouteCache } from './cache'
@@ -330,12 +332,36 @@ export class RakunBunApplication {
         if (request.method === 'GET' && segments.join('/') === 'health') {
           return jsonResponse({ ok: true }, 200, { 'Cache-Control': 'no-store' })
         }
+        const localMediaResponse = await handleLocalMediaRequest(
+          request,
+          segments,
+          getRakunBootstrapOptions()?.media
+        )
+        if (localMediaResponse) {
+          if (localMediaResponse.status >= 400)
+            await recordApiError({
+              name: 'media.read',
+              error: new Error('Media request failed'),
+              statusCode: localMediaResponse.status,
+              boundary: true,
+            })
+          return localMediaResponse
+        }
         if ((request.method === 'GET' || request.method === 'HEAD') && segments[0] === 'media') {
           const publicMediaResponse = await handlePublicMediaRequest({
             request,
             pathSegments: segments.slice(1),
           })
-          if (publicMediaResponse) return publicMediaResponse
+          if (publicMediaResponse) {
+            if (publicMediaResponse.status >= 400)
+              await recordApiError({
+                name: 'media.read',
+                error: new Error('Media request failed'),
+                statusCode: publicMediaResponse.status,
+                boundary: true,
+              })
+            return publicMediaResponse
+          }
         }
         return await this.api(request, segments)
       }

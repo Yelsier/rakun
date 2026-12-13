@@ -1,5 +1,7 @@
 'use client'
 
+import { PageState } from '@/components/page-state'
+
 import { Folder, FolderPlus, Upload, X } from 'lucide-react'
 import {
   startTransition,
@@ -21,7 +23,6 @@ import {
 import { toast } from 'sonner'
 
 import { Button } from '../../ui/button'
-import { Card } from '../../ui/card'
 import { ContextMenu, ContextMenuTrigger } from '../../ui/context-menu'
 import {
   FileUpload,
@@ -108,7 +109,7 @@ export default function Previews() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid-sm')
   const [mediaTypeFilter, setMediaTypeFilter] = useState<'all' | 'image' | 'video' | 'document'>(
-    'all',
+    'all'
   )
   const [searchTerm, setSearchTerm] = useState('')
   const deferredSearchTerm = useDeferredValue(searchTerm)
@@ -139,7 +140,7 @@ export default function Previews() {
   const getMediaQueryFilter = (
     folderId: string | null,
     mediaType: 'all' | 'image' | 'video' | 'document',
-    search: string,
+    search: string
   ) => {
     const folderFilter = folderId ? { 'folder._id': folderId } : { folder: { $exists: false } }
 
@@ -225,7 +226,7 @@ export default function Previews() {
       { _id: null, name: 'Base folder', path: '/' },
       ...[...(folders ?? [])].sort((a, b) => a.path.localeCompare(b.path)),
     ],
-    [folders],
+    [folders]
   )
 
   const { files, setFiles, isUploading, handleUpload, onFileReject } = useMediaUpload({
@@ -397,7 +398,7 @@ export default function Previews() {
             setDeleteTarget(null)
             toast.success(t('media.folderDeleted'))
           },
-        },
+        }
       )
       return
     }
@@ -414,10 +415,10 @@ export default function Previews() {
           toast.success(
             deleteTarget.contentType === 'MediaFolder'
               ? t('media.folderDeleted')
-              : t('media.fileDeleted'),
+              : t('media.fileDeleted')
           )
         },
-      },
+      }
     )
   }
 
@@ -462,16 +463,16 @@ export default function Previews() {
           toast.success(
             editTarget.contentType === 'MediaFolder'
               ? t('media.folderUpdated')
-              : t('media.fileUpdated'),
+              : t('media.fileUpdated')
           )
         },
-      },
+      }
     )
   }
 
   const invalidateMediaLists = async (
     sourceFolderId: string | null,
-    targetFolderId: string | null,
+    targetFolderId: string | null
   ) => {
     await Promise.all(
       (['all', 'image', 'video', 'document'] as const).flatMap((mediaType) =>
@@ -489,9 +490,9 @@ export default function Previews() {
                 },
               },
             }),
-          }),
-        ),
-      ),
+          })
+        )
+      )
     )
   }
 
@@ -549,7 +550,7 @@ export default function Previews() {
         t('media.filesFailed', {
           count: failedCount,
           reason: getActionErrorMessage(lastError),
-        }),
+        })
       )
     }
 
@@ -647,7 +648,7 @@ export default function Previews() {
           toast.error(
             t('media.replaceImageError', {
               reason: getActionErrorMessage(error),
-            }),
+            })
           )
           throw error
         } finally {
@@ -806,7 +807,7 @@ export default function Previews() {
     const selectedMedia = media.filter(
       (mediaItem) =>
         bulkSelectedIds.has(mediaItem._id) &&
-        (mediaItem.mime.startsWith('image/') || mediaItem.mime.startsWith('video/')),
+        (mediaItem.mime.startsWith('image/') || mediaItem.mime.startsWith('video/'))
     )
     if (selectedMedia.length > 1 && bulkSelectedIds.has(item._id)) {
       void reimportMedia(selectedMedia)
@@ -840,7 +841,7 @@ export default function Previews() {
     const selectedMedia = media.filter(
       (item) =>
         bulkSelectedIds.has(item._id) &&
-        (item.mime.startsWith('image/') || item.mime.startsWith('video/')),
+        (item.mime.startsWith('image/') || item.mime.startsWith('video/'))
     )
     if (selectedMedia.length === 0) {
       toast.error(t('media.bulkReimportNoMedia'))
@@ -893,7 +894,7 @@ export default function Previews() {
             toast.success(
               items.length === 1
                 ? t('media.reimported')
-                : t('media.bulkReimported', { count: successCount }),
+                : t('media.bulkReimported', { count: successCount })
             )
           }
 
@@ -907,7 +908,7 @@ export default function Previews() {
                         count: failedCount,
                         reason: getActionErrorMessage(lastError),
                       }),
-              }),
+              })
             )
           }
         } finally {
@@ -960,7 +961,7 @@ export default function Previews() {
               t('media.filesFailed', {
                 count: failedCount,
                 reason: getActionErrorMessage(lastError),
-              }),
+              })
             )
             throw new Error('bulk media delete partial failure')
           }
@@ -984,7 +985,7 @@ export default function Previews() {
         setMediaTypeFilter(value)
       })
     },
-    [],
+    []
   )
 
   const handleViewModeChange = useCallback((value: ViewMode) => {
@@ -1066,14 +1067,14 @@ export default function Previews() {
       onRequestMove,
       onRequestDelete,
       renderPreview,
-    ],
+    ]
   )
 
   return (
     <div
       className={cn(
         'flex min-h-0 w-full flex-col',
-        isModal ? 'h-full overflow-hidden' : 'h-auto max-lg:h-auto lg:h-full',
+        isModal ? 'h-full overflow-hidden' : 'h-auto max-lg:h-auto lg:h-full'
       )}
     >
       <MediaPreviewProvider value={mediaPreviewContextValue}>
@@ -1093,9 +1094,7 @@ export default function Previews() {
           maxFiles={20}
           className={cn(
             'relative flex min-h-0 w-full flex-1 flex-col p-1',
-            isModal
-              ? 'overflow-hidden'
-              : 'max-lg:h-auto max-lg:overflow-visible lg:overflow-hidden',
+            isModal ? 'overflow-hidden' : 'max-lg:h-auto max-lg:overflow-visible lg:overflow-hidden'
           )}
           multiple
           disabled={isUploading}
@@ -1171,7 +1170,7 @@ export default function Previews() {
               'group/dropzone relative min-h-0 w-full flex-1 items-stretch justify-start gap-0 rounded-xl border border-transparent p-0 hover:bg-transparent! focus-visible:bg-transparent! data-dragging:border-primary/40 data-dragging:bg-transparent!',
               isModal
                 ? 'overflow-hidden'
-                : 'max-lg:flex-none max-lg:overflow-visible lg:overflow-hidden',
+                : 'max-lg:flex-none max-lg:overflow-visible lg:overflow-hidden'
             )}
           >
             <div
@@ -1179,7 +1178,7 @@ export default function Previews() {
                 'relative min-h-0 w-full items-stretch justify-start overflow-x-hidden p-1',
                 isModal
                   ? 'overflow-y-auto overscroll-contain scrollbar-thin'
-                  : 'max-lg:overflow-y-visible lg:overflow-y-auto lg:overscroll-contain lg:scrollbar-thin',
+                  : 'max-lg:overflow-y-visible lg:overflow-y-auto lg:overscroll-contain lg:scrollbar-thin'
               )}
               data-tour="media-grid"
             >
@@ -1196,9 +1195,9 @@ export default function Previews() {
               {showMediaSkeleton ? <PreviewsViewLoader viewMode={viewMode} /> : null}
 
               {!showMediaSkeleton && media.length === 0 ? (
-                <Card className="w-full p-8 text-center text-muted-foreground text-sm">
+                <PageState variant="empty" className="w-full p-8 text-center">
                   {trimmedSearch ? t('media.noSearchResults') : t('media.emptyFolder')}
-                </Card>
+                </PageState>
               ) : null}
 
               {!showMediaSkeleton && media.length > 0 ? <ViewComponent media={media} /> : null}
