@@ -1,12 +1,16 @@
 'use client'
 
-import { useState } from 'react'
-import { Maximize2, Monitor, RefreshCw, SquareDashedMousePointer, X } from 'lucide-react'
-
+import { useEffect, useRef, useState } from 'react'
+import {
+  Maximize2,
+  Minimize2,
+  Monitor,
+  RefreshCw,
+  Smartphone,
+  SquareDashedMousePointer,
+} from 'lucide-react'
 import { useEditPageContext } from '../_context/EditPageContext'
-
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -14,127 +18,160 @@ import { cn } from '@/lib/utils'
 export const PreviewPanel = ({ className }: { className?: string }) => {
   const t = useTranslations()
   const { previewState } = useEditPageContext()
-  const [fullscreenOpen, setFullscreenOpen] = useState(false)
-
+  const [width, setWidth] = useState<1440 | 390>(1440)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [fullscreen, setFullscreen] = useState(false)
+  const panel = useRef<HTMLElement>(null)
+  const canvas = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = canvas.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize((current) =>
+        current.width === width && current.height === height ? current : { width, height }
+      )
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === panel.current)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
+  const scale = Math.min(1, Math.max(1, size.width - 32) / width)
+  const height = Math.max(1, size.height - 32)
+  const action = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void,
+    disabled = false,
+    pressed?: boolean
+  ) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant={pressed ? 'secondary' : 'ghost'}
+          size="icon"
+          disabled={disabled}
+          onClick={onClick}
+          aria-label={label}
+          aria-pressed={pressed}
+        >
+          {icon}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
   return (
-    <>
-      <aside
-        className={cn('h-full min-h-0 overflow-hidden rounded-lg border bg-background', className)}
-      >
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <Monitor className="size-4 shrink-0" />
-              <span className="truncate text-sm font-medium">{t('common.preview')}</span>
-              {previewState.isPreviewPending ? (
-                <span className="text-muted-foreground text-xs">
-                  {t('contentEdit.updating')}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    loading={previewState.isPreviewPending}
-                    disabled={previewState.isSeoAnalysisPending}
-                    onClick={() => void previewState.handlePreview()}
-                  >
-                    <RefreshCw />
-                    <span className="sr-only">{t('contentEdit.updatePreview')}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="left">{t('contentEdit.updatePreview')}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={previewState.previewInspectorEnabled ? 'secondary' : 'ghost'}
-                    size="icon"
-                    disabled={!previewState.previewUrl}
-                    aria-pressed={previewState.previewInspectorEnabled}
-                    onClick={() =>
-                      previewState.setPreviewInspectorEnabled((enabled) => !enabled)
-                    }
-                  >
-                    <SquareDashedMousePointer />
-                    <span className="sr-only">{t('contentEdit.selectModule')}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="left">
-                  {previewState.previewInspectorEnabled
-                    ? t('contentEdit.stopSelectingModules')
-                    : t('contentEdit.selectModule')}
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    disabled={!previewState.previewUrl}
-                    onClick={() => setFullscreenOpen(true)}
-                  >
-                    <Maximize2 />
-                    <span className="sr-only">{t('contentEdit.openLargePreview')}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="left">{t('contentEdit.openLargePreview')}</TooltipContent>
-              </Tooltip>
-            </div>
-          </div>
-          {previewState.previewError ? (
-            <div className="border-b px-3 py-2 text-sm text-destructive">
-              {previewState.previewError}
-            </div>
-          ) : null}
-          {previewState.previewUrl ? (
-            <iframe
-              key={previewState.previewUrl}
-              ref={previewState.previewFrameRef}
-              allow="fullscreen"
-              className="min-h-0 flex-1 border-0"
-              src={previewState.previewUrl}
-              tabIndex={-1}
-              title={t('common.preview')}
-            />
-          ) : (
-            <div className="text-muted-foreground flex flex-1 items-center justify-center text-sm">
-              {t('contentEdit.loadingPreview')}
-            </div>
+    <section
+      ref={panel}
+      className={cn('flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-muted/40', className)}
+      aria-label={t('common.preview')}
+    >
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-1 border-b bg-background px-2 py-1">
+        <div className="flex min-w-0 items-center gap-1">
+          {action(
+            t('contentEdit.desktopPreview'),
+            <Monitor />,
+            () => setWidth(1440),
+            false,
+            width === 1440
+          )}
+          {action(
+            t('contentEdit.mobilePreview'),
+            <Smartphone />,
+            () => setWidth(390),
+            false,
+            width === 390
+          )}
+          <span className="whitespace-nowrap px-1 text-xs tabular-nums">
+            {t('contentEdit.previewWidth', { width })}
+          </span>
+          <span
+            className="whitespace-nowrap border-l pl-2 text-xs text-muted-foreground"
+            aria-live="polite"
+          >
+            {t('contentEdit.previewFit', { percent: Math.round(scale * 100) })}
+          </span>
+        </div>
+        <div className="flex items-center">
+          {action(
+            previewState.previewInspectorEnabled
+              ? t('contentEdit.stopSelectingModules')
+              : t('contentEdit.selectModule'),
+            <SquareDashedMousePointer />,
+            () => previewState.setPreviewInspectorEnabled((enabled) => !enabled),
+            !previewState.previewUrl,
+            previewState.previewInspectorEnabled
+          )}
+          {action(
+            t('contentEdit.updatePreview'),
+            <RefreshCw className={previewState.isPreviewPending ? 'animate-spin' : undefined} />,
+            () => void previewState.handlePreview(),
+            previewState.isPreviewPending || previewState.isSeoAnalysisPending
+          )}
+          {action(
+            fullscreen ? t('contentEdit.closeLargePreview') : t('contentEdit.openLargePreview'),
+            fullscreen ? <Minimize2 /> : <Maximize2 />,
+            () => {
+              if (fullscreen) void document.exitFullscreen()
+              else void panel.current?.requestFullscreen().catch(() => {})
+            },
+            !previewState.previewUrl ||
+              (typeof document !== 'undefined' && !document.fullscreenEnabled)
           )}
         </div>
-      </aside>
-      <Dialog open={fullscreenOpen} onOpenChange={setFullscreenOpen}>
-        <DialogContent
-          showCloseButton={false}
-          className="flex h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
-        >
-          <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4">
-            <DialogTitle className="flex min-w-0 items-center gap-2 text-sm">
-              <Monitor className="size-4 shrink-0" />
-              <span className="truncate">{t('common.preview')}</span>
-            </DialogTitle>
-            <DialogClose asChild>
-              <Button variant="ghost" size="icon">
-                <X />
-                <span className="sr-only">{t('contentEdit.closeLargePreview')}</span>
-              </Button>
-            </DialogClose>
-          </div>
-          {previewState.previewUrl ? (
+      </div>
+      {previewState.previewError ? (
+        <p role="alert" className="border-b bg-background px-3 py-2 text-sm text-destructive">
+          {previewState.previewError}
+        </p>
+      ) : null}
+      <div
+        ref={canvas}
+        className="relative min-h-0 flex-1 overflow-hidden"
+        aria-busy={previewState.isPreviewPending}
+      >
+        {previewState.isPreviewPending ? (
+          <span
+            role="status"
+            className="absolute right-4 top-1 z-10 rounded bg-background px-2 text-xs text-muted-foreground"
+          >
+            {t('contentEdit.updating')}
+          </span>
+        ) : null}
+        {previewState.previewUrl ? (
+          <div
+            className="absolute left-1/2 top-4 overflow-hidden rounded border bg-background shadow-sm"
+            style={{ width: width * scale, height, transform: 'translateX(-50%)' }}
+          >
             <iframe
-              key={`fullscreen:${previewState.previewUrl}`}
+              ref={previewState.previewFrameRef}
               allow="fullscreen"
-              className="min-h-0 flex-1 border-0"
+              className="block border-0"
               src={previewState.previewUrl}
+              style={{
+                width,
+                height: height / scale,
+                transform: `scale(${scale})`,
+                transformOrigin: 'top left',
+              }}
               title={t('common.preview')}
             />
-          ) : null}
-        </DialogContent>
-      </Dialog>
-    </>
+          </div>
+        ) : (
+          <div
+            role="status"
+            className="flex h-full items-center justify-center p-4 text-sm text-muted-foreground"
+          >
+            {t('contentEdit.loadingPreview')}
+          </div>
+        )}
+      </div>
+    </section>
   )
 }

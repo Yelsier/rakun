@@ -1,5 +1,8 @@
 import { isRecord } from '@rakun-kit/core/client'
 import * as Y from 'yjs'
+import { equalFlat } from 'lib0/array'
+
+import { deepEqual } from '@/helpers/deepEqual'
 
 export const CONTENT_ROOT_NAME = 'content'
 
@@ -83,12 +86,22 @@ const updateYValue = (current: unknown, value: unknown): unknown => {
 
 export const setContentField = (doc: Y.Doc, field: string, value: unknown, origin: unknown) => {
   const root = doc.getMap<unknown>(CONTENT_ROOT_NAME)
+  const current = root.get(field)
+  if (deepEqual(current instanceof Y.AbstractType ? current.toJSON() : current, value)) return
+  const before = Y.encodeStateVector(doc)
   doc.transact(() => {
     if (value === undefined) root.delete(field)
     else {
       const previous = root.get(field)
       const next = updateYValue(previous, value)
       if (next !== previous) root.set(field, next)
+    }
+    // Yjs deletions alone do not advance state vectors. Keep the existing saved
+    // vector protocol aware of those edits without replacing collaborative types
+    // or exposing tracking metadata in the content snapshot.
+    if (equalFlat(before, Y.encodeStateVector(doc))) {
+      const changes = doc.getMap<number>('rakun-manager-deletions')
+      changes.set(field, (changes.get(field) ?? 0) + 1)
     }
   }, origin)
 }

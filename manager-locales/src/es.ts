@@ -2,6 +2,33 @@ import type { ManagerLocalePack } from '@rakun-kit/manager-react/i18n'
 
 /** Spanish manager UI messages. */
 export const esManagerMessages: ManagerLocalePack['messages'] = {
+  'contentEdit.previewWidth': '{width} px',
+  'contentEdit.pageStructure': 'Estructura',
+  'contentEdit.inspector': 'Inspector de contenido',
+  'contentEdit.desktopPreview': 'Vista previa de escritorio',
+  'contentEdit.mobilePreview': 'Vista previa móvil',
+  'contentEdit.previewFit': 'Ajustar · {percent}%',
+  'contentEdit.layoutSource': 'Layout',
+  'contentEdit.contentSourceAbbreviation': 'C',
+  'contentEdit.templateSourceAbbreviation': 'T',
+  'contentEdit.moduleTreeLabel': '{title} {source}',
+  'contentEdit.addTemplateModule': 'Añadir módulo de plantilla',
+  'modules.sharedTemplateDescription': 'Este módulo se compartirá con todas las páginas de este tipo de contenido.',
+  'contentEdit.emptyStructure': 'Esta página no tiene módulos.',
+  'contentEdit.moveModuleUp': 'Subir módulo',
+  'contentEdit.moveModuleDown': 'Bajar módulo',
+  'contentEdit.moveModuleToTemplate': 'Mover a plantilla',
+  'contentEdit.removeModuleTitle': 'Eliminar módulo',
+  'contentEdit.removeModuleDescription': '¿Eliminar este módulo de la página? El cambio se aplica al guardar la página. Los documentos compartidos referenciados se conservan.',
+  'contentEdit.removeTemplateModuleDescription': '¿Eliminar este módulo de la plantilla compartida? Guardar la plantilla afecta a todas las páginas que la utilizan. Los documentos compartidos referenciados se conservan.',
+  'contentEdit.backToModule': 'Volver al módulo seleccionado',
+  'contentEdit.sharedLayoutWarning':
+    'Documento compartido. Guardar este módulo afecta a todas las páginas que lo utilizan. Guardar la página no guarda este documento.',
+  'contentEdit.sharedLayoutSaved': 'Módulo compartido guardado',
+  'contentEdit.sharedLayoutPending': 'Módulo compartido: cambios o sincronización pendientes',
+  'contentEdit.saveSharedModule': 'Guardar módulo compartido',
+
+
   'settings.redirects.keepQuery': 'Mantener los parámetros originales',
   'settings.redirects.dropQuery': 'Eliminar los parámetros de consulta',
 

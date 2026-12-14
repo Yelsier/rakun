@@ -6,6 +6,16 @@ export const rakunPreviewModuleSelectMessageType =
   "rakun:preview:select-module";
 export const rakunPreviewInspectorMessageType =
   "rakun:preview:inspect-mode";
+export const rakunPreviewFocusModuleMessageType = "rakun:preview:focus-module";
+
+/** Focus a rendered instance without enabling click interception. */
+export type RakunPreviewFocusModuleMessage = {
+  type: typeof rakunPreviewFocusModuleMessageType;
+  entryType?: "content" | "template";
+  moduleId?: string;
+  moduleIndex?: number;
+  layoutKey?: string;
+};
 export const rakunPreviewSeoAnalysisMessageType =
   "rakun:preview:seo-analysis";
 export const rakunPreviewSeoAnalysisResultMessageType =

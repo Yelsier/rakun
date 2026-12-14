@@ -586,7 +586,7 @@ const ContentTypeEdit = forwardRef<
                         </CollapsibleTrigger>
                         <FieldTags
                           isTranslatable={fieldValue.isTranslatable}
-                          className="ml-auto max-w-full flex-[1_1_16rem] justify-end"
+                          className="ml-auto max-w-full flex-none justify-end"
                         >
                           <FieldHelp help={fieldValue.help} />
                           {dynamicTrigger}
@@ -612,7 +612,7 @@ const ContentTypeEdit = forwardRef<
             return (
               <div key={fieldName}>
                 {hideTitle ? null : (
-                  <div className="mb-4 space-y-1">
+                  <div className="mb-2 space-y-1">
                     <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-normal">
                       <FieldLabel
                         fieldName={fieldName}
@@ -622,7 +622,7 @@ const ContentTypeEdit = forwardRef<
                       />
                       <FieldTags
                         isTranslatable={fieldValue.isTranslatable}
-                        className="ml-auto max-w-full flex-[1_1_16rem] justify-end"
+                        className="ml-auto max-w-full flex-none justify-end"
                       >
                         <FieldHelp help={fieldValue.help} />
                         {dynamicTrigger}

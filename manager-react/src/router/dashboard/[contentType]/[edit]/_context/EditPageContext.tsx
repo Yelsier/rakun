@@ -24,10 +24,7 @@ import { toast } from 'sonner'
 
 import { useContentDocumentActions } from '../_hooks/useContentDocumentActions'
 import { VariantNameDialog } from '../_components/VariantNameDialog'
-import {
-  useContentPreview,
-  type PreviewModuleSelectMessage,
-} from '../_hooks/useContentPreview'
+import { useContentPreview, type PreviewModuleSelectMessage } from '../_hooks/useContentPreview'
 import { useContentTypeSections } from '../_hooks/useContentTypeSections'
 import { useEditFormController } from '../_hooks/useEditFormController'
 import { useEditTabErrors } from '../_hooks/useEditTabErrors'
@@ -47,11 +44,7 @@ import { useEditErrorStore } from '@/hooks/app-store'
 import { useOptionalManagerNavigation } from '@/state/navigation'
 import { useLanguage } from '@/state/language'
 import { useSession } from '@/state/session'
-import {
-  useManagerMutation,
-  useManagerQuery,
-  useManagerSyncQuery,
-} from '@/client/react'
+import { useManagerMutation, useManagerQuery, useManagerSyncQuery } from '@/client/react'
 import { confirm } from '@/components/confirm'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import { useTranslations } from '@/i18n'
@@ -87,7 +80,7 @@ const isEditPageTabAvailable = (
     hasVersioning: boolean
     hasDocumentId: boolean
     layoutModuleIds: ReadonlySet<string>
-  },
+  }
 ): tab is EditPageTab => {
   if (tab === 'info') return options.hasNonIterables
   if (tab === 'content') return options.hasIterables
@@ -106,10 +99,7 @@ const readTabFromSearch = (): string | null => {
   return new URLSearchParams(window.location.search).get(EDIT_TAB_SEARCH_PARAM)
 }
 
-const writeTabToSearch = (
-  tab: EditPageTab,
-  replacePath?: (href: string) => void,
-) => {
+const writeTabToSearch = (tab: EditPageTab, replacePath?: (href: string) => void) => {
   if (typeof window === 'undefined') return
 
   const url = new URL(window.location.href)
@@ -187,7 +177,7 @@ const highlightManagerPreviewTarget = (selectors: string[]) => {
     if (!target) return
 
     const scrollContainer = document.querySelector<HTMLElement>(
-      '[data-rakun-manager-edit-scroll-area]',
+      '[data-rakun-manager-edit-scroll-area]'
     )
 
     if (scrollContainer?.contains(target)) {
@@ -220,7 +210,7 @@ const getContentModuleSelectors = (message: PreviewModuleSelectMessage) => {
 
   if (message.moduleId) {
     selectors.push(
-      `${rootSelector} [data-rakun-manager-module-id="${escapeCssValue(message.moduleId)}"]`,
+      `${rootSelector} [data-rakun-manager-module-id="${escapeCssValue(message.moduleId)}"]`
     )
   }
 
@@ -278,10 +268,7 @@ type EditPageContextValue = {
 
 const EditPageContext = createContext<EditPageContextValue | null>(null)
 
-const getLanguageFallbackChain = (
-  language: LanguageSchema,
-  languageList: LanguageSchema[],
-) => {
+const getLanguageFallbackChain = (language: LanguageSchema, languageList: LanguageSchema[]) => {
   const result: LanguageSchema[] = []
   const seen = new Set<string>()
   let current: LanguageSchema | undefined = language
@@ -312,9 +299,7 @@ const resolveLocaleVariantDocumentId = ({
   if (!data) return undefined
 
   for (const fallbackLanguage of getLanguageFallbackChain(language, languageList)) {
-    const assignment = data.assignments.find(
-      (item) => item.language._id === fallbackLanguage._id,
-    )
+    const assignment = data.assignments.find((item) => item.language._id === fallbackLanguage._id)
     if (assignment) return assignment.documentId
   }
 
@@ -350,8 +335,7 @@ export const EditPageProvider = ({
   })
   const templateState = templateQuery.data as TemplateStateOutput | undefined
   const templateRef = useRef<CollaborativeTemplateEditorRef>(null)
-  const [templateCollaborationPending, setTemplateCollaborationPending] =
-    useState(false)
+  const [templateCollaborationPending, setTemplateCollaborationPending] = useState(false)
   const [templateCollaborationStatus, setTemplateCollaborationStatus] =
     useState<ContentCollaborationStatus>('connecting')
   const [discardPending, setDiscardPending] = useState(false)
@@ -378,7 +362,7 @@ export const EditPageProvider = ({
     (defaultData as { _visibility?: DocumentVisibility } | undefined)?._visibility === 'trash'
   const hasLocaleVariants = Boolean(contentTypeId && localeVariantRoute && !isTrashed)
   const [visibility, setVisibility] = useState<DocumentVisibility>(() =>
-    getDefaultVisibility(defaultData),
+    getDefaultVisibility(defaultData)
   )
   const visibilityBeforeTrash = ((
     defaultData as { _visibilityBeforeTrash?: EditableDocumentVisibility } | undefined
@@ -395,14 +379,14 @@ export const EditPageProvider = ({
       hasLocaleVariants,
       hasVersioning,
       hasDocumentId: Boolean(contentTypeId),
-    }),
+    })
   )
   const setActiveTab = useCallback(
     (tab: EditPageTab) => {
       setActiveTabState(tab)
       writeTabToSearch(tab, navigation?.replacePath)
     },
-    [navigation?.replacePath],
+    [navigation?.replacePath]
   )
   const [showSaveErrorTooltip, setShowSaveErrorTooltip] = useState(false)
   const form = useEditFormController({
@@ -412,20 +396,24 @@ export const EditPageProvider = ({
     visibility,
   })
   const saveFormState = form.saveState
-  const readTemplateModules = useCallback(({ validate = true }: { validate?: boolean } = {}) => {
-    if (!contentType.hasTemplate) return []
+  const readTemplateModules = useCallback(
+    ({ validate = true }: { validate?: boolean } = {}) => {
+      if (!contentType.hasTemplate) return []
 
-    const value = (validate ? templateRef.current?.getValue() : templateRef.current?.getState()) as
-      | ({ _error?: string } & Record<string, unknown>)
-      | undefined
-    if (value?._error) {
-      setShowSaveErrorTooltip(true)
-      return undefined
-    }
+      const value = (
+        validate ? templateRef.current?.getValue() : templateRef.current?.getState()
+      ) as ({ _error?: string } & Record<string, unknown>) | undefined
+      if (value?._error) {
+        setShowSaveErrorTooltip(true)
+        window.dispatchEvent(new Event('rakun-manager:validation-failed'))
+        return undefined
+      }
 
-    const modules = value?.[TEMPLATE_FIELD_NAME] ?? templateState?.modules
-    return Array.isArray(modules) ? modules : undefined
-  }, [contentType.hasTemplate, templateState?.modules])
+      const modules = value?.[TEMPLATE_FIELD_NAME] ?? templateState?.modules
+      return Array.isArray(modules) ? modules : undefined
+    },
+    [contentType.hasTemplate, templateState?.modules]
+  )
   const saveTemplate = useCallback(async () => {
     if (!contentType.hasTemplate) return true
     if (!templateState) return false
@@ -442,9 +430,7 @@ export const EditPageProvider = ({
       await templateQuery.refetch()
       return true
     } catch (error) {
-      toast.error(
-        getActionErrorMessage(error, t('contentEdit.couldNotSaveTemplate')),
-      )
+      toast.error(getActionErrorMessage(error, t('contentEdit.couldNotSaveTemplate')))
       return false
     }
   }, [
@@ -500,14 +486,14 @@ export const EditPageProvider = ({
     localeVariantsQuery.data as LocaleVariantListOutput | undefined
   )?.assignments.find(
     (assignment) =>
-      assignment.documentId === contentTypeId &&
-      assignment.language.code === language.code,
+      assignment.documentId === contentTypeId && assignment.language.code === language.code
   )?.path
-  const publicUrl = publicPath && !isTrashed
-    ? siteUrl
-      ? new URL(publicPath, siteUrl).toString()
-      : publicPath
-    : undefined
+  const publicUrl =
+    publicPath && !isTrashed
+      ? siteUrl
+        ? new URL(publicPath, siteUrl).toString()
+        : publicPath
+      : undefined
   const canPreview = Boolean(preview && previewRoute && !isTrashed)
   const targetLocaleVariantDocumentId = useMemo(
     () =>
@@ -516,12 +502,21 @@ export const EditPageProvider = ({
         language,
         languageList,
       }),
-    [language, languageList, localeVariantsQuery.data],
+    [language, languageList, localeVariantsQuery.data]
   )
   const previousLanguageCodeRef = useRef(language.code)
   const requestedVariantLanguageCodeRef = useRef<string | null>(null)
   const handlePreviewModuleSelect = useCallback(
     (message: PreviewModuleSelectMessage) => {
+      if (
+        !window.dispatchEvent(
+          new CustomEvent('rakun-manager:visual-preview-select', {
+            detail: message,
+            cancelable: true,
+          })
+        )
+      )
+        return
       if (message.entryType === 'template') {
         if (!contentType.hasTemplate) return
 
@@ -541,8 +536,7 @@ export const EditPageProvider = ({
 
       const layoutModule = routeLayout.routeLayoutModules.find(
         (item) =>
-          item.key === message.layoutKey &&
-          (!previewRoute || item.routeKey === previewRoute.key),
+          item.key === message.layoutKey && (!previewRoute || item.routeKey === previewRoute.key)
       )
 
       if (layoutModule) {
@@ -570,7 +564,7 @@ export const EditPageProvider = ({
       saveFormState,
       sections.hasIterables,
       setActiveTab,
-    ],
+    ]
   )
   const previewState = useContentPreview({
     canPreview,
@@ -631,13 +625,7 @@ export const EditPageProvider = ({
       contentType: contentType.name,
       id: targetLocaleVariantDocumentId,
     })
-  }, [
-    contentType.name,
-    contentTypeId,
-    language.code,
-    navigation,
-    targetLocaleVariantDocumentId,
-  ])
+  }, [contentType.name, contentTypeId, language.code, navigation, targetLocaleVariantDocumentId])
 
   useEffect(() => {
     writeTabToSearch(activeTab, navigation?.replacePath)
@@ -652,7 +640,7 @@ export const EditPageProvider = ({
             hasIterables: sections.hasIterables,
             hasNonIterables: sections.hasNonIterables,
             hasSeo: sections.hasSeo,
-          }),
+          })
         )
         return
       }
@@ -663,7 +651,7 @@ export const EditPageProvider = ({
     }
 
     const layoutModuleIds = new Set(
-      routeLayout.routeLayoutModules.map((layoutModule) => layoutModule._id),
+      routeLayout.routeLayoutModules.map((layoutModule) => layoutModule._id)
     )
     if (
       isEditPageTabAvailable(activeTab, {
@@ -685,7 +673,7 @@ export const EditPageProvider = ({
         hasIterables: sections.hasIterables,
         hasNonIterables: sections.hasNonIterables,
         hasSeo: sections.hasSeo,
-      }),
+      })
     )
   }, [
     activeTab,
@@ -722,8 +710,7 @@ export const EditPageProvider = ({
       }
       if (
         templateState?.canUpdate &&
-        (templateCollaborationStatus === 'unsaved' ||
-          templateCollaborationStatus === 'offline')
+        (templateCollaborationStatus === 'unsaved' || templateCollaborationStatus === 'offline')
       ) {
         const templateDiscard = templateRef.current?.discardChanges()
         if (templateDiscard) discards.push(templateDiscard)
@@ -733,9 +720,7 @@ export const EditPageProvider = ({
       setVisibility(getDefaultVisibility(defaultData))
       toast.success(t('contentEdit.changesDiscarded'))
     } catch (error) {
-      toast.error(
-        getActionErrorMessage(error, t('contentEdit.couldNotDiscardChanges')),
-      )
+      toast.error(getActionErrorMessage(error, t('contentEdit.couldNotDiscardChanges')))
       throw error
     } finally {
       setDiscardPending(false)
@@ -782,8 +767,7 @@ export const EditPageProvider = ({
         openDiscardChangesDialog: () => {
           const includesSharedTemplate =
             templateState?.canUpdate &&
-            (templateCollaborationStatus === 'unsaved' ||
-              templateCollaborationStatus === 'offline')
+            (templateCollaborationStatus === 'unsaved' || templateCollaborationStatus === 'offline')
           void confirm({
             title: t('contentEdit.discardChangesTitle'),
             description: includesSharedTemplate

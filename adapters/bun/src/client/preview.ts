@@ -61,8 +61,11 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
 
   let inspecting = false
   let hoveredModule: RakunModuleMarker | undefined
+  let selectedModule: RakunModuleMarker | undefined
+  let selectionTimeout = 0
   const updateOutline = () => {
-    const rects = hoveredModule ? getModuleRects(root, hoveredModule.index) : []
+    const active = hoveredModule ?? selectedModule
+    const rects = active ? getModuleRects(root, active.index) : []
     outline.hidden = rects.length === 0
     if (!rects.length) return
 
@@ -77,7 +80,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   }
   const clearOutline = () => {
     hoveredModule = undefined
-    outline.hidden = true
+    updateOutline()
   }
   const getModule = (target: EventTarget | null) => {
     const index =
@@ -123,7 +126,47 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
     (event) => {
       if (event.source !== window.parent || event.origin !== parentOrigin) return
 
-      const message = event.data as { type?: unknown; enabled?: unknown; href?: unknown } | null
+      const message = event.data as {
+        type?: unknown
+        enabled?: unknown
+        href?: unknown
+        moduleId?: unknown
+        moduleIndex?: unknown
+        layoutKey?: unknown
+        entryType?: unknown
+      } | null
+      if (message?.type === 'rakun:preview:focus-module') {
+        const hasIndex =
+          typeof message.moduleIndex === 'number' &&
+          Number.isInteger(message.moduleIndex) &&
+          message.moduleIndex >= 0
+        const hasLayout = typeof message.layoutKey === 'string'
+        const hasId = typeof message.moduleId === 'string' && message.moduleId.length > 0
+        if (!hasIndex && !hasLayout && !hasId) return
+        const entry = modules.find((entry) =>
+          hasLayout
+            ? entry.entryType === 'layout' && entry.layoutKey === message.layoutKey
+            : entry.entryType === (message.entryType === 'template' ? 'template' : 'content') &&
+              (hasIndex
+                ? entry.moduleIndex === message.moduleIndex
+                : entry.module._id === message.moduleId)
+        )
+        if (!entry) return
+        window.clearTimeout(selectionTimeout)
+        selectedModule = entry
+        hoveredModule = undefined
+        selectionTimeout = window.setTimeout(() => {
+          selectedModule = undefined
+          updateOutline()
+        }, 1500)
+        const element = root.querySelector(`${moduleSelector}[data-rakun-index="${entry.index}"]`)
+        const target = element?.getClientRects().length ? element : element?.firstElementChild
+        target?.scrollIntoView({
+          block: 'center',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        })
+        requestAnimationFrame(updateOutline)
+      }
       if (message?.type === 'rakun:preview:inspect-mode' && typeof message.enabled === 'boolean') {
         inspecting = message.enabled
         root.toggleAttribute(inspectAttribute, inspecting)
@@ -142,6 +185,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
 
   announceReady()
   return () => {
+    window.clearTimeout(selectionTimeout)
     events.abort()
     root.removeAttribute(inspectAttribute)
     style.remove()

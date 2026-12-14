@@ -1,0 +1,441 @@
+'use client'
+
+import {
+  Box,
+  ChevronDown,
+  CircleAlert,
+  ChevronRight,
+  EyeOff,
+  GitBranch,
+  Globe,
+  GripVertical,
+  LayoutPanelTop,
+  LayoutTemplate,
+  MapPinned,
+  NotepadText,
+  Plus,
+  ArrowUp,
+  ArrowDown,
+  Trash,
+} from 'lucide-react'
+import { useState } from 'react'
+
+import { useEditPageContext } from '../_context/EditPageContext'
+import { useVisualSnapshot, useVisualSurface } from '../_context/VisualEditorContext'
+import type { VisualModuleGroup, VisualModuleItem } from '../_context/visual-editor-store'
+import type { EditPageTab } from '../edit.types'
+import { useEditErrorStore } from '@/hooks/app-store'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { translateLayoutModuleLabel, useTranslations } from '@/i18n'
+import { cn } from '@/lib/utils'
+import { useConfirm } from '@/components/confirm'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu'
+
+const ModuleSourceBadge = ({ template, onSelect }: { template: boolean; onSelect: () => void }) => {
+  const t = useTranslations()
+  const label = t(template ? 'contentEdit.tabTemplate' : 'contentEdit.tabContent')
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          data-rakun-module-source={template ? 'template' : 'content'}
+          onClick={onSelect}
+          className="manager-field-action ml-2 mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'inline-flex size-5 items-center justify-center rounded border text-[10px] font-semibold',
+              template
+                ? 'border-[var(--manager-source-template-border)] bg-[var(--manager-source-template-background)] text-[var(--manager-source-template-foreground)]'
+                : 'border-[var(--manager-source-content-border)] bg-[var(--manager-source-content-background)] text-[var(--manager-source-content-foreground)]'
+            )}
+          >
+            {t(
+              template
+                ? 'contentEdit.templateSourceAbbreviation'
+                : 'contentEdit.contentSourceAbbreviation'
+            )}
+          </span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right" sideOffset={6}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export const PageStructure = () => {
+  const t = useTranslations()
+  const confirm = useConfirm()
+  const page = useEditPageContext()
+  const { groups, selectedId } = useVisualSnapshot()
+  const surface = useVisualSurface()!
+  const errors = useEditErrorStore((state) => state.errors)
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [drag, setDrag] = useState<{ groupId: string; uid: string } | null>(null)
+  const root =
+    groups.find((group) => group.source === 'content' && !group.parentId) ??
+    groups.find((group) => group.source === 'template' && !group.parentId)
+  const template = groups.find((group) => group.source === 'template' && !group.parentId)
+  const openPanel = (tab: EditPageTab) => {
+    page.handleTabChange(tab)
+    surface.setMobileView('edit')
+  }
+  const utility = (tab: EditPageTab, label: string, icon: React.ReactNode, error?: boolean) => (
+    <Button
+      type="button"
+      variant={page.activeTab === tab ? 'secondary' : 'ghost'}
+      className={cn('min-w-0 justify-start', error && 'text-destructive')}
+      aria-pressed={page.activeTab === tab}
+      onClick={() => openPanel(tab)}
+    >
+      {icon}
+      <span className="truncate">{label}</span>
+      {error ? <CircleAlert className="size-3" aria-hidden /> : null}
+    </Button>
+  )
+  const move = (group: VisualModuleGroup, uid: string, targetUid: string) => {
+    const uids = group.items.map((item) => item.uid)
+    const from = uids.indexOf(uid)
+    const to = uids.indexOf(targetUid)
+    if (from < 0 || to < 0 || from === to) return
+    uids.splice(from, 1)
+    uids.splice(to, 0, uid)
+    group.reorder(uids)
+  }
+  const renderItem = (
+    group: VisualModuleGroup,
+    item: VisualModuleItem,
+    depth = 0
+  ): React.ReactNode => {
+    const target = item.templateAlias
+      ? template?.items.find((target) => target.templateKey === item.templateKey)
+      : item
+    const children = target ? groups.filter((child) => child.parentId === target.id) : []
+    const expanded = !collapsed.has(item.id)
+    const selected =
+      (selectedId === item.id || selectedId === target?.id) &&
+      (page.activeTab === 'content' || page.activeTab === 'template')
+    const hasError = errors.some(
+      (error) => error.id === target?.id || error.id.startsWith(`${target?.id}.`)
+    )
+    const isTemplate = item.templateAlias || group.source === 'template'
+    const readonly = group.source === 'template' && !page.template.state?.canUpdate
+    const owner = item.templateAlias ? template : group
+    const canRemove = Boolean(
+      owner?.remove && target && (!isTemplate || page.template.state?.canUpdate)
+    )
+    const canMoveToTemplate = Boolean(
+      !isTemplate &&
+      group.source === 'content' &&
+      !group.parentId &&
+      group.moveToTemplate &&
+      template?.insert &&
+      page.template.state?.canUpdate &&
+      !page.template.pending &&
+      item.fieldName &&
+      template.fieldNames?.includes(item.fieldName)
+    )
+    const position = group.items.indexOf(item)
+    const moveByKeyboard = (event: React.KeyboardEvent, fromMenu = false) => {
+      if (
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+      )
+        return false
+      event.preventDefault()
+      event.stopPropagation()
+      if (fromMenu) {
+        const direction = event.key === 'ArrowUp' ? 'up' : 'down'
+        event.currentTarget
+          .querySelector<HTMLElement>(`[data-rakun-module-move="${direction}"]`)
+          ?.click()
+        return true
+      }
+      if (!readonly) {
+        const next = group.items[position + (event.key === 'ArrowUp' ? -1 : 1)]
+        if (next) move(group, item.uid, next.uid)
+      }
+      return true
+    }
+    return (
+      <li key={item.id}>
+        <ContextMenu
+          onOpenChange={(open) => {
+            if (open) surface.select(item.id)
+          }}
+        >
+          <ContextMenuTrigger asChild>
+            <div
+              className={cn(
+                'group/row flex min-w-0 items-center rounded-md border border-transparent text-sm',
+                selected && 'border-primary/20 bg-primary/10 text-primary',
+                hasError && 'text-destructive'
+              )}
+              style={{ paddingLeft: depth * 12 }}
+              onKeyDown={(event) => {
+                if (moveByKeyboard(event)) return
+                if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+                event.preventDefault()
+                const rect = event.currentTarget.getBoundingClientRect()
+                event.currentTarget.dispatchEvent(
+                  new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                    clientX: rect.left + 20,
+                    clientY: rect.bottom,
+                  })
+                )
+              }}
+              onDragOver={(event) => {
+                if (drag?.groupId === group.id) event.preventDefault()
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                if (drag?.groupId === group.id) move(group, drag.uid, item.uid)
+                setDrag(null)
+              }}
+            >
+              <button
+                type="button"
+                draggable={!readonly}
+                className="manager-field-action shrink-0 rounded px-0.5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:hidden"
+                aria-label={t('modules.reorder')}
+                disabled={readonly}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData('text/plain', item.id)
+                  event.dataTransfer.effectAllowed = 'move'
+                  setDrag({ groupId: group.id, uid: item.uid })
+                }}
+                onDragEnd={() => setDrag(null)}
+              >
+                <GripVertical className="size-3" />
+              </button>
+              {children.length ? (
+                <button
+                  type="button"
+                  className="manager-field-action shrink-0 rounded p-1 focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={t('common.toggle')}
+                  aria-expanded={expanded}
+                  onClick={() =>
+                    setCollapsed((current) => {
+                      const next = new Set(current)
+                      if (expanded) next.add(item.id)
+                      else next.delete(item.id)
+                      return next
+                    })
+                  }
+                >
+                  {expanded ? (
+                    <ChevronDown className="size-3" />
+                  ) : (
+                    <ChevronRight className="size-3" />
+                  )}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="manager-field-action flex min-w-0 flex-1 items-center gap-2 rounded py-2 text-left focus-visible:ring-2 focus-visible:ring-ring"
+                aria-current={selected ? 'true' : undefined}
+                aria-label={t('contentEdit.moduleTreeLabel', {
+                  title: item.title,
+                  source: t(isTemplate ? 'contentEdit.tabTemplate' : 'contentEdit.tabContent'),
+                })}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+F10"
+                onClick={() => surface.select(item.id)}
+              >
+                {isTemplate ? (
+                  <LayoutTemplate className="size-4 shrink-0" />
+                ) : (
+                  <Box className="size-4 shrink-0" />
+                )}
+                <span className="min-w-0 flex-1 truncate" title={item.title}>
+                  {item.title}
+                </span>
+                {item.hidden ? (
+                  <EyeOff className="size-3 shrink-0" aria-label={t('modules.conditional')} />
+                ) : null}
+                {hasError ? (
+                  <CircleAlert className="size-3" aria-label={t('contentEdit.fixFixErrors')} />
+                ) : null}
+              </button>
+              <ModuleSourceBadge
+                template={Boolean(isTemplate)}
+                onSelect={() => surface.select(item.id)}
+              />
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent
+            className="min-w-52"
+            onKeyDown={(event) => {
+              moveByKeyboard(event, true)
+            }}
+          >
+            <ContextMenuItem
+              data-rakun-module-move="up"
+              disabled={readonly || position === 0}
+              onSelect={() => move(group, item.uid, group.items[position - 1].uid)}
+            >
+              <ArrowUp />
+              {t('contentEdit.moveModuleUp')}
+            </ContextMenuItem>
+            <ContextMenuItem
+              data-rakun-module-move="down"
+              disabled={readonly || position === group.items.length - 1}
+              onSelect={() => move(group, item.uid, group.items[position + 1].uid)}
+            >
+              <ArrowDown />
+              {t('contentEdit.moveModuleDown')}
+            </ContextMenuItem>
+            {!isTemplate && !group.parentId && page.template.enabled ? (
+              <ContextMenuItem
+                disabled={!canMoveToTemplate}
+                onSelect={() => {
+                  if (canMoveToTemplate && template) group.moveToTemplate?.(item.uid, template)
+                }}
+              >
+                <LayoutTemplate />
+                {t('contentEdit.moveModuleToTemplate')}
+              </ContextMenuItem>
+            ) : null}
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              variant="destructive"
+              disabled={!canRemove}
+              onSelect={() =>
+                void confirm({
+                  title: t('contentEdit.removeModuleTitle'),
+                  description: t(
+                    isTemplate
+                      ? 'contentEdit.removeTemplateModuleDescription'
+                      : 'contentEdit.removeModuleDescription'
+                  ),
+                  confirmLabel: t('common.delete'),
+                  variant: 'destructive',
+                  onConfirm: () => {
+                    if (canRemove && target) owner?.remove?.(target.uid)
+                  },
+                })
+              }
+            >
+              <Trash />
+              {t('common.delete')}
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+        {expanded
+          ? children.map((child) => (
+              <ul key={child.id}>
+                {child.items.map((item) => renderItem(child, item, depth + 1))}
+                <li style={{ paddingLeft: (depth + 1) * 12 }}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={child.source === 'template' && !page.template.state?.canUpdate}
+                    onClick={child.add}
+                  >
+                    <Plus />
+                    {t('modules.addModule')}
+                  </Button>
+                </li>
+              </ul>
+            ))
+          : null}
+      </li>
+    )
+  }
+  const layouts = page.routeLayout.routeLayoutModules.filter(
+    (module) => !page.localeVariantRoute || module.routeKey === page.localeVariantRoute.key
+  )
+  const orders = new Set(layouts.map((module) => module.order))
+  let contentOrder = 0
+  while (orders.has(contentOrder)) contentOrder++
+  const renderLayouts = (before: boolean) =>
+    layouts
+      .filter((module) => module.order < contentOrder === before)
+      .map((module) => (
+        <li key={module._id}>
+          <Button
+            type="button"
+            variant={page.activeTab === `layout:${module._id}` ? 'secondary' : 'ghost'}
+            className="w-full min-w-0 justify-start px-2"
+            onClick={() => {
+              openPanel(`layout:${module._id}`)
+              page.previewState.focusModule({ layoutKey: module.key })
+            }}
+          >
+            <LayoutPanelTop className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-left">
+              {translateLayoutModuleLabel(t, module.key, module.contentType)}
+            </span>
+            <Badge variant="secondary" className="px-1 text-[10px]">
+              {t('contentEdit.layoutSource')}
+            </Badge>
+          </Button>
+        </li>
+      ))
+  return (
+    <nav
+      className="flex h-full min-h-0 flex-col"
+      aria-label={t('modules.navigation')}
+      data-tour="content-edit-tabs"
+    >
+      <div className="space-y-3 border-b p-3">
+        <h2 className="text-sm font-semibold">{t('contentEdit.pageStructure')}</h2>
+        <div className="flex flex-wrap gap-1">
+          {page.sections.hasNonIterables
+            ? utility('info', t('contentEdit.tabInfo'), <NotepadText />, page.tabErrors.info)
+            : null}
+          {page.sections.hasSeo
+            ? utility('seo', t('contentEdit.tabSeo'), <Globe />, page.tabErrors.seo)
+            : null}
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        <ul className="space-y-1">
+          {renderLayouts(true)}
+          {root?.items.map((item) => renderItem(root, item))}
+          {renderLayouts(false)}
+        </ul>
+        {root ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 w-full border-dashed"
+            onClick={root.add}
+          >
+            <Plus />
+            {t('modules.addModule')}
+          </Button>
+        ) : null}
+        {!root && !layouts.length ? (
+          <p className="p-2 text-sm text-muted-foreground">{t('contentEdit.emptyStructure')}</p>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 flex-col gap-1 border-t p-2">
+        {page.hasLocaleVariants
+          ? utility('variants', t('contentEdit.tabVariants'), <MapPinned />)
+          : null}
+        {page.hasVersioning && page.contentTypeId
+          ? utility('history', t('contentEdit.tabHistory'), <GitBranch />)
+          : null}
+      </div>
+    </nav>
+  )
+}

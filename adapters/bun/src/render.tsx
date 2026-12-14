@@ -172,6 +172,7 @@ const renderPageBody = async (
     }
 
     let contentModuleIndex = 0
+    let templateModuleIndex = 0
     rendered.push(
       <main key={`content:${layoutIndex}`}>
         {await Promise.all(
@@ -185,7 +186,7 @@ const renderPageBody = async (
                 entryType: template ? 'template' : 'content',
                 index,
                 layoutIndex,
-                moduleIndex: template ? undefined : contentModuleIndex++,
+                moduleIndex: template ? templateModuleIndex++ : contentModuleIndex++,
               }
             )
           })

@@ -211,6 +211,7 @@ export async function RakunPageRenderer({
           item.modules,
           page.templateModuleIds
         )
+        let templateModuleIndex = 0
         const children = await Promise.all(
           item.modules.map((module, moduleIndex) => {
             const index = pageModuleIndex++
@@ -220,7 +221,7 @@ export async function RakunPageRenderer({
               entryType: contentModuleIndex === undefined ? 'template' : 'content',
               index,
               layoutIndex,
-              moduleIndex: contentModuleIndex,
+              moduleIndex: contentModuleIndex ?? templateModuleIndex++,
             })
           })
         )

@@ -54,7 +54,13 @@ It must remain usable from external adapters. Do not assume it always runs insid
 
 ## Design reference
 
-- Read `design/DESIGN_SYSTEM.md` before changing built-in screen composition.
+- Before any change in `manager-react`, read `design/DESIGN_SYSTEM.md`,
+  `design/DESIGN_AUDIT.md`, `design/IMPLEMENTATION.md`, and
+  `design/ANIMATION_AUDIT.md`.
+- Follow `design/DESIGN_SYSTEM.md` as the current approved design reference.
+  Preserve its tokens, composition patterns, and motion policy. Use the audits
+  and implementation notes for context, pending findings, and validation limits;
+  distinguish proposed improvements from approved or implemented decisions.
 - Use internal page recipes; pages own padding and the layout owns the global header.
 
 ## Styles

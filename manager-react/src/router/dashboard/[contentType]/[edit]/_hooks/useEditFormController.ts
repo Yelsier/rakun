@@ -60,6 +60,7 @@ export const useEditFormController = ({
       if (iterablesValue?._error || nonIterablesValue?._error || seoValue?._error) {
         if (showSaveError) {
           setSaveErrorVisible(true)
+          window.dispatchEvent(new Event('rakun-manager:validation-failed'))
         }
         return
       }
@@ -75,7 +76,7 @@ export const useEditFormController = ({
         ...(hasVisibility ? { _visibility: visibility } : {}),
       }
     },
-    [hasVisibility, saveState, setSaveErrorVisible, visibility],
+    [hasVisibility, saveState, setSaveErrorVisible, visibility]
   )
 
   const replaceDraft = useCallback((nextDraft: Record<string, FieldValue>) => {

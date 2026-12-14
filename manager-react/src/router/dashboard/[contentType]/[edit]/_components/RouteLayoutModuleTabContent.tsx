@@ -4,11 +4,11 @@ import { Pencil } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
-import type {
-  RouteLayoutModuleOverrideRecord,
-  RouteLayoutModuleRecord,
-} from '../edit.types'
+import type { RouteLayoutModuleOverrideRecord, RouteLayoutModuleRecord } from '../edit.types'
 import { useEditPageContext } from '../_context/EditPageContext'
+import { useVisualRegistry } from '../_context/VisualEditorContext'
+import { SharedLayoutEditor } from './SharedLayoutEditor'
+import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 
 import { useManagerMutation } from '@/client/react'
 import { Button } from '@/components/ui/button'
@@ -35,15 +35,15 @@ export const RouteLayoutModuleTabContent = ({
 }) => {
   const t = useTranslations()
   const navigation = useOptionalManagerNavigation()
-  const { activeTab, contentTypeId, contentTypeName, routeLayout } =
+  const visual = useVisualRegistry()
+  const { activeTab, contentTypeId, contentTypeName, routeLayout, previewState } =
     useEditPageContext()
+  const [openedModules, setOpenedModules] = useState<string[]>([])
   const override = routeLayout.overridesByKey.get(`${layoutModule.routeId}:${layoutModule.key}`)
   const options = routeLayout.layoutOptionsByContentType.get(layoutModule.contentType) ?? []
   const [selected, setSelected] = useState(() => getLayoutOverrideValue(override))
   const [isSaving, setIsSaving] = useState(false)
-  const setOverrideMutation = useManagerMutation(
-    'manager.routeLayout.setOverride',
-  )
+  const setOverrideMutation = useManagerMutation('manager.routeLayout.setOverride')
 
   useEffect(() => {
     setSelected(getLayoutOverrideValue(override))
@@ -60,16 +60,14 @@ export const RouteLayoutModuleTabContent = ({
         contentTypeId,
         routeId: layoutModule.routeId,
         key: layoutModule.key,
-        moduleId:
-          selected === '__default__'
-            ? null
-            : selected === '__none__'
-              ? ''
-              : selected,
+        moduleId: selected === '__default__' ? null : selected === '__none__' ? '' : selected,
       })
 
       await routeLayout.routeLayoutOverridesQuery.refetch()
+      void previewState.handlePreview({ automatic: true })
       toast.success(t('contentEdit.layoutOverrideUpdated'))
+    } catch (error) {
+      toast.error(getActionErrorMessage(error, t('contentEdit.couldNotSaveDocument')))
     } finally {
       setIsSaving(false)
     }
@@ -82,7 +80,7 @@ export const RouteLayoutModuleTabContent = ({
   const layoutModuleLabel = translateLayoutModuleLabel(
     t,
     layoutModule.key,
-    layoutModule.contentType,
+    layoutModule.contentType
   )
   const selectedModuleId =
     selected === '__default__'
@@ -92,6 +90,12 @@ export const RouteLayoutModuleTabContent = ({
         : selected
 
   const editSelectedModule = () => {
+    if (visual && selectedModuleId) {
+      setOpenedModules((modules) =>
+        modules.includes(selectedModuleId) ? modules : [...modules, selectedModuleId]
+      )
+      return
+    }
     if (!selectedModuleId || !navigation?.push) return
 
     navigation.push({
@@ -101,19 +105,27 @@ export const RouteLayoutModuleTabContent = ({
     })
   }
 
+  useEffect(() => {
+    if (visual && activeTab === `layout:${layoutModule._id}` && selectedModuleId) {
+      setOpenedModules((modules) =>
+        modules.includes(selectedModuleId) ? modules : [...modules, selectedModuleId]
+      )
+    }
+  }, [visual, activeTab, layoutModule._id, selectedModuleId])
+
   return (
     <TabsContent
       value={`layout:${layoutModule._id}`}
       forceMount
       hidden={activeTab !== `layout:${layoutModule._id}`}
-      className='w-full'
+      className="w-full"
       data-rakun-manager-layout-key={layoutModule.key}
       data-rakun-manager-tab-panel={`layout:${layoutModule._id}`}
     >
-      <div className='mx-auto flex w-full flex-col gap-4'>
+      <div className="mx-auto flex w-full flex-col gap-4">
         <div>
-          <h2 className='text-lg font-semibold'>{layoutModuleLabel}</h2>
-          <p className='text-muted-foreground text-sm'>
+          {!visual ? <h2 className="text-lg font-semibold">{layoutModuleLabel}</h2> : null}
+          <p className="text-muted-foreground text-sm">
             {t('contentEdit.defaultFromRoute')} {defaultOption}
             {t('contentEdit.overrideOnlyForEntry')}
           </p>
@@ -123,8 +135,8 @@ export const RouteLayoutModuleTabContent = ({
             <SelectValue placeholder={t('contentEdit.selectModule')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='__default__'>{t('contentEdit.useRouteDefault')}</SelectItem>
-            <SelectItem value='__none__'>{t('contentEdit.noModule')}</SelectItem>
+            <SelectItem value="__default__">{t('contentEdit.useRouteDefault')}</SelectItem>
+            <SelectItem value="__none__">{t('contentEdit.noModule')}</SelectItem>
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
@@ -132,23 +144,33 @@ export const RouteLayoutModuleTabContent = ({
             ))}
           </SelectContent>
         </Select>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            loading={isSaving}
-            onClick={() => saveLayoutOverride(layoutModule, selected)}
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button loading={isSaving} onClick={() => saveLayoutOverride(layoutModule, selected)}>
             {t('contentEdit.saveOverride')}
           </Button>
           <Button
-            type='button'
-            variant='outline'
-            disabled={!selectedModuleId || !navigation?.push}
+            type="button"
+            variant="outline"
+            disabled={!selectedModuleId || (!visual && !navigation?.push)}
             onClick={editSelectedModule}
           >
             <Pencil />
             {t('contentEdit.editSelectedModule')}
           </Button>
         </div>
+        {visual
+          ? openedModules.map((moduleId) => (
+              <div key={moduleId} hidden={moduleId !== selectedModuleId}>
+                <SharedLayoutEditor
+                  contentTypeName={layoutModule.contentType}
+                  documentId={moduleId}
+                  onSaved={() => {
+                    void previewState.handlePreview({ automatic: true })
+                  }}
+                />
+              </div>
+            ))
+          : null}
       </div>
     </TabsContent>
   )

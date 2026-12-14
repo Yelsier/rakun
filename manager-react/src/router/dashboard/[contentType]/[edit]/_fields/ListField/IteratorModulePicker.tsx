@@ -13,18 +13,15 @@ import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
 import { useQueries } from '@tanstack/react-query'
 import { Box, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import {
-  createManagerQueryOptions,
-  useManagerClient,
-  useManagerMutation,
-} from '@/client/react'
+import { createManagerQueryOptions, useManagerClient, useManagerMutation } from '@/client/react'
 import { confirm } from '@/components/confirm'
 import { SearchInput } from '@/components/search-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -307,9 +304,14 @@ const canPerformModuleAction = ({
 export const IteratorModulePickerDialog = ({
   fields,
   onAdd,
+  sharedTemplate,
 }: {
   fields: EncodedListFieldItem[]
-  onAdd: (fieldName: string, value?: RelationFieldValue) => void
+  onAdd: (fieldName: string, value?: RelationFieldValue) => boolean | void
+  sharedTemplate?: {
+    fields: EncodedListFieldItem[]
+    onAdd: (fieldName: string, value?: RelationFieldValue) => boolean | void
+  }
 }) => {
   const t = useTranslations()
   const managerClient = useManagerClient()
@@ -318,11 +320,14 @@ export const IteratorModulePickerDialog = ({
   const deleteModule = useManagerMutation('manager.delete')
   const preventCloseAutoFocus = useRef(false)
   const [open, setOpen] = useState(false)
+  const [addToTemplate, setAddToTemplate] = useState(false)
+  const templateCheckboxId = useId()
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES)
+  const activeFields = addToTemplate ? (sharedTemplate?.fields ?? []) : fields
   const options = useMemo(
-    () => fields.map(getIteratorModuleDisplay).sort(sortModules),
-    [fields]
+    () => activeFields.map(getIteratorModuleDisplay).sort(sortModules),
+    [activeFields]
   )
   const queryableOptions = useMemo(() => options.filter(isQueryableOption), [options])
   const readableOptions = useMemo(
@@ -346,9 +351,7 @@ export const IteratorModulePickerDialog = ({
   const existingModuleQueries = useQueries({
     queries: readableOptions.map((option) => {
       const fields =
-        option.labelField === '_id'
-          ? ['_id', 'createdBy']
-          : ['_id', option.labelField, 'createdBy']
+        option.labelField === '_id' ? ['_id', 'createdBy'] : ['_id', option.labelField, 'createdBy']
 
       return {
         ...createManagerQueryOptions(managerClient, 'manager.list', {
@@ -455,14 +458,20 @@ export const IteratorModulePickerDialog = ({
     }
 
     if (!nextOpen) {
+      setAddToTemplate(false)
       setSearch('')
       setSelectedCategory(ALL_CATEGORIES)
     }
   }
 
   const handleAdd = (fieldName: string, value?: RelationFieldValue) => {
+    const add = addToTemplate ? sharedTemplate?.onAdd : onAdd
+    if (!add) return
     preventCloseAutoFocus.current = true
-    onAdd(fieldName, value)
+    if (add(fieldName, value) === false) {
+      preventCloseAutoFocus.current = false
+      return
+    }
     handleOpenChange(false)
   }
 
@@ -478,9 +487,7 @@ export const IteratorModulePickerDialog = ({
             contentType: module.contentTypeName,
             id: module.id,
           })
-          await Promise.allSettled(
-            existingModuleQueries.map((query) => query.refetch()),
-          )
+          await Promise.allSettled(existingModuleQueries.map((query) => query.refetch()))
           toast.success(t('modules.deleted', { title: module.title }))
         } catch (error) {
           toast.error(getActionErrorMessage(error, t('modules.couldNotDelete')))
@@ -506,7 +513,7 @@ export const IteratorModulePickerDialog = ({
           </DialogTrigger>
         </div>
         <DialogContent
-          className="max-h-[85vh] w-screen max-w-5xl! overflow-hidden p-0"
+          className="flex h-[85vh] max-h-[85vh] w-screen max-w-5xl! flex-col overflow-hidden p-0"
           onCloseAutoFocus={(event) => {
             if (!preventCloseAutoFocus.current) return
 
@@ -514,19 +521,50 @@ export const IteratorModulePickerDialog = ({
             preventCloseAutoFocus.current = false
           }}
         >
-          <DialogHeader className="border-b px-6 py-4">
+          <DialogHeader className="shrink-0 border-b px-6 py-4">
             <DialogTitle>{t('modules.addModule')}</DialogTitle>
             <DialogDescription className="sr-only">
               {t('modules.addModuleDescription')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid min-h-0 gap-4 px-6 pb-6">
-            <div className="grid gap-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-6">
+            <div className="grid shrink-0 gap-3">
               <SearchInput
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t('modules.searchModules')}
               />
+              {sharedTemplate ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id={templateCheckboxId}
+                      checked={addToTemplate}
+                      onCheckedChange={(checked) => {
+                        setAddToTemplate(checked === true)
+                        setSelectedCategory(ALL_CATEGORIES)
+                      }}
+                      aria-describedby={
+                        addToTemplate ? `${templateCheckboxId}-description` : undefined
+                      }
+                    />
+                    <label
+                      htmlFor={templateCheckboxId}
+                      className="manager-field-action flex cursor-pointer items-center text-sm leading-5"
+                    >
+                      {t('contentEdit.addTemplateModule')}
+                    </label>
+                  </div>
+                  {addToTemplate ? (
+                    <p
+                      id={`${templateCheckboxId}-description`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t('modules.sharedTemplateDescription')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {categories.length > 1 ? (
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -549,7 +587,7 @@ export const IteratorModulePickerDialog = ({
                 </div>
               ) : null}
             </div>
-            <ScrollArea className="h-[58vh] rounded-md border">
+            <ScrollArea className="min-h-0 flex-1 rounded-md border">
               <div className="grid gap-5 p-3">
               <section className="grid gap-3">
                 <h3 className="text-sm font-medium">{t('modules.savedModules')}</h3>

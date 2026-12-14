@@ -65,6 +65,12 @@ const isNullishValue = (val: unknown, defaultValue: unknown) => {
   )
 }
 
+/** Translation metadata is not a value for a required field. */
+export const hasRequiredTranslation = (values: Record<string, unknown>, defaultValue: unknown) =>
+  Object.entries(values).some(
+    ([key, value]) => key !== '_tag' && !isNullishValue(value, defaultValue)
+  )
+
 // Generic field values hook
 export function useFieldValues<T>({
   id,
@@ -144,10 +150,7 @@ export function useFieldValues<T>({
     if (isRequired) {
       if (isTranslatable) {
         if (
-          Object.keys(translatesStore).length === 1 ||
-          Object.values(translatesStore).every((v) =>
-            isNullishValue(v, defaultValue),
-          )
+          !hasRequiredTranslation(translatesStore, defaultValue)
         ) {
           const _error = 'This field is required'
           addError(id, _error)

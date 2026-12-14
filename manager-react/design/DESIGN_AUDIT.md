@@ -193,3 +193,10 @@ La preview Express no configura el iframe de previsualización web del editor. L
 - Cualquier modificación de recuperación de queries, operaciones API, colaboración, publicación, permisos o datos pertenece al trabajo funcional. Esta propuesta preserva esos comportamientos; las correcciones de semántica accesible sí están dentro del alcance visual/interactivo.
 
 Evidencia local y capturas: `.codex/design-audit/manager-2026-12-11/` en la raíz del workspace (directorio ignorado por Git; no contiene credenciales ni el estado de autenticación del navegador). El informe es el entregable versionable; las capturas quedan como soporte local de revisión.
+
+## Seguimiento de movimiento · 13 de diciembre de 2026
+
+[ANIMATION_AUDIT.md](./ANIMATION_AUDIT.md) revisa el movimiento tras la
+implementación de diseño: conserva los tokens aprobados, detalla seis hallazgos
+y una oportunidad adicional. Es una auditoría estática con selección de planes
+pendiente; no acredita correcciones ni validación visual de animaciones.

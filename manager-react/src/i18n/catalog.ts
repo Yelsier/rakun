@@ -5,9 +5,43 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 8
+export const MANAGER_CATALOG_VERSION = 9
 
 export const managerMessages = {
+  'contentEdit.previewWidth': { defaultMessage: '{width} px', params: { width: 'number' } },
+  'contentEdit.pageStructure': { defaultMessage: 'Structure' },
+  'contentEdit.inspector': { defaultMessage: 'Content inspector' },
+  'contentEdit.desktopPreview': { defaultMessage: 'Desktop preview' },
+  'contentEdit.mobilePreview': { defaultMessage: 'Mobile preview' },
+  'contentEdit.previewFit': { defaultMessage: 'Fit · {percent}%', params: { percent: 'number' } },
+  'contentEdit.layoutSource': { defaultMessage: 'Layout' },
+  'contentEdit.contentSourceAbbreviation': { defaultMessage: 'C' },
+  'contentEdit.templateSourceAbbreviation': { defaultMessage: 'T' },
+  'contentEdit.moduleTreeLabel': {
+    defaultMessage: '{title} {source}',
+    params: { title: 'string', source: 'string' },
+  },
+  'contentEdit.addTemplateModule': { defaultMessage: 'Add shared template module' },
+  'modules.sharedTemplateDescription': { defaultMessage: 'This module will be shared by all pages of this content type.' },
+  'contentEdit.emptyStructure': { defaultMessage: 'This page has no modules.' },
+  'contentEdit.moveModuleUp': { defaultMessage: 'Move module up' },
+  'contentEdit.moveModuleDown': { defaultMessage: 'Move module down' },
+  'contentEdit.moveModuleToTemplate': { defaultMessage: 'Move to template' },
+  'contentEdit.removeModuleTitle': { defaultMessage: 'Remove module' },
+  'contentEdit.removeModuleDescription': { defaultMessage: 'Remove this module from the page? The change takes effect when you save the page. Referenced shared documents are kept.' },
+  'contentEdit.removeTemplateModuleDescription': { defaultMessage: 'Remove this shared template module? Saving the template affects every page that uses it. Referenced shared documents are kept.' },
+  'contentEdit.backToModule': { defaultMessage: 'Back to selected module' },
+  'contentEdit.sharedLayoutWarning': {
+    defaultMessage:
+      'Shared document. Saving this module affects every page that uses it. Page Save does not save this document.',
+  },
+  'contentEdit.sharedLayoutSaved': { defaultMessage: 'Shared module saved' },
+  'contentEdit.sharedLayoutPending': {
+    defaultMessage: 'Shared module: pending changes or synchronization',
+  },
+  'contentEdit.saveSharedModule': { defaultMessage: 'Save shared module' },
+
+
   'settings.redirects.keepQuery': { defaultMessage: 'Keep original query params' },
   'settings.redirects.dropQuery': { defaultMessage: 'Drop query params' },
 

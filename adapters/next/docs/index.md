@@ -223,6 +223,16 @@ validates every rendered JSON-LD block and reports its discovered schema types,
 and removes the preview token from the reported URL. Protective metadata added
 by the host preview route, such as `noindex`, is not reported as page metadata;
 the indexability check reflects the routed content's resolved `noIndex` value.
+The bridge also accepts `rakun:preview:focus-module` from the authorized manager
+parent. A `layoutKey` targets a route slot; otherwise `moduleIndex` identifies the
+zero-based instance within `entryType` (`content` by default, or `template`),
+with `moduleId` available as an ID-only fallback. Template and page-owned modules
+have separate counters, so interleaving them never changes their source index. It scrolls/highlights without enabling click interception and honors
+reduced motion. The selection outline lasts 1.5 seconds; selecting another module
+restarts that interval. Inspection hover feedback remains active while inspection
+is enabled. This powers tree-to-preview selection in the manager's scaled
+1440px desktop/390px mobile canvas. Older custom bridges can ignore this additive
+message while the manager tree and field inspector remain usable.
 No additional application component or public API call is required.
 
 ## llms.txt

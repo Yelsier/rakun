@@ -24,3 +24,32 @@ export const getContentModuleOrder = <T extends { uid: string }>(
   }
   return content.reverse()
 }
+
+/** Replace a page module with a template anchor without moving its page siblings. */
+export const getTemplatePromotionOrder = <T extends { uid: string }>(
+  items: T[],
+  uid: string,
+  templateUids: string[],
+  newTemplateUid: string
+) => {
+  const index = items.findIndex((item) => item.uid === uid)
+  if (
+    index < 0 ||
+    templateUids.includes(uid) ||
+    templateUids.includes(`template:${newTemplateUid}`)
+  )
+    return undefined
+  const beforeKey = items
+    .slice(index + 1)
+    .find((item) => templateUids.includes(item.uid))
+    ?.uid.slice('template:'.length)
+  const mixed = items.map((item) =>
+    item.uid === uid ? { ...item, uid: `template:${newTemplateUid}` } : item
+  )
+  const keys = mixed
+    .filter((item) => templateUids.includes(item.uid) || item.uid === `template:${newTemplateUid}`)
+    .map((item) => item.uid)
+  const content = getContentModuleOrder(mixed, keys)
+  if (!content) return undefined
+  return { content, order: keys.map((key) => key.slice('template:'.length)), beforeKey }
+}

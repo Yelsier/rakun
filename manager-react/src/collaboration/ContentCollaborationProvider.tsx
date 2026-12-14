@@ -214,9 +214,9 @@ const CollaborationProvider = ({
   const dataRef = useRef(data)
   const [revision, setRevision] = useState(0)
   const updateData = useCallback(
-    (snapshot: Record<string, unknown>) => {
+    (snapshot: Record<string, unknown>, force = false) => {
       const next = withMetadata(snapshot)
-      if (deepEqual(dataRef.current, next)) return
+      if (!force && deepEqual(dataRef.current, next)) return
       dataRef.current = next
       setData(next)
       setRevision((current) => current + 1)
@@ -549,7 +549,9 @@ const CollaborationProvider = ({
     localReadyRef.current = true
     setError(null)
     persistSavedStateVector(savedStateVectorRef.current)
-    updateData(getContentSnapshot(doc))
+    // Local typing does not replace dataRef. A discard can therefore restore an
+    // equal snapshot while mounted fields still contain local edits.
+    updateData(getContentSnapshot(doc), true)
     updateStatus()
   }, [
     client,
@@ -628,13 +630,15 @@ export const ContentCollaborationProvider = ({
   contentType,
   documentId,
   initialData,
+  fieldRootId = contentType,
 }: Omit<CollaborationProviderProps, 'fieldRootId' | 'resource'> & {
   documentId: string
+  fieldRootId?: string
 }) => (
   <CollaborationProvider
     contentType={contentType}
     documentId={documentId}
-    fieldRootId={contentType}
+    fieldRootId={fieldRootId}
     initialData={initialData}
     resource="content"
     sourceRevision={

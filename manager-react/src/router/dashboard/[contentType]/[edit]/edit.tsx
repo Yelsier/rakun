@@ -6,36 +6,18 @@ import { useEffect, useRef, useState } from 'react'
 import { EditSectionNavigation } from './_components/EditSectionNavigation'
 import { EditTabPanels } from './_components/EditTabPanels'
 import { EditToolbar } from './_components/EditToolbar'
-import { PreviewPanel } from './_components/PreviewPanel'
+import { VisualEditorWorkspace } from './_components/VisualEditorWorkspace'
+import { VisualEditorProvider } from './_context/VisualEditorContext'
 import { ModuleNavigation } from './_components/ModuleNavigation'
 import { EditPageProvider, useEditPageContext } from './_context/EditPageContext'
 import type { EditPageProps } from './edit.types'
 
 import { Button } from '@/components/ui/button'
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useSidebar } from '@/components/ui/sidebar'
 import { Tabs } from '@/components/ui/tabs'
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
-
-const splitEditorQuery = '(min-width: 1440px)'
-
-const useCanSplitEditor = () => {
-  const [canSplitEditor, setCanSplitEditor] = useState(false)
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(splitEditorQuery)
-    const update = () => setCanSplitEditor(mediaQuery.matches)
-
-    mediaQuery.addEventListener('change', update)
-    update()
-
-    return () => mediaQuery.removeEventListener('change', update)
-  }, [])
-
-  return canSplitEditor
-}
 
 const EditorSurface = () => {
   const t = useTranslations()
@@ -137,15 +119,12 @@ const EditPageContent = () => {
     setOpen: setLayoutSidebarOpen,
     setOpenMobile: setLayoutSidebarOpenMobile,
   } = useSidebar()
-  const canSplitEditor = useCanSplitEditor()
   const autoPreviewRequested = useRef<string | null>(null)
   const layoutSidebarClosed = useRef(false)
-  const [compactEditorOpen, setCompactEditorOpen] = useState(false)
-  const compactEditorAvailable = !isMobile && canPreview && !canSplitEditor
   const autoPreviewKey = `${contentTypeName}:${contentTypeId ?? 'new'}:${languageCode}:${localeVariantRoute?.key ?? ''}`
 
   useEffect(() => {
-    if (isMobile || !canPreview || form.formRevision === 0 || template.pending) return
+    if (!canPreview || form.formRevision === 0 || template.pending) return
     if (autoPreviewRequested.current === autoPreviewKey) return
 
     autoPreviewRequested.current = autoPreviewKey
@@ -181,49 +160,18 @@ const EditPageContent = () => {
         className="flex h-full min-h-0 w-full flex-col gap-3"
       >
         <EditToolbar
-          compactEditorAvailable={compactEditorAvailable}
-          compactEditorOpen={compactEditorOpen}
-          onCompactEditorOpenChange={setCompactEditorOpen}
+          compactEditorAvailable={false}
+          compactEditorOpen={false}
+          onCompactEditorOpenChange={() => {}}
         />
-        {isMobile ? (
-          <div className="min-h-0 flex-1">
-            <EditorSurface />
-          </div>
-        ) : canPreview && canSplitEditor ? (
-          <ResizablePanelGroup className="min-h-0 w-full flex-1" orientation="horizontal">
-            <ResizablePanel style={{ overflow: 'hidden' }} defaultSize="28%" minSize="480px">
-              <div className="h-full min-h-0 min-w-0 pr-2">
-                <EditorSurface />
-              </div>
-            </ResizablePanel>
-            <ResizableHandle withHandle className="mx-2 transition-colors hover:bg-primary" />
-            <ResizablePanel style={{ overflow: 'hidden' }} defaultSize="72%" minSize="520px">
-              <div className="h-full min-h-0 min-w-0 pl-2">
-                <PreviewPanel className="shadow-sm" />
-              </div>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        ) : canPreview ? (
-          <div className="relative min-h-0 flex-1 overflow-hidden">
-            <PreviewPanel className="shadow-sm" />
-            <div
-              aria-hidden={!compactEditorOpen}
-              className={cn(
-                'absolute inset-y-2 left-2 z-40 w-[min(calc(100%_-_1rem),36rem)]',
-                compactEditorOpen ? 'block shadow-2xl' : 'hidden'
-              )}
-            >
-              <EditorSurface />
-            </div>
-          </div>
+        {canPreview ? (
+          <VisualEditorWorkspace />
         ) : (
           <div className="min-h-0 flex-1">
             <EditorSurface />
           </div>
         )}
-        {(isMobile || !canPreview) &&
-        previewState.isSeoAnalysisPending &&
-        previewState.previewUrl ? (
+        {!canPreview && previewState.isSeoAnalysisPending && previewState.previewUrl ? (
           <iframe
             key={`seo-analysis:${previewState.previewUrl}`}
             ref={previewState.previewFrameRef}
@@ -248,7 +196,9 @@ const EditPageContent = () => {
 
 const EditPage = (props: EditPageProps) => (
   <EditPageProvider {...props}>
-    <EditPageContent />
+    <VisualEditorProvider>
+      <EditPageContent />
+    </VisualEditorProvider>
   </EditPageProvider>
 )
 

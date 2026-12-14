@@ -14,6 +14,7 @@ import { RouteLayoutModuleTabContent } from './RouteLayoutModuleTabContent'
 import { ContentVariants } from './LocaleVariants'
 import { SeoTabContent } from './SeoTabContent'
 import { CollaborativeTemplateEditor } from './CollaborativeTemplateEditor'
+import { VisualModuleScope } from '../_context/VisualEditorContext'
 
 import { TabsContent } from '@/components/ui/tabs'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -59,29 +60,31 @@ export const EditTabPanels = ({
               data-rakun-manager-tab-panel="content"
               data-tour="content-edit-fields"
             >
-              <TemplateModulesContext.Provider
-                value={
-                  template.enabled
-                    ? {
-                        fieldId: `${contentTypeName}.${ITERATOR_FIELD_NAME}`,
-                        modules: (template.state?.modules ??
-                          []) as ListFieldValueItem<FieldValue>[],
-                      }
-                    : undefined
-                }
-              >
-                <ContentTypeEdit
-                  key={`iterables:${form.formRevision}`}
-                  defaultData={form.draft.current}
-                  ref={form.iterablesRef}
-                  contentType={sections.iterables}
-                  parentContentType={contentType}
-                  id={contentTypeName}
-                  collapsible
-                  hideTitle
-                  collaborative
-                />
-              </TemplateModulesContext.Provider>
+              <VisualModuleScope value={{ source: 'content' }}>
+                <TemplateModulesContext.Provider
+                  value={
+                    template.enabled
+                      ? {
+                          fieldId: `${contentTypeName}.${ITERATOR_FIELD_NAME}`,
+                          modules: (template.state?.modules ??
+                            []) as ListFieldValueItem<FieldValue>[],
+                        }
+                      : undefined
+                  }
+                >
+                  <ContentTypeEdit
+                    key={`iterables:${form.formRevision}`}
+                    defaultData={form.draft.current}
+                    ref={form.iterablesRef}
+                    contentType={sections.iterables}
+                    parentContentType={contentType}
+                    id={contentTypeName}
+                    collapsible
+                    hideTitle
+                    collaborative
+                  />
+                </TemplateModulesContext.Provider>
+              </VisualModuleScope>
             </TabsContent>
           ) : null}
           {template.enabled && template.contentType && template.defaultData ? (
@@ -103,33 +106,37 @@ export const EditTabPanels = ({
                   })}
                 </p>
               </div>
-              <div
-                className={template.state?.canUpdate ? undefined : 'pointer-events-none opacity-70'}
-                aria-disabled={!template.state?.canUpdate}
-              >
-                {template.state?.canUpdate ? (
-                  <CollaborativeTemplateEditor
-                    ref={template.ref}
-                    contentType={template.contentType}
-                    initialData={template.defaultData}
-                    parentContentType={contentType}
-                    onPendingChange={template.onPendingChange}
-                    onStatusChange={template.onStatusChange}
-                    sourceRevision={template.state.revision}
-                  />
-                ) : (
-                  <ContentTypeEdit
-                    key={`template:${template.state?.revision ?? 'new'}`}
-                    defaultData={template.defaultData}
-                    ref={template.ref}
-                    contentType={template.contentType}
-                    parentContentType={contentType}
-                    id={`${contentTypeName}Template`}
-                    collapsible
-                    hideTitle
-                  />
-                )}
-              </div>
+              <VisualModuleScope value={{ source: 'template' }}>
+                <div
+                  className={
+                    template.state?.canUpdate ? undefined : 'pointer-events-none opacity-70'
+                  }
+                  aria-disabled={!template.state?.canUpdate}
+                >
+                  {template.state?.canUpdate ? (
+                    <CollaborativeTemplateEditor
+                      ref={template.ref}
+                      contentType={template.contentType}
+                      initialData={template.defaultData}
+                      parentContentType={contentType}
+                      onPendingChange={template.onPendingChange}
+                      onStatusChange={template.onStatusChange}
+                      sourceRevision={template.state.revision}
+                    />
+                  ) : (
+                    <ContentTypeEdit
+                      key={`template:${template.state?.revision ?? 'new'}`}
+                      defaultData={template.defaultData}
+                      ref={template.ref}
+                      contentType={template.contentType}
+                      parentContentType={contentType}
+                      id={`${contentTypeName}Template`}
+                      collapsible
+                      hideTitle
+                    />
+                  )}
+                </div>
+              </VisualModuleScope>
             </TabsContent>
           ) : null}
           {sections.hasNonIterables ? (

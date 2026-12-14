@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { getContentModuleOrder } from './templateModuleOrder'
+import { getContentModuleOrder, getTemplatePromotionOrder } from './templateModuleOrder'
 
 const hero = { uid: 'template:hero' }
 const footer = { uid: 'template:footer' }
@@ -36,5 +36,46 @@ describe('content module editor order', () => {
       { ...content, templateBefore: 'footer' },
       { ...other, templateBefore: 'footer' },
     ])
+  })
+})
+
+describe('content to template promotion', () => {
+  it('keeps unsaved sibling data and the rendered order around the promoted module', () => {
+    const before = { ...content, uid: 'before' }
+    const after = { ...content, uid: 'after' }
+    expect(
+      getTemplatePromotionOrder(
+        [hero, before, content, after, footer],
+        content.uid,
+        [hero.uid, footer.uid],
+        'promoted'
+      )
+    ).toEqual({
+      beforeKey: 'footer',
+      order: ['hero', 'promoted', 'footer'],
+      content: [
+        { ...before, templateBefore: 'promoted' },
+        { ...after, templateBefore: 'footer' },
+      ],
+    })
+  })
+
+  it('supports empty templates and modules at the end without retaining page anchors', () => {
+    expect(getTemplatePromotionOrder([content], content.uid, [], 'promoted')).toEqual({
+      beforeKey: undefined,
+      order: ['promoted'],
+      content: [],
+    })
+    expect(
+      getTemplatePromotionOrder([hero, content], content.uid, [hero.uid], 'promoted')?.order
+    ).toEqual(['hero', 'promoted'])
+  })
+
+  it('rejects missing modules, template aliases and duplicate template identities', () => {
+    expect(getTemplatePromotionOrder([hero, content], 'missing', [hero.uid], 'new')).toBeUndefined()
+    expect(getTemplatePromotionOrder([hero, content], hero.uid, [hero.uid], 'new')).toBeUndefined()
+    expect(
+      getTemplatePromotionOrder([hero, content], content.uid, [hero.uid], 'hero')
+    ).toBeUndefined()
   })
 })

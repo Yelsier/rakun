@@ -4,6 +4,33 @@ import * as Y from 'yjs'
 import { getContentSnapshot, setContentField } from './yDocument'
 
 describe('manager Yjs field bindings', () => {
+  test('tracks deletion-only edits in the saved state-vector protocol without content metadata', () => {
+    const doc = new Y.Doc()
+    setContentField(doc, '_template', [{ uid: 'last', name: 'Counter', value: 1 }], 'seed')
+    const saved = Y.encodeStateVector(doc)
+    setContentField(doc, '_template', [], 'local')
+    expect(Y.encodeStateVector(doc)).not.toEqual(saved)
+    expect(getContentSnapshot(doc)).toEqual({ _template: [] })
+    const remote = new Y.Doc()
+    Y.applyUpdate(remote, Y.encodeStateAsUpdate(doc))
+    expect(getContentSnapshot(remote)).toEqual({ _template: [] })
+    expect(Y.encodeStateVector(remote)).toEqual(Y.encodeStateVector(doc))
+  })
+
+  test('marks text shortening and field deletion dirty while leaving no-ops unchanged', () => {
+    const doc = new Y.Doc()
+    setContentField(doc, 'title', 'Long title', 'seed')
+    const saved = Y.encodeStateVector(doc)
+    setContentField(doc, 'title', 'Long', 'local')
+    expect(Y.encodeStateVector(doc)).not.toEqual(saved)
+    const shortened = Y.encodeStateVector(doc)
+    setContentField(doc, 'title', 'Long', 'local')
+    expect(Y.encodeStateVector(doc)).toEqual(shortened)
+    setContentField(doc, 'title', undefined, 'local')
+    expect(Y.encodeStateVector(doc)).not.toEqual(shortened)
+    expect(getContentSnapshot(doc)).toEqual({})
+  })
+
   test('maps concurrent text edits to the shared Y.Text', () => {
     const first = new Y.Doc()
     const second = new Y.Doc()

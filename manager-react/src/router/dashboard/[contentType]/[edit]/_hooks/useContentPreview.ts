@@ -44,6 +44,13 @@ type PreviewInspectorMessage = {
   enabled: boolean
 }
 
+type PreviewFocusTarget = {
+  entryType?: 'content' | 'template'
+  moduleId?: string
+  moduleIndex?: number
+  layoutKey?: string
+}
+
 export type PreviewModuleSelectMessage = {
   type: typeof previewModuleSelectMessageType
   entryType: 'content' | 'layout' | 'template'
@@ -128,9 +135,7 @@ const readSeoAnalysisReport = (value: unknown): SeoAnalysisReport | null => {
 const readNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
-const readPreviewModuleSelectMessage = (
-  value: unknown,
-): PreviewModuleSelectMessage | null => {
+const readPreviewModuleSelectMessage = (value: unknown): PreviewModuleSelectMessage | null => {
   if (!value || typeof value !== 'object') return null
 
   const message = value as Record<string, unknown>
@@ -198,15 +203,26 @@ export const useContentPreview = ({
   const t = useTranslations()
   const tRef = useRef(t)
   tRef.current = t
-  const { mutateAsync: createPreview, isPending: isPreviewPending } = useManagerMutation(
-    'manager.preview.create',
-  )
+  const { mutateAsync: createPreview, isPending: isPreviewPending } =
+    useManagerMutation('manager.preview.create')
   const { mutateAsync: saveSeoAudit } = useManagerMutation('manager.create')
   const { hasPermissions } = useSession()
   const canSaveSeoAudit = hasPermissions(['content.SeoSettings.own'])
   const previewFrameRef = useRef<HTMLIFrameElement>(null)
   const previewRequestId = useRef(0)
   const previewBridgeReady = useRef(false)
+  const focusedModule = useRef<PreviewFocusTarget | null>(null)
+  const focusModule = useCallback(
+    (target: PreviewFocusTarget) => {
+      focusedModule.current = target
+      if (!preview || !previewBridgeReady.current) return
+      previewFrameRef.current?.contentWindow?.postMessage(
+        { type: 'rakun:preview:focus-module', ...target },
+        new URL(preview.webBaseUrl.toString(), window.location.origin).origin
+      )
+    },
+    [preview]
+  )
   const previewBridgeFallbackTimeout = useRef<number | null>(null)
   const seoAnalysisRequestId = useRef(0)
   const pendingSeoAnalysisRequestId = useRef<number | null>(null)
@@ -235,7 +251,7 @@ export const useContentPreview = ({
       setSeoAnalysisError(message)
       toast.error(message)
     },
-    [clearSeoAnalysisTimeout],
+    [clearSeoAnalysisTimeout]
   )
 
   const clearPreviewBridgeFallback = useCallback(() => {
@@ -257,7 +273,7 @@ export const useContentPreview = ({
         setPreviewUrl(href)
       }, 1500)
     },
-    [clearPreviewBridgeFallback],
+    [clearPreviewBridgeFallback]
   )
 
   const postPreviewUpdateMessage = useCallback(
@@ -275,7 +291,7 @@ export const useContentPreview = ({
 
       return true
     },
-    [preview],
+    [preview]
   )
 
   const postPreviewInspectorMessage = useCallback(
@@ -294,12 +310,12 @@ export const useContentPreview = ({
           type: previewInspectorMessageType,
           enabled,
         } satisfies PreviewInspectorMessage,
-        targetOrigin,
+        targetOrigin
       )
 
       return true
     },
-    [preview],
+    [preview]
   )
 
   const postSeoAnalysisMessage = useCallback(() => {
@@ -317,22 +333,14 @@ export const useContentPreview = ({
         type: previewSeoAnalysisMessageType,
         requestId,
       },
-      targetOrigin,
+      targetOrigin
     )
 
     return true
   }, [preview])
 
   const updatePreviewFrame = useCallback(
-    ({
-      forceUrl = false,
-      path,
-      token,
-    }: {
-      forceUrl?: boolean
-      path: string
-      token: string
-    }) => {
+    ({ forceUrl = false, path, token }: { forceUrl?: boolean; path: string; token: string }) => {
       if (!preview) return
 
       const href = buildPreviewFrameUrl({
@@ -358,7 +366,7 @@ export const useContentPreview = ({
       clearPreviewBridgeFallback()
       setPreviewUrl(href)
     },
-    [clearPreviewBridgeFallback, postPreviewUpdateMessage, preview, schedulePreviewBridgeFallback],
+    [clearPreviewBridgeFallback, postPreviewUpdateMessage, preview, schedulePreviewBridgeFallback]
   )
 
   useEffect(() => {
@@ -452,6 +460,7 @@ export const useContentPreview = ({
       previewBridgeReady.current = true
       clearPreviewBridgeFallback()
       postPreviewInspectorMessage(previewInspectorEnabled)
+      if (focusedModule.current) focusModule(focusedModule.current)
       postSeoAnalysisMessage()
     }
 
@@ -460,6 +469,7 @@ export const useContentPreview = ({
     return () => window.removeEventListener('message', handleMessage)
   }, [
     clearPreviewBridgeFallback,
+    focusModule,
     clearSeoAnalysisTimeout,
     canSaveSeoAudit,
     contentTypeId,
@@ -483,58 +493,61 @@ export const useContentPreview = ({
     postPreviewInspectorMessage(previewInspectorEnabled)
   }, [postPreviewInspectorMessage, previewInspectorEnabled])
 
-  const handlePreview = useCallback(async ({ automatic = false }: { automatic?: boolean } = {}) => {
-    if (!preview || !previewRoute) return false
+  const handlePreview = useCallback(
+    async ({ automatic = false }: { automatic?: boolean } = {}) => {
+      if (!preview || !previewRoute) return false
 
-    const data = readFormData({ showSaveError: !automatic, validate: !automatic })
-    const templateModules = readTemplateModules?.({ validate: !automatic })
+      const data = readFormData({ showSaveError: !automatic, validate: !automatic })
+      const templateModules = readTemplateModules?.({ validate: !automatic })
 
-    if (!data || (readTemplateModules && !templateModules)) return false
+      if (!data || (readTemplateModules && !templateModules)) return false
 
-    setPreviewOpen(true)
-    setPreviewError(null)
+      setPreviewOpen(true)
+      setPreviewError(null)
 
-    const requestId = ++previewRequestId.current
+      const requestId = ++previewRequestId.current
 
-    try {
-      const result = await createPreview({
-        contentType: contentTypeName,
-        documentId: contentTypeId,
-        data,
-        templateModules,
-        languageCode,
-        routeKey: previewRoute.key,
-      })
+      try {
+        const result = await createPreview({
+          contentType: contentTypeName,
+          documentId: contentTypeId,
+          data,
+          templateModules,
+          languageCode,
+          routeKey: previewRoute.key,
+        })
 
-      if (requestId !== previewRequestId.current) return true
+        if (requestId !== previewRequestId.current) return true
 
-      updatePreviewFrame({
-        forceUrl: !previewOpen || !previewUrl,
-        path: result.path,
-        token: result.token,
-      })
-      return true
-    } catch {
-      if (requestId !== previewRequestId.current) return true
+        updatePreviewFrame({
+          forceUrl: !previewOpen || !previewUrl,
+          path: result.path,
+          token: result.token,
+        })
+        return true
+      } catch {
+        if (requestId !== previewRequestId.current) return true
 
-      setPreviewError(t('contentEdit.previewCouldNotLoad'))
-      if (!automatic) toast.error(t('contentEdit.previewCouldNotLoad'))
-      return true
-    }
-  }, [
-    contentTypeId,
-    contentTypeName,
-    createPreview,
-    languageCode,
-    preview,
-    previewOpen,
-    previewRoute,
-    previewUrl,
-    readFormData,
-    readTemplateModules,
-    t,
-    updatePreviewFrame,
-  ])
+        setPreviewError(t('contentEdit.previewCouldNotLoad'))
+        if (!automatic) toast.error(t('contentEdit.previewCouldNotLoad'))
+        return true
+      }
+    },
+    [
+      contentTypeId,
+      contentTypeName,
+      createPreview,
+      languageCode,
+      preview,
+      previewOpen,
+      previewRoute,
+      previewUrl,
+      readFormData,
+      readTemplateModules,
+      t,
+      updatePreviewFrame,
+    ]
+  )
 
   const handleSeoAnalysis = useCallback(async () => {
     if (!preview || !previewRoute) return
@@ -567,7 +580,7 @@ export const useContentPreview = ({
       pendingSeoAnalysisRequestId.current = analysisRequestId
       seoAnalysisTimeout.current = window.setTimeout(
         () => failSeoAnalysis(t('contentEdit.seoAnalysisTimeout')),
-        10000,
+        10000
       )
       updatePreviewFrame({
         forceUrl: !previewOpen,
@@ -577,9 +590,7 @@ export const useContentPreview = ({
     } catch (error) {
       if (requestId !== previewRequestId.current) return
 
-      failSeoAnalysis(
-        getActionErrorMessage(error, t('contentEdit.seoAnalysisPreviewError')),
-      )
+      failSeoAnalysis(getActionErrorMessage(error, t('contentEdit.seoAnalysisPreviewError')))
     }
   }, [
     clearSeoAnalysisTimeout,
@@ -608,6 +619,7 @@ export const useContentPreview = ({
   }, [canPreview, previewOpen])
 
   return {
+    focusModule,
     handlePreview,
     handleSeoAnalysis,
     isPreviewPending,

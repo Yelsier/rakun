@@ -42,7 +42,14 @@ Manager preview is enabled for the same origin by default. Disable it with
 The Bun web handler resolves the preview token through Rakun's
 `web.previewPage` operation. **Select module** in the manager preview highlights
 rendered modules on hover and opens their editing section on click. Inspection
-also works in production preview requests.
+also works in production preview requests. The manager fits a real 1440px desktop
+or 390px mobile viewport into its center canvas. Selecting a tree entry sends
+`rakun:preview:focus-module` with either a `layoutKey` or a zero-based `moduleIndex` within `entryType` (`content` by default, or
+`template`), optionally with `moduleId`. The bridge validates the parent window and
+origin and scrolls the module into view. Its outline lasts 1.5 seconds and a new
+selection restarts that interval, without intercepting page clicks. Inspection
+hover feedback remains active while inspection is enabled. Reduced-motion
+preferences are respected. No host setup is needed.
 
 ## Local media
 

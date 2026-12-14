@@ -3,6 +3,7 @@ import type { PageOutput } from '@rakun-kit/core/contracts'
 
 import {
   rakunPreviewInspectorMessageType,
+  rakunPreviewFocusModuleMessageType,
   rakunPreviewModuleSelectMessageType,
   rakunPreviewMessageType,
   rakunPreviewReadyMessageType,
@@ -59,6 +60,7 @@ export const RakunPreviewBridge = ({
   const readyMessageType = ${serializeScriptValue(rakunPreviewReadyMessageType)};
   const selectMessageType = ${serializeScriptValue(rakunPreviewModuleSelectMessageType)};
   const inspectorMessageType = ${serializeScriptValue(rakunPreviewInspectorMessageType)};
+  const focusMessageType = ${serializeScriptValue(rakunPreviewFocusModuleMessageType)};
   const seoAnalysisMessageType = ${serializeScriptValue(rakunPreviewSeoAnalysisMessageType)};
   const seoAnalysisResultMessageType = ${serializeScriptValue(rakunPreviewSeoAnalysisResultMessageType)};
   const seoAnalysisConfig = ${serializeScriptValue(seoAnalysisConfig)};
@@ -88,6 +90,9 @@ export const RakunPreviewBridge = ({
   let inspectEnabled = false;
   let activeModule = null;
   let activeOverlay = null;
+  let selectedModule = null;
+  let hoveredModule = null;
+  let selectionTimeout = 0;
 
   const installPreviewStyles = () => {
     if (document.getElementById("__rakunPreviewBridgeStyles")) return;
@@ -103,13 +108,15 @@ export const RakunPreviewBridge = ({
       "inset: 0 auto auto 0;" +
       "z-index: 2147483647;" +
       "pointer-events: none;" +
+      "box-sizing: border-box;" +
       "border: 2px solid rgba(42, 187, 103, 0.95);" +
       "background: rgba(42, 187, 103, 0.08);" +
       "box-shadow: 0 0 0 9999px rgba(20, 26, 31, 0.035), 0 0 0 4px rgba(42, 187, 103, 0.18);" +
       "border-radius: 6px;" +
       "transform: translate3d(-9999px, -9999px, 0);" +
-      "transition: transform 120ms ease, width 120ms ease, height 120ms ease;" +
-      "}";
+      "transition: transform 150ms ease-out, width 150ms ease-out, height 150ms ease-out;" +
+      "}" +
+      "@media (prefers-reduced-motion: reduce) { .__rakun-preview-module-outline { transition: none; } }";
 
     (document.head || document.documentElement).appendChild(style);
   };
@@ -119,6 +126,7 @@ export const RakunPreviewBridge = ({
     if (!document.body) return null;
 
     activeOverlay = document.createElement("div");
+    activeOverlay.hidden = true;
     activeOverlay.className = "__rakun-preview-module-outline";
     activeOverlay.setAttribute("aria-hidden", "true");
     document.body.appendChild(activeOverlay);
@@ -179,11 +187,16 @@ export const RakunPreviewBridge = ({
   };
 
   const hideOverlay = () => {
+    if (selectedModule && getModuleRect(selectedModule)) {
+      showOverlay(selectedModule);
+      return;
+    }
     activeModule = null;
     document.body?.classList.remove(hoverClassName);
 
     if (!activeOverlay) return;
 
+    activeOverlay.hidden = true;
     activeOverlay.style.transform = "translate3d(-9999px, -9999px, 0)";
     activeOverlay.style.width = "0px";
     activeOverlay.style.height = "0px";
@@ -194,6 +207,7 @@ export const RakunPreviewBridge = ({
     document.body?.classList.toggle(inspectClassName, inspectEnabled);
 
     if (!inspectEnabled) {
+      hoveredModule = null;
       hideOverlay();
     }
   };
@@ -213,6 +227,7 @@ export const RakunPreviewBridge = ({
     const bottom = Math.min(window.innerHeight, rect.bottom);
 
     activeModule = module;
+    overlay.hidden = false;
     document.body?.classList.add(hoverClassName);
     overlay.style.transform = "translate3d(" + left + "px, " + top + "px, 0)";
     overlay.style.width = Math.max(0, right - left) + "px";
@@ -258,6 +273,7 @@ export const RakunPreviewBridge = ({
     }
 
     const module = getModuleTarget(event.target);
+    hoveredModule = module;
 
     if (!module) {
       hideOverlay();
@@ -286,15 +302,18 @@ export const RakunPreviewBridge = ({
   };
 
   const handleViewportChange = () => {
-    if (inspectEnabled && activeModule) {
-      showOverlay(activeModule);
-    }
+    const module = (inspectEnabled && hoveredModule) || selectedModule;
+    if (module) showOverlay(module);
+    else hideOverlay();
   };
 
   installPreviewStyles();
   document.addEventListener("mousemove", handleModulePointerMove, true);
   document.addEventListener("click", handleModuleClick, true);
-  document.addEventListener("mouseleave", hideOverlay);
+  document.addEventListener("mouseleave", () => {
+    hoveredModule = null;
+    hideOverlay();
+  });
   window.addEventListener("scroll", handleViewportChange, true);
   window.addEventListener("resize", handleViewportChange);
 
@@ -442,6 +461,35 @@ export const RakunPreviewBridge = ({
     if (event.source !== window.parent) return;
     if (event.origin !== parentOrigin) return;
 
+    if (event.data?.type === focusMessageType) {
+      const message = event.data;
+      const hasLayout = typeof message.layoutKey === "string";
+      const hasIndex = Number.isInteger(message.moduleIndex) && message.moduleIndex >= 0;
+      const hasId = typeof message.moduleId === "string" && message.moduleId.length > 0;
+      if (!hasLayout && !hasIndex && !hasId) return;
+      const module = Array.from(document.querySelectorAll(moduleSelector)).find((element) => {
+        const data = element.dataset;
+        if (hasLayout) return data.rakunEntryType === "layout" && data.rakunLayoutKey === message.layoutKey;
+        if (data.rakunEntryType !== (message.entryType === "template" ? "template" : "content")) return false;
+        return hasIndex ? Number(data.rakunModuleIndex) === message.moduleIndex : data.rakunModuleId === message.moduleId;
+      });
+      if (!module) return;
+      window.clearTimeout(selectionTimeout);
+      selectedModule = module;
+      hoveredModule = null;
+      selectionTimeout = window.setTimeout(() => {
+        selectedModule = null;
+        if (inspectEnabled && hoveredModule) showOverlay(hoveredModule);
+        else hideOverlay();
+      }, 1500);
+      const target = module.getClientRects().length ? module : module.firstElementChild;
+      target?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      requestAnimationFrame(() => {
+        if (selectedModule === module) showOverlay(module);
+      });
+      return;
+    }
+
     if (isPreviewInspectorMessage(event.data)) {
       setInspectEnabled(event.data.enabled);
       return;
@@ -466,6 +514,13 @@ export const RakunPreviewBridge = ({
 
     window[navigationKey] = nextHref;
     window.location.replace(nextHref);
+  });
+
+  window.addEventListener("pagehide", () => {
+    window.clearTimeout(selectionTimeout);
+    selectedModule = null;
+    hoveredModule = null;
+    hideOverlay();
   });
 
   postToParent({ type: readyMessageType });

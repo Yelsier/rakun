@@ -29,7 +29,7 @@ import { toast } from 'sonner'
 
 import type { ListPropsRef } from '.'
 import { TemplateModulesContext, TemplateOrderContext } from './templateModules'
-import { getContentModuleOrder } from './templateModuleOrder'
+import { getContentModuleOrder, getTemplatePromotionOrder } from './templateModuleOrder'
 import { fieldsMap, type FieldRef } from '../../ContentTypeEdit'
 import { type FieldValue, useFieldValues } from '../shared'
 import { useConditionFieldState } from '../shared/condition-state'
@@ -76,6 +76,16 @@ import { useSession } from '@/state/session'
 import { getEncodedContentPermissions } from '@/state/permissions'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
+import {
+  VisualModule,
+  VisualModuleHeaderSlot,
+  useVisualRegistry,
+  useVisualSnapshot,
+  useVisualScope,
+  useVisualSurface,
+} from '../../_context/VisualEditorContext'
+import type { VisualModuleItem, VisualModuleGroup } from '../../_context/visual-editor-store'
+import { SelectedSharedModuleEditor } from '../../_components/SharedLayoutEditor'
 
 const EMPTY_TEMPLATE_MODULES: ListFieldValueItem<FieldValue>[] = []
 
@@ -234,12 +244,43 @@ const AddListButtons = React.memo(
 
 AddListButtons.displayName = 'AddListButtons'
 
+const ModuleCardTrigger = ({
+  visual,
+  disabled,
+  children,
+}: {
+  visual: boolean
+  disabled: boolean
+  children: React.ReactElement
+}) =>
+  visual ? (
+    children
+  ) : (
+    <CollapsibleTrigger asChild disabled={disabled}>
+      {children}
+    </CollapsibleTrigger>
+  )
+
 const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
   const t = useTranslations()
+  const registry = useVisualRegistry()
+  const visualSnapshot = useVisualSnapshot(true)
+  const visualScope = useVisualScope()
+  const visualRegistry = props.config.ui === 'Iterator' || visualScope.parentId ? registry : null
+  const visualSurface = useVisualSurface()
+  const visualSelect = useRef(visualSurface?.select)
+  visualSelect.current = visualSurface?.select
+  const pickerTrigger = useRef<HTMLDivElement>(null)
   const templateContext = useContext(TemplateModulesContext)
   const templateOrder = useContext(TemplateOrderContext)
+  const templateGroup = visualSnapshot.groups.find(
+    (group) => group.source === 'template' && !group.parentId
+  )
   const sharedModules =
-    templateContext?.fieldId === id ? templateContext.modules : EMPTY_TEMPLATE_MODULES
+    templateContext?.fieldId === id
+      ? ((templateGroup?.getModules?.() as ListFieldValueItem<FieldValue>[] | undefined) ??
+        templateContext.modules)
+      : EMPTY_TEMPLATE_MODULES
   const lockedModules = useMemo(
     () =>
       sharedModules.map((module, index) => ({
@@ -279,9 +320,13 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
       props.defaultData as (ListFieldValueItem<FieldValue> & {
         uid?: string
       })[]
-    )?.map((item) => ({
+    )?.map((item, index) => ({
       ...item,
-      uid: item.uid || crypto.randomUUID(),
+      uid:
+        item.uid ||
+        (visualScope.source === 'template'
+          ? getTemplateModuleKey(item, index)
+          : crypto.randomUUID()),
     })),
     defaultValue: [],
     validateValue: (value) => {
@@ -306,6 +351,14 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
 
   useEffect(() => {
     if (!addedModuleUid) return
+    if (visualRegistry) {
+      // Wait until this commit has registered the new instance with the tree.
+      const frame = window.requestAnimationFrame(() => {
+        visualSelect.current?.(`${id}.${addedModuleUid}`)
+        setAddedModuleUid(null)
+      })
+      return () => window.cancelAnimationFrame(frame)
+    }
 
     let nextFrame = 0
     const frame = window.requestAnimationFrame(() => {
@@ -352,7 +405,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
       window.cancelAnimationFrame(frame)
       window.cancelAnimationFrame(nextFrame)
     }
-  }, [addedModuleUid, id])
+  }, [addedModuleUid, id, visualRegistry])
 
   const getItemFallbackValue = useCallback(
     (item: ListFieldValues[number]) => {
@@ -499,18 +552,42 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
 
   const handleDelete = useCallback(
     (uid: string) => {
-      onValueChange(
-        value
-          .filter((item) => item.uid !== uid)
-          .map((item) => ({
-            ...item,
-            value: getItemStateValue(item),
-          }))
-      )
+      const next = getCurrentListState().filter((item) => item.uid !== uid)
+      valueRef.current = next
+      onValueChange(next)
       delete refs.current[uid]
     },
-    [getItemStateValue, onValueChange, value]
+    [getCurrentListState, onValueChange]
   )
+
+  const moveToTemplate = (uid: string, destination: VisualModuleGroup) => {
+    const module = getCurrentListState().find((item) => item.uid === uid)
+    if (
+      !module ||
+      visualScope.source !== 'content' ||
+      visualScope.parentId ||
+      destination.source !== 'template' ||
+      destination.parentId ||
+      !destination.fieldNames?.includes(module.name)
+    )
+      return
+    const nextUid = crypto.randomUUID()
+    const mixed = listItems.map((item) => ({ ...item, value: getItemStateValue(item) }))
+    const plan = getTemplatePromotionOrder(
+      mixed,
+      uid,
+      lockedModules.map((item) => item.uid),
+      nextUid
+    )
+    if (!plan) return
+    const transferred = { ...module, uid: nextUid }
+    delete transferred.templateBefore
+    if (!destination.insert?.(transferred, plan.beforeKey)) return
+    valueRef.current = plan.content
+    onValueChange(plan.content)
+    templateOrder?.onOrderChange(plan.order, plan.content)
+    delete refs.current[uid]
+  }
 
   const handleAddItem = useCallback(
     (fieldName: string, initialValue?: FieldValue) => {
@@ -726,6 +803,107 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
       ? t(visibilityItem.name)
       : undefined
 
+  const visualItems: VisualModuleItem[] = listItems.flatMap((item) => {
+    const config = props.fields.find((field) => field.name === item.name)
+    if (!config) return []
+    const liveValue = (refs.current[item.uid]?.getState() as FieldValue | undefined) ?? item.value
+    return [
+      {
+        id: `${id}.${item.uid}`,
+        uid: item.uid,
+        fieldName: item.name,
+        title: resolveModuleItemTitle({
+          typeTitle: t(getIteratorModuleDisplay(config).title),
+          distinguishingLabel: getModuleDistinguishingLabel(
+            config.field,
+            liveValue,
+            getTranslation
+          ),
+        }),
+        moduleId: getModuleId(item),
+        templateAlias: isLocked(item),
+        templateKey: isLocked(item)
+          ? item.uid.slice('template:'.length)
+          : visualScope.source === 'template'
+            ? item.uid
+            : undefined,
+        hidden: !isIteratorItemVisible(item, conditionFieldState?.fieldState ?? {}),
+      },
+    ]
+  })
+  const visualSignature = JSON.stringify(visualItems)
+  const visualHandlers = useRef({
+    handleSort,
+    listItems,
+    handleAddItem,
+    handleDelete,
+    getCurrentListState,
+    moveToTemplate,
+    onValueChange,
+    fields: props.fields,
+  })
+  visualHandlers.current = {
+    handleSort,
+    listItems,
+    handleAddItem,
+    handleDelete,
+    getCurrentListState,
+    moveToTemplate,
+    onValueChange,
+    fields: props.fields,
+  }
+  useEffect(() => {
+    if (!visualRegistry) return
+    visualRegistry.register({
+      id,
+      source: visualScope.source,
+      parentId: visualScope.parentId,
+      items: JSON.parse(visualSignature) as VisualModuleItem[],
+      fieldNames: props.fields.map((field) => field.name),
+      fields: props.fields,
+      getModules: () => visualHandlers.current.getCurrentListState(),
+      remove: (uid) => visualHandlers.current.handleDelete(uid),
+      moveToTemplate: (uid, destination) => visualHandlers.current.moveToTemplate(uid, destination),
+      insert: (module, beforeKey) => {
+        const current = visualHandlers.current
+        if (!current.fields.some((field) => field.name === module.name)) return false
+        const modules = current.getCurrentListState()
+        if (modules.some((item) => item.uid === module.uid)) return false
+        const beforeIndex =
+          beforeKey === undefined
+            ? -1
+            : modules.findIndex((item, index) => getTemplateModuleKey(item, index) === beforeKey)
+        const next = [...modules]
+        next.splice(
+          beforeIndex < 0 ? next.length : beforeIndex,
+          0,
+          module as ListFieldValues[number]
+        )
+        valueRef.current = next
+        current.onValueChange(next)
+        setAddedModuleUid(module.uid)
+        return true
+      },
+      add: () => {
+        const trigger = pickerTrigger.current?.querySelector<HTMLButtonElement>('button')
+        if (trigger) trigger.click()
+        else {
+          const first = visualHandlers.current.fields[0]
+          if (first) visualHandlers.current.handleAddItem(first.name)
+        }
+      },
+      reorder: (uids) => {
+        const current = visualHandlers.current
+        const byUid = new Map(current.listItems.map((item) => [item.uid, item]))
+        const next = uids
+          .map((uid) => byUid.get(uid))
+          .filter((item): item is ListFieldValues[number] => Boolean(item))
+        if (next.length === current.listItems.length) current.handleSort(next)
+      },
+    })
+  }, [visualRegistry, id, visualScope.source, visualScope.parentId, visualSignature])
+  useEffect(() => () => visualRegistry?.unregister(id), [visualRegistry, id])
+
   return (
     <Sortable value={listItems} onValueChange={handleSort} getItemValue={(item) => item.uid}>
       <FieldWrapper
@@ -784,215 +962,279 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
 
                 if (isLocked(item)) {
                   return (
-                    <SortableItem key={item.uid} value={item.uid} asChild>
-                      <Card
-                        className="w-full py-3"
-                        tabIndex={-1}
-                        data-rakun-manager-list-field-id={id}
-                        data-rakun-manager-list-item-uid={item.uid}
-                        data-rakun-manager-module-item=""
-                        data-rakun-manager-module-locked=""
-                        data-rakun-manager-module-navigation-id={`${id}.${item.uid}`}
-                        data-rakun-manager-module-title={moduleTitle}
-                      >
-                        <CardHeader className="flex flex-row items-center gap-2">
-                          <SortableItemHandle asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-8 shrink-0"
-                              aria-label={t('modules.reorder')}
+                    <VisualModule
+                      key={item.uid}
+                      id={`${id}.${item.uid}`}
+                      enabled={Boolean(visualRegistry)}
+                    >
+                      <SortableItem value={item.uid} asChild>
+                        <Card
+                          className="w-full py-3"
+                          tabIndex={-1}
+                          data-rakun-manager-list-field-id={id}
+                          data-rakun-manager-list-item-uid={item.uid}
+                          data-rakun-manager-module-item=""
+                          data-rakun-manager-module-locked=""
+                          data-rakun-manager-module-navigation-id={`${id}.${item.uid}`}
+                          data-rakun-manager-module-title={moduleTitle}
+                        >
+                          <CardHeader className="flex flex-row items-center gap-2">
+                            <SortableItemHandle asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8 shrink-0"
+                                aria-label={t('modules.reorder')}
+                              >
+                                <GripVertical className="size-4" />
+                              </Button>
+                            </SortableItemHandle>
+                            <Lock
+                              className="size-4 text-muted-foreground"
+                              aria-label={t('modules.templateLocked')}
+                            />
+                            <CardTitle
+                              hidden={Boolean(visualRegistry)}
+                              className="min-w-0 flex-1 truncate"
                             >
-                              <GripVertical className="size-4" />
-                            </Button>
-                          </SortableItemHandle>
-                          <Lock
-                            className="size-4 text-muted-foreground"
-                            aria-label={t('modules.templateLocked')}
-                          />
-                          <CardTitle className="min-w-0 flex-1 truncate">{moduleTitle}</CardTitle>
-                          <Badge variant="secondary">{t('contentEdit.tabTemplate')}</Badge>
-                        </CardHeader>
-                      </Card>
-                    </SortableItem>
+                              {moduleTitle}
+                            </CardTitle>
+                            <Badge variant="secondary">{t('contentEdit.tabTemplate')}</Badge>
+                          </CardHeader>
+                        </Card>
+                      </SortableItem>
+                    </VisualModule>
                   )
                 }
 
                 return (
-                  <SortableItem key={item.uid} value={item.uid} asChild>
-                    <div
-                      tabIndex={-1}
-                      className="flex gap-2"
-                      data-rakun-manager-field-id={id}
-                      data-rakun-manager-list-field-id={id}
-                      data-rakun-manager-list-item-uid={item.uid}
-                      data-rakun-manager-module-id={moduleId}
-                      data-rakun-manager-module-index={i}
-                      data-rakun-manager-module-item=""
-                      data-rakun-manager-module-navigation-id={`${id}.${item.uid}`}
-                      data-rakun-manager-module-title={moduleTitle}
-                    >
-                      <Collapsible
-                        defaultOpen={!noModulesToRender}
-                        className="group/module w-full"
+                  <VisualModule
+                    key={item.uid}
+                    id={`${id}.${item.uid}`}
+                    enabled={Boolean(visualRegistry)}
+                  >
+                    <SortableItem value={item.uid} asChild>
+                      <div
+                        tabIndex={-1}
+                        className="flex gap-2"
+                        data-rakun-manager-field-id={id}
+                        data-rakun-manager-list-field-id={id}
+                        data-rakun-manager-list-item-uid={item.uid}
+                        data-rakun-manager-module-id={moduleId}
+                        data-rakun-manager-module-index={i}
+                        data-rakun-manager-module-item=""
+                        data-rakun-manager-module-navigation-id={`${id}.${item.uid}`}
+                        data-rakun-manager-module-title={moduleTitle}
                       >
-                        <Card
-                          className={cn(
-                            'w-full',
-                            'group-data-[state=closed]/module:gap-0 group-data-[state=closed]/module:py-2',
-                            item.visibleWhen &&
-                              !isVisibleForCurrentDocument &&
-                              'border-dashed opacity-70'
-                          )}
+                        <Collapsible
+                          defaultOpen={!noModulesToRender}
+                          {...(visualRegistry ? { open: true } : {})}
+                          className="group/module w-full"
                         >
-                          <CardHeader className="gap-3 group-data-[state=closed]/module:gap-0">
-                            <CollapsibleTrigger asChild disabled={noModulesToRender}>
-                              <div
-                                className="flex min-w-0 cursor-pointer flex-col gap-3"
-                                data-rakun-manager-module-trigger=""
+                          <Card
+                            className={cn(
+                              'w-full',
+                              'group-data-[state=closed]/module:gap-0 group-data-[state=closed]/module:py-2',
+                              item.visibleWhen &&
+                                !isVisibleForCurrentDocument &&
+                                'border-dashed opacity-70'
+                            )}
+                          >
+                            <CardHeader
+                              hidden={Boolean(visualRegistry) && !item.visibleWhen}
+                              className="gap-3 group-data-[state=closed]/module:gap-0"
+                            >
+                              <ModuleCardTrigger
+                                visual={Boolean(visualRegistry)}
+                                disabled={noModulesToRender}
                               >
-                                <CardTitle className="flex min-w-0 items-center gap-2">
-                                  <SortableItemHandle asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="size-8 shrink-0"
-                                      aria-label={t('modules.reorder')}
-                                    >
-                                      <GripVertical className="h-4 w-4" />
-                                    </Button>
-                                  </SortableItemHandle>
-                                  <ModuleIcon className="size-4 shrink-0 text-muted-foreground" />
-                                  <div className="min-w-0 flex-1">
-                                    <span
-                                      className="block truncate"
-                                      data-rakun-manager-module-title-text=""
-                                    >
-                                      {moduleTitle}
-                                    </span>
-                                    {distinguishingLabel && distinguishingLabel !== typeTitle ? (
-                                      <span className="mt-1 block truncate text-xs font-normal text-muted-foreground">
-                                        {typeTitle}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  {!noModulesToRender ? (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="size-8 shrink-0"
-                                      asChild
-                                    >
-                                      <div>
-                                        <ChevronsUpDown />
-                                        <span className="sr-only">{t('common.toggle')}</span>
-                                      </div>
-                                    </Button>
-                                  ) : null}
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
+                                <div
+                                  className="flex min-w-0 cursor-pointer flex-col gap-3"
+                                  data-rakun-manager-module-trigger=""
+                                >
+                                  <CardTitle
+                                    hidden={Boolean(visualRegistry)}
+                                    className="flex min-w-0 items-center gap-2"
+                                  >
+                                    <SortableItemHandle asChild>
                                       <Button
-                                        type="button"
                                         variant="ghost"
                                         size="icon"
                                         className="size-8 shrink-0"
-                                        aria-label={t('contentEdit.moreActions')}
-                                        onClick={(event) => event.stopPropagation()}
+                                        aria-label={t('modules.reorder')}
                                       >
-                                        <MoreVertical />
+                                        <GripVertical className="h-4 w-4" />
                                       </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent
-                                      align="end"
-                                      className="min-w-52"
-                                      onClick={(event) => event.stopPropagation()}
-                                    >
-                                      {showIteratorChrome ? (
-                                        <DropdownMenuItem
-                                          onSelect={() => setVisibilityUid(item.uid)}
-                                        >
-                                          <Eye />
-                                          {t('modules.moduleVisibility')}
-                                        </DropdownMenuItem>
-                                      ) : null}
-                                      {showIteratorChrome && !isSavedModule && canSaveGlobal ? (
-                                        <DropdownMenuItem
-                                          disabled={savingUid === item.uid}
-                                          onSelect={() => void handleSaveModule(item, moduleTitle)}
-                                        >
-                                          <Save />
-                                          {t('modules.saveModule', { title: moduleTitle })}
-                                        </DropdownMenuItem>
-                                      ) : null}
-                                      {showIteratorChrome && isSavedModule ? (
-                                        <DropdownMenuItem
-                                          disabled={unlinkingUid === item.uid}
-                                          onSelect={() => void handleUnlinkModule(item, moduleTitle)}
-                                        >
-                                          <Unlink />
-                                          {t('modules.unlinkModule', { title: moduleTitle })}
-                                        </DropdownMenuItem>
-                                      ) : null}
-                                      {showIteratorChrome ? <DropdownMenuSeparator /> : null}
-                                      <DropdownMenuItem
-                                        variant="destructive"
-                                        onSelect={() => handleDelete(item.uid)}
+                                    </SortableItemHandle>
+                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`} slot="icon">
+                                      <ModuleIcon
+                                        aria-hidden
+                                        className="size-4 shrink-0 text-muted-foreground"
+                                      />
+                                    </VisualModuleHeaderSlot>
+                                    <div className="min-w-0 flex-1">
+                                      <span
+                                        className="block truncate"
+                                        data-rakun-manager-module-title-text=""
                                       >
-                                        <Trash />
-                                        {t('common.delete')}
-                                      </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
-                                </CardTitle>
-                                {item.visibleWhen ? (
-                                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                    <Badge variant="outline" className="max-w-full shrink">
-                                      <span className="truncate">
-                                        {isVisibleForCurrentDocument
-                                          ? t('modules.conditional')
-                                          : t('modules.hiddenForDocument', {
-                                              contentType:
-                                                props.parentContentType?.name ??
-                                                t('modules.documentFallback'),
-                                            })}
+                                        {moduleTitle}
                                       </span>
+                                      {distinguishingLabel && distinguishingLabel !== typeTitle ? (
+                                        <span className="mt-1 block truncate text-xs font-normal text-muted-foreground">
+                                          {typeTitle}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {!noModulesToRender ? (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-8 shrink-0"
+                                        asChild
+                                      >
+                                        <div>
+                                          <ChevronsUpDown />
+                                          <span className="sr-only">{t('common.toggle')}</span>
+                                        </div>
+                                      </Button>
+                                    ) : null}
+                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`} slot="actions">
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 shrink-0"
+                                            aria-label={t('contentEdit.moreActions')}
+                                            onClick={(event) => event.stopPropagation()}
+                                          >
+                                            <MoreVertical />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                          align="end"
+                                          className="min-w-52"
+                                          onClick={(event) => event.stopPropagation()}
+                                        >
+                                          {showIteratorChrome ? (
+                                            <DropdownMenuItem
+                                              onSelect={() => setVisibilityUid(item.uid)}
+                                            >
+                                              <Eye />
+                                              {t('modules.moduleVisibility')}
+                                            </DropdownMenuItem>
+                                          ) : null}
+                                          {showIteratorChrome && !isSavedModule && canSaveGlobal ? (
+                                            <DropdownMenuItem
+                                              disabled={savingUid === item.uid}
+                                              onSelect={() =>
+                                                void handleSaveModule(item, moduleTitle)
+                                              }
+                                            >
+                                              <Save />
+                                              {t('modules.saveModule', { title: moduleTitle })}
+                                            </DropdownMenuItem>
+                                          ) : null}
+                                          {showIteratorChrome && isSavedModule ? (
+                                            <DropdownMenuItem
+                                              disabled={unlinkingUid === item.uid}
+                                              onSelect={() =>
+                                                void handleUnlinkModule(item, moduleTitle)
+                                              }
+                                            >
+                                              <Unlink />
+                                              {t('modules.unlinkModule', { title: moduleTitle })}
+                                            </DropdownMenuItem>
+                                          ) : null}
+                                          {showIteratorChrome ? <DropdownMenuSeparator /> : null}
+                                          <DropdownMenuItem
+                                            variant="destructive"
+                                            onSelect={() => handleDelete(item.uid)}
+                                          >
+                                            <Trash />
+                                            {t('common.delete')}
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </VisualModuleHeaderSlot>
+                                  </CardTitle>
+                                  {item.visibleWhen ? (
+                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                      <Badge variant="outline" className="max-w-full shrink">
+                                        <span className="truncate">
+                                          {isVisibleForCurrentDocument
+                                            ? t('modules.conditional')
+                                            : t('modules.hiddenForDocument', {
+                                                contentType:
+                                                  props.parentContentType?.name ??
+                                                  t('modules.documentFallback'),
+                                              })}
+                                        </span>
+                                      </Badge>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </ModuleCardTrigger>
+                            </CardHeader>
+                            {!noModulesToRender ? (
+                              <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+                                <CardContent className="grid gap-4">
+                                  {isSavedModule ? (
+                                    <Badge variant="secondary" className="w-fit max-w-full">
+                                      <span className="truncate">{t('common.global')}</span>
                                     </Badge>
-                                  </div>
-                                ) : null}
-                              </div>
-                            </CollapsibleTrigger>
-                          </CardHeader>
-                          {!noModulesToRender ? (
-                            <CollapsibleContent forceMount className="data-[state=closed]:hidden">
-                              <CardContent className="grid gap-4">
-                                {isSavedModule ? (
-                                  <Badge variant="secondary" className="w-fit max-w-full">
-                                    <span className="truncate">{t('common.global')}</span>
-                                  </Badge>
-                                ) : null}
-                                <FieldComponent
-                                  key={fieldKey}
-                                  id={`${id}.${item.uid}.${fieldConfig.name}`}
-                                  ref={setRef(item.uid)}
-                                  collapsible
-                                  defaultData={item.value}
-                                  parentContentType={props.parentContentType}
-                                  {...fieldConfig.field}
-                                />
-                              </CardContent>
-                            </CollapsibleContent>
-                          ) : null}
-                        </Card>
-                      </Collapsible>
-                    </div>
-                  </SortableItem>
+                                  ) : null}
+                                  <FieldComponent
+                                    key={fieldKey}
+                                    id={`${id}.${item.uid}.${fieldConfig.name}`}
+                                    ref={setRef(item.uid)}
+                                    collapsible
+                                    defaultData={item.value}
+                                    parentContentType={props.parentContentType}
+                                    {...fieldConfig.field}
+                                  />
+                                  {visualRegistry && isSavedModule && relationField && moduleId ? (
+                                    <SelectedSharedModuleEditor
+                                      moduleItemId={`${id}.${item.uid}`}
+                                      contentTypeName={relationField.contentType.name}
+                                      documentId={moduleId}
+                                    />
+                                  ) : null}
+                                </CardContent>
+                              </CollapsibleContent>
+                            ) : null}
+                          </Card>
+                        </Collapsible>
+                      </div>
+                    </SortableItem>
+                  </VisualModule>
                 )
               })}
             </div>
           </SortableContent>
         )}
         {props.config.ui === 'Iterator' ? (
-          <IteratorModulePickerDialog fields={props.fields} onAdd={handleAddItem} />
+          <div ref={pickerTrigger}>
+            <IteratorModulePickerDialog
+              fields={props.fields}
+              onAdd={handleAddItem}
+              sharedTemplate={
+                visualRegistry &&
+                visualScope.source === 'content' &&
+                !visualScope.parentId &&
+                visualSurface?.canUpdateTemplate &&
+                templateGroup?.fields &&
+                templateGroup.insert
+                  ? {
+                      fields: templateGroup.fields,
+                      onAdd: (name, value) =>
+                        templateGroup.insert?.({ name, value, uid: crypto.randomUUID() }) ?? false,
+                    }
+                  : undefined
+              }
+            />
+          </div>
         ) : null}
         <IteratorVisibilityDialog
           open={visibilityItem !== undefined}

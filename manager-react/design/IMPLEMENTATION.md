@@ -71,3 +71,266 @@ funcionales incluidos en esta implementación.
   reiniciar Vite para evitar que la revisión use una transformación cacheada.
 - Las mediciones de overflow se interpretan junto a las capturas y al scroll
   intencional; un skeleton oculto tampoco indica una pantalla aún cargando.
+
+
+## Visual page editor: 13 December 2026
+
+The approved page-editor redesign adds an ordered structure tree, a real 1440px
+or 390px preview fitted to the center canvas, and a persistent inspector. Module
+portals retain their form owners, refs and pending state. Info/SEO, variants and
+history reuse existing functions; shared template provenance remains explicit.
+Route-layout documents and referenced shared modules have independent save scopes.
+
+Playwright ran against a separate local MongoDB fixture database, including real
+Bun preview iframes and an additional header/footer route layout. Evidence is in
+`.codex/page-editor-2026-12-13/` (ignored by Git); browser authentication remains
+outside the repository.
+
+Verified behavior:
+
+- Desktop iframe `innerWidth` 1440; mobile iframe `innerWidth` 390. Device changes,
+  inspector switches, keyboard resizing and fullscreen retain the iframe element.
+- Module/SEO switching retains pending values in multiple modules. Template aliases
+  open their shared fields. Preview clicks select the corresponding module.
+- 1920, 1440, 834, 390 and 320px layouts have no document horizontal overflow;
+  tablet structure overlay and mobile Structure/Preview/Edit flows work.
+- Separate shared header/footer drafts survive switching. Page Save leaves both
+  documents unchanged; shared Save persists only its own document and refreshes
+  the preview. Shared Discard restores the mounted inputs.
+- Referenced saved content modules expose their shared document editor. Reordering
+  retains pending values. Add selects the new module; Delete selects a survivor.
+- Invalid required translated input blocks save and receives focus in the inspector.
+- Coarse-pointer mobile controls expose 44px move targets without horizontal overflow.
+- Template and page-owned preview indexes use independent source counters; clicks
+  on the shared footer and on inline content open the exact inspector instance.
+- Next bridge was exercised in Chromium with repeated module IDs, positional
+  selection, layout targeting, foreign-window rejection and reduced motion.
+- Manager: 100 unit tests, including selection/deletion and translated-required
+  validation. Lint passes. Monorepo build and subsequent affected package builds
+  cover ESM/CJS, CSS, locales, Bun and Next.
+
+Playwright exposed and guided fixes for an initial template-loading tree recursion,
+invalid ARIA on the visual module heading, discard of unchanged saved snapshots,
+metadata incorrectly satisfying translated required fields, and registering a new
+module before selecting it. Selection/viewport changes do not create persistent
+business events; API mutations and failures retain existing core event logging.
+
+Limits: axe reports the Bun manager shell's existing missing document title and
+HTML language. The editor's new ARIA issue is resolved. This fixture does not
+establish full accessibility conformance, broad plugin coverage, every permission
+combination, or simultaneous human collaboration. No production data was used.
+
+
+### Field header wrapping follow-up
+
+Removed the 16rem flex basis reserved for compact field actions in regular and
+collapsible field headers. Actions now use intrinsic width and only wrap when
+the actual label and controls cannot share a row.
+
+Playwright verified Canonical Url at inspector widths 320, 360 and 560px: the
+90px label and 54px actions remain aligned on one row. A long label does not
+introduce overflow. Manager ESM/CJS/CSS build and lint pass. Evidence:
+`.codex/field-header-results.json` and `.codex/field-header-320.png`.
+
+This follow-up checks manager field geometry only. The isolated NODE_PATH test
+harness displayed a React resolution error inside its web preview iframe; it
+therefore does not provide additional validation of web-page rendering.
+
+### SEO inspector spacing follow-up
+
+Removed the workspace inset around SEO so its own tab bar and bodies provide a
+single 12px horizontal margin. Metadata/Analysis now uses a compact 44px bar;
+metadata fields and analysis content share its alignment.
+
+Playwright checked both tabs at inspector widths 320, 360 and 560px: measured
+12px body/tab padding, no nested workspace padding and no horizontal overflow.
+Manager ESM/CJS/CSS build and lint pass. Evidence:
+`.codex/seo-padding-results.json` and `.codex/seo-padding-320-metadata.png`.
+This check stubs the web preview document and validates manager geometry only.
+
+### SEO analysis section composition follow-up
+
+The system permits Cards (History and Variants also use them), but SEO's
+page-style Card padding and repeated frames were too heavy inside an inspector.
+Replaced those wrappers with semantic sections, compact headings and two major
+dividers. Checks and saved audits use rows; empty states are inline. Google and
+social output retain a single preview frame. Status icons/text, existing report
+generation, permissions and saved-report selection remain available.
+
+Manager ESM/CJS/CSS build and lint pass. Playwright checks empty and saved-report
+states at inspector widths 320/560px in light/dark themes, plus a preview timeout
+and a legacy findings-only snapshot. Checks cover horizontal overflow, absence
+of Card/section frames, keyboard audit selection/tab switching, returning to the
+current report and JSON disclosure. Evidence: `.codex/seo-sections-results.json`
+and `.codex/seo-sections-*.png`. The isolated fixture mocks saved audits and the
+web iframe without persisting reports; it validates manager composition rather
+than report generation or adapter rendering.
+
+### Field label spacing follow-up
+
+Regular ContentTypeEdit field headers now leave 8px before the control instead
+of 16px, including headers with help descriptions. Inter-field gaps remain
+independent. Manager ESM/CJS/CSS build and lint pass. Playwright measured the
+8px header/control gap for SEO title, textarea description and Canonical Url
+(with help text) at 320/560px in light/dark themes; no horizontal overflow or
+browser errors, and input keyboard focus works. Evidence:
+`.codex/field-spacing-results.json` and `.codex/field-spacing-320-dark.png`.
+The fixture stubs the iframe and checks manager field geometry only.
+
+### Single module inspector heading
+
+Moved the selected module's existing icon and actions menu into the inspector
+heading beside its title. The body hides its duplicate module heading while
+keeping conditional badges, Global status, fields and shared Save/Discard.
+Header slots use portals to retain the module's action handlers and permission
+scope; field owners stay mounted. Nonvisual module cards retain their headings
+and menus. Layout slot headings also defer to the visual inspector title.
+
+Manager ESM/CJS/CSS build and lint pass. Playwright checked local, referenced
+global and template modules, one visible title/icon/menu, keyboard menu opening
+and focus return, the visibility dialog, switching through SEO, retained field
+DOM instances, shared controls at 320/560px and a 320px mobile viewport. No
+horizontal overflow or browser errors. Evidence:
+`.codex/module-header-results.json` and `.codex/module-header-shared-320.png`.
+The iframe is stubbed, no content is saved, and this fixture currently has no
+layout slots; the layout-heading conditional is covered by build/static review
+rather than a browser fixture. Read-only permission combinations and nonvisual
+cards were reviewed in code, not exercised with separate browser users/routes.
+
+### Shared module action layout
+
+Separated shared-document status from its action row. Discard/Save now fill the
+available width with an 8px gap, stacking below 384px container content width
+and using equal columns above it. Labels may wrap without overflowing.
+
+Manager ESM/CJS/CSS build and lint pass. Playwright checked 320/360/560px
+inspectors in light/dark themes, a 320px mobile viewport, longer action labels,
+equal button widths and keyboard opening/cancelling of the discard dialog.
+No horizontal overflow or browser errors. Evidence:
+`.codex/shared-actions-results.json` and `.codex/shared-actions-320-dark.png`.
+The iframe is stubbed; no document was saved or discarded. This follow-up checks
+layout and dialog access rather than changing the existing mutation lifecycle.
+
+### Module tree context menu and promotion
+
+Removed inline up/down buttons. Each module row now opens sibling movement,
+Content-to-Template promotion (eligible root modules only) and confirmed removal
+through right-click, Shift+F10 or touch long-press. Drag handles and Alt+Up/Down
+remain available. Template deletion resolves the page alias to its real owner,
+requires template update permission and explains the shared effect. Referenced
+documents are never deleted by removing their module placement.
+
+Promotion reads live field states, retains references/conditions, generates a
+fresh shared identity and updates page anchors to preserve the rendered position.
+The tree reads live template membership so additions/removals appear before Save.
+Template keys use stable module identities, including legacy initial modules;
+inserting before an existing module no longer borrows that module's identity.
+Page/template Save and Discard retain their existing resource scopes. No new API
+operation or persistent business event is introduced: draft field edits use the
+existing collaboration lifecycle and Save operations retain their event logging.
+
+Playwright uncovered deletion-only Yjs updates that did not advance state vectors
+and could be skipped by template Save/Discard. Manager field writes now advance
+private CRDT bookkeeping for those edits. This metadata stays outside content
+snapshots; collaborative text/array types and the existing sync contract remain.
+
+Validation: manager ESM/CJS/CSS and locale builds, manager lint, and 105 tests
+(214 expectations), including promotion anchors and deletion-only sync regressions.
+Playwright verified keyboard/right-click/touch menus, boundaries, reorder data,
+delete confirmation/cancellation, live promotion values/position/selection,
+Save/reload, template removal, Discard restoration, deletion-only Save/reload,
+global-reference promotion and a read-only template response. No browser errors.
+Evidence: `.codex/tree-menu-results.json`, `.codex/tree-menu-keyboard.png`,
+`.codex/tree-menu-promoted.png` and `.codex/tree-menu-mobile.png`.
+
+The browser fixture uses copied scratch databases, a stubbed web iframe and a
+mocked read-only template response; it does not establish web-rendering behavior,
+simultaneous-editor coverage or server-side role authorization. Browser checks use
+Counter and saved PageSection modules; nested-module promotion is deliberately
+unavailable. The base fixture/user preview was not modified by these tests.
+
+### Alt+Up/Down focus follow-up
+
+Reproduced Alt+Up doing nothing after clicking a module label: only the drag
+handle had the key handler. Movement now belongs to the whole module row;
+its main button advertises the shortcuts. The same shortcuts in an open context
+menu activate its existing move command and close through the normal menu flow.
+Keyboard events are consumed once, with existing boundaries and read-only checks.
+
+Manager ESM/CJS/CSS build and lint pass. Playwright verifies both directions from
+the label, exactly one move from the handle, repeated movement at both boundaries,
+menu command/focus return, context-menu deletion cancellation, and retained field
+values/DOM. Utility and inspector focus do not reorder modules. Evidence:
+`.codex/tree-shortcuts-before.json` and `.codex/tree-shortcuts-results.json`.
+This uses a copied scratch database and stubbed iframe; it checks tree keyboard
+interaction, without saving content or validating web rendering.
+
+### Context menu label copy
+
+Removed the shortcut suffix from the English/Spanish movement labels. Shortcuts
+remain active. Playwright opened the menu from a focused module using both
+Shift+F10 and the ContextMenu key and confirmed the plain labels. Manager and
+locale builds and manager lint pass. Evidence: `.codex/tree-menu-copy-results.json`.
+The check uses a copied scratch database and stubbed iframe without editing fields.
+
+### Temporary preview selection outline
+
+Bun and Next preview bridges now clear tree-selection highlighting after 1.5
+seconds. New focus messages restart the interval; expired selections do not
+reappear on scroll/resize or a delayed animation frame. Explicit inspection hover
+continues until the pointer leaves. Next hides the overlay directly on expiry
+rather than animating it offscreen. Bun unmount and Next pagehide clear timers.
+The manager inspector retains its selection; no persistent event is created.
+
+Bun and Next package builds pass. Playwright runs the actual Bun bridge bundle
+and emitted Next bridge script in standalone iframe fixtures, in normal/reduced
+motion. It verifies expiry, quick reselection, repeated module IDs, layout focus,
+hover persistence/leave, delayed frames, scroll/resize and cleanup. No browser
+errors. Evidence: `.codex/preview-outline-results.json` and paired
+`.codex/preview-outline-*-active.png` / `*-expired.png` screenshots. These checks
+cover bridge behavior rather than full Bun/Next application rendering.
+
+### Compact module origin badges
+
+Replaced Content/Template tree tags with translated C/T badges: blue for Content
+and violet for Template, using dedicated source tokens in both themes. Full names
+remain in accessible row labels and hover/focus tooltips. Badge buttons sit beside
+the module button and select the same module. The visible badge remains 20px while
+coarse-pointer targets expand to 44px. Layout labels retain their existing form.
+
+Manager ESM/CJS/CSS and locale builds and manager lint pass. Playwright verifies
+letters, colors, hover/focus labels, badge selection and the context menu in
+light/dark themes, plus a 320px touch viewport without overflow. Text contrast
+measures 8.01:1 to 11.02:1. Scoped axe checks for nested controls, button names and
+contrast report no violations. Evidence: `.codex/source-badges-results.json`,
+`.codex/source-badges-dark.png` and `.codex/source-badges-mobile.png`.
+The iframe is stubbed and the fixture database is a scratch copy; no application
+data was edited. This is targeted tree validation, not full accessibility coverage.
+
+### Unified Add module picker
+
+The root structure tree now has one Add module button. Its modal defaults to
+Content and offers the existing shared-template label as a checkbox for users
+allowed to edit the template. Checked scope uses the template's actual allowed
+fields and inserts directly into its draft; inline and saved referenced modules
+use the existing selection, editing and Save lifecycle. A short description
+explains that the template is shared. Closing the modal resets the checkbox.
+Nested pickers keep their containing module's scope. No public API/configuration,
+business event or save scope changes.
+
+The picker uses a bounded 85vh flex layout: title, search, checkbox and filters
+remain visible while only the catalogue scrolls. Its label has a 44px coarse
+pointer target. This prevents the extra shared-scope description from clipping
+the final catalogue options or displacing the header on narrow screens.
+
+Validation: manager ESM/CJS/CSS and locale builds, manager lint and eight existing
+picker/store tests pass. Playwright checks one tree action, default/reset scope,
+keyboard checkbox operation, Content versus Template insertion, referenced shared
+modules, Save/reload without duplication and a mocked read-only template state.
+Scoped axe label/button/nesting checks pass. Separate desktop and 320px touch
+checks scroll to the final card while keeping the title/search visible, including
+dark mode; no browser errors. Evidence: `.codex/unified-add-results.json`,
+`.codex/unified-add-layout-results.json` and
+`.codex/unified-add-layout-mobile.png`. Fixtures use copied scratch databases and
+a stubbed web iframe; they do not establish adapter rendering or server role
+authorization. The base fixture and user application data remain unchanged.

@@ -46,6 +46,62 @@ in both themes, and honors reduced motion. Hosts overriding CSS should preserve
 focus indicators, viewport insets, touch targets and internal workspace scrolling.
 Page recipes are internal and are not package exports.
 
+## Visual page editor
+
+Content with a page route and configured `preview` opens a three-column workspace:
+page structure, scaled live preview, and the selected module inspector. Content
+without preview retains the form editor. No host configuration change is needed.
+
+The preview keeps an actual 1440px desktop or 390px mobile viewport and fits it
+visually to the canvas; narrowing the manager does not change the website's
+breakpoints. Resizing panels, selecting modules, and changing inspector sections
+keep the field editors mounted. Preview updates are debounced after field changes.
+The preview can use browser fullscreen without creating a second iframe.
+
+The tree follows rendered order. Compact C (Content, blue) and T (Template,
+violet) badges identify module origins, with full names on hover/keyboard focus
+and in row accessible labels. Layout slots retain their Layout label.
+One Add module button opens the picker. It defaults to Content; when template
+editing is permitted, a checkbox adds to the shared template instead, using its
+allowed modules. Closing the picker resets this choice. Nested pickers keep the
+scope of their containing module.
+Use drag handles, Alt+Up/Down on a focused module row, or the tree context menu to reorder
+siblings. Right-click a module, long-press it on touch, or use Shift+F10 on its
+focused row to open the menu. Alt+Up/Down also works while this menu is open.
+It also removes a module (with confirmation);
+removing a referenced module retains the shared document. Removing a Template
+entry edits the shared template and requires its update permission.
+
+Root Content modules can move to Template when the template is editable and
+accepts their module type. The move retains current field values, references,
+visibility rules and the current page position, and selects the new template
+entry. It stays in the collaborative draft until the existing page/template Save;
+the shared scope warning applies to every page using that template. Nested modules
+are not promoted independently of their containing module.
+Template entries open their shared fields with an explicit scope warning. The
+existing page Save still saves page and template changes. Info, SEO, Variants and
+History open in the inspector; existing `tab` links remain supported.
+
+Layout slots retain route-default/entry-override selection. Their selected shared
+document can be edited in the inspector with its own Save and Discard controls;
+page Save does not save it. Referenced shared content modules use the same
+independent editor and save scope. Saved shared changes refresh the preview. Each shared
+document has an isolated collaborative field scope and retains its draft when
+switching sections or slot choices.
+
+Desktop shows three columns from 1280px. Tablet uses a structure overlay, and
+mobile switches between Structure, Preview and Edit without unmounting forms.
+The optional preview selection mode intercepts module clicks only while enabled.
+Next and Bun bridges also accept the additive `rakun:preview:focus-module`
+message from their authorized parent to scroll/highlight a module selected in the
+tree. The outline disappears after 1.5 seconds; the inspector keeps its selection.
+Custom/older hosts can omit this capability; tree and inspector still work.
+Required translated fields validate actual locale values; translation metadata
+does not satisfy a required field. Discard explicitly restores mounted fields
+even when the saved collaboration snapshot is otherwise unchanged.
+No content schemas or CRUD contracts change. Editor selection and viewport
+changes are local UI state and do not create persistent business events.
+
 ## Realtime synchronization
 
 The runtime loads `platform.realtime` from `manager.uiLocales` and selects

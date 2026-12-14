@@ -22,7 +22,6 @@ import type { SeoAnalysisReport } from '../_hooks/useContentPreview'
 import { useManagerQuery } from '@/client/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
@@ -35,6 +34,12 @@ const statusStyles = {
   good: 'manager-status manager-status-success',
   warning: 'manager-status manager-status-warning',
   error: 'border-destructive/30 bg-destructive/5 text-destructive',
+} as const
+
+const statusTextStyles = {
+  good: 'text-[var(--status-success-foreground)]',
+  warning: 'text-[var(--status-warning-foreground)]',
+  error: 'text-destructive',
 } as const
 
 const StatusIcon = ({ status }: { status: SeoCheck['status'] }) => {
@@ -315,11 +320,11 @@ export const SeoTabContent = () => {
         form.saveState()
         setView(value as 'metadata' | 'analysis')
       }}
-      className="h-full min-h-0 gap-0 overflow-hidden"
+      className="@container/seo h-full min-h-0 gap-0 overflow-hidden"
     >
       <TabsList
         variant="line"
-        className="flex items-center justify-start gap-4 flex-row! w-full border-b px-5.5 py-2 h-12.25!"
+        className="flex h-11! w-full flex-row! items-center justify-start gap-4 border-b px-3 py-1"
       >
         <TabsTrigger
           value="metadata"
@@ -337,13 +342,13 @@ export const SeoTabContent = () => {
         </TabsTrigger>
       </TabsList>
 
-      <div hidden={view !== 'metadata'} className="min-h-0 flex-1 px-4 py-4 pr-2 md:px-5 md:pr-3">
+      <div hidden={view !== 'metadata'} className="min-h-0 flex-1 p-3">
         <ScrollArea asChild>
           <TabsContent
             value="metadata"
             forceMount
             hidden={view !== 'metadata'}
-            className="h-full min-h-0 pr-2"
+            className="h-full min-h-0 pr-1"
           >
             <ContentTypeEdit
               key={`seo:${form.formRevision}`}
@@ -360,19 +365,21 @@ export const SeoTabContent = () => {
         </ScrollArea>
       </div>
 
-      <div hidden={view !== 'analysis'} className="min-h-0 flex-1 px-4 py-4 pr-2 md:px-5 md:pr-3">
+      <div hidden={view !== 'analysis'} className="min-h-0 flex-1 p-3">
         <ScrollArea asChild>
           <TabsContent
             value="analysis"
             forceMount
             hidden={view !== 'analysis'}
-            className="h-full min-h-0 space-y-5 pr-2"
+            className="h-full min-h-0 space-y-5 pr-1"
           >
-            <Card>
-              <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <section className="space-y-3 border-b pb-5">
+              <header className="flex flex-col gap-3 @xl/seo:flex-row @xl/seo:items-center @xl/seo:justify-between">
                 <div className="space-y-1.5">
-                  <CardTitle>{t('contentEdit.seoAnalysisTitle')}</CardTitle>
-                  <CardDescription>{t('contentEdit.seoAnalysisDescription')}</CardDescription>
+                  <h3 className="text-sm font-semibold">{t('contentEdit.seoAnalysisTitle')}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {t('contentEdit.seoAnalysisDescription')}
+                  </p>
                 </div>
                 <Button
                   className="shrink-0"
@@ -389,28 +396,30 @@ export const SeoTabContent = () => {
                     ? t('contentEdit.seoRegenerateReport')
                     : t('contentEdit.seoGenerateReport')}
                 </Button>
-              </CardHeader>
+              </header>
               {!canPreview ? (
-                <CardContent className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground text-sm">
                   {t('contentEdit.seoAnalysisUnavailable')}
-                </CardContent>
+                </p>
               ) : null}
               {previewState.seoAnalysisError ? (
-                <CardContent className="text-destructive text-sm">
+                <p role="alert" className="text-destructive text-sm">
                   {previewState.seoAnalysisError}
-                </CardContent>
+                </p>
               ) : null}
-            </Card>
+            </section>
 
             {contentTypeId && canReadHistory ? (
-              <Card>
-                <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <section className="space-y-3 border-b pb-5">
+                <header className="flex flex-col gap-3 @xl/seo:flex-row @xl/seo:items-center @xl/seo:justify-between">
                   <div className="space-y-1.5">
-                    <CardTitle className="flex items-center gap-2">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold">
                       <History className="size-4" />
                       {t('contentEdit.seoHistoryTitle')}
-                    </CardTitle>
-                    <CardDescription>{t('contentEdit.seoHistoryDescription')}</CardDescription>
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {t('contentEdit.seoHistoryDescription')}
+                    </p>
                   </div>
                   {selectedAudit ? (
                     <Button variant="outline" size="sm" onClick={() => setSelectedAuditId(null)}>
@@ -418,8 +427,8 @@ export const SeoTabContent = () => {
                       {t('contentEdit.seoHistoryCurrent')}
                     </Button>
                   ) : null}
-                </CardHeader>
-                <CardContent>
+                </header>
+                <div>
                   {historyQuery.isLoading ? (
                     <p className="text-sm text-muted-foreground">
                       {t('contentEdit.seoHistoryLoading')}
@@ -432,15 +441,16 @@ export const SeoTabContent = () => {
                       )}
                     </p>
                   ) : history.length ? (
-                    <div className="flex gap-3 overflow-x-auto pb-1">
+                    <div className="space-y-1">
                       {history.map((audit) => (
                         <button
                           key={audit._id}
                           type="button"
                           className={cn(
-                            'min-w-48 rounded-lg border p-3 text-left transition-colors hover:bg-accent',
-                            selectedAuditId === audit._id && 'border-primary bg-primary/5'
+                            'w-full min-w-0 rounded-md p-2 text-left transition-colors hover:bg-accent',
+                            selectedAuditId === audit._id && 'bg-accent'
                           )}
+                          aria-pressed={selectedAuditId === audit._id}
                           onClick={() => setSelectedAuditId(audit._id)}
                         >
                           <span className="block text-xs text-muted-foreground">
@@ -469,12 +479,12 @@ export const SeoTabContent = () => {
                       {t('contentEdit.seoHistoryEmpty')}
                     </p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             ) : null}
 
             {selectedAudit ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <History className="size-4 text-primary" />
                 <span className="font-medium">{t('contentEdit.seoHistoryViewing')}</span>
                 <span className="text-muted-foreground">
@@ -486,156 +496,151 @@ export const SeoTabContent = () => {
             ) : null}
 
             {!report && selectedAudit && checks.length ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t('contentEdit.seoHistorySnapshotTitle')}</CardTitle>
-                  <CardDescription>
+              <section className="space-y-3">
+                <header className="space-y-1.5">
+                  <h3 className="text-sm font-semibold">
+                    {t('contentEdit.seoHistorySnapshotTitle')}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
                     {t('contentEdit.seoHistorySnapshotDescription')}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  </p>
+                </header>
+                <ul className="divide-y">
                   {checks.map((check) => {
                     const copy = getCheckCopy(check)
 
                     return (
-                      <div
-                        key={check.id}
-                        className={cn('rounded-lg border p-4', statusStyles[check.status])}
-                      >
-                        <div className="flex items-center gap-2 font-medium">
+                      <li key={check.id} className="py-3 first:pt-0 last:pb-0">
+                        <div
+                          className={cn(
+                            'flex items-center gap-2 text-sm font-medium',
+                            statusTextStyles[check.status]
+                          )}
+                        >
                           <StatusIcon status={check.status} />
                           {copy.title}
                         </div>
-                      </div>
+                      </li>
                     )
                   })}
-                </CardContent>
-              </Card>
+                </ul>
+              </section>
             ) : !report ? (
-              <div className="text-muted-foreground flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
-                <Search className="size-9" />
-                <div>
-                  <p className="font-medium text-foreground">{t('contentEdit.seoNoReportTitle')}</p>
-                  <p className="mt-1 max-w-lg text-sm">{t('contentEdit.seoNoReportDescription')}</p>
-                </div>
+              <div className="space-y-1 text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">{t('contentEdit.seoNoReportTitle')}</p>
+                <p>{t('contentEdit.seoNoReportDescription')}</p>
               </div>
             ) : (
               <>
-                <Card>
-                  <CardContent className="flex flex-col gap-5 pt-6 sm:flex-row sm:items-center">
-                    <div
-                      className={cn(
-                        'flex size-24 shrink-0 items-center justify-center rounded-full border-8 text-2xl font-semibold',
-                        score >= 80
-                          ? statusStyles.good
-                          : score >= 50
-                            ? statusStyles.warning
-                            : statusStyles.error
-                      )}
-                    >
-                      {score}
+                <section className="flex flex-col gap-4 @xl/seo:flex-row @xl/seo:items-center">
+                  <div
+                    className={cn(
+                      'flex size-24 shrink-0 items-center justify-center rounded-full border-8 text-2xl font-semibold',
+                      score >= 80
+                        ? statusStyles.good
+                        : score >= 50
+                          ? statusStyles.warning
+                          : statusStyles.error
+                    )}
+                  >
+                    {score}
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold">{t('contentEdit.seoScoreTitle')}</h3>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                      {t('contentEdit.seoScoreDescription')}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {(['good', 'warning', 'error'] as const).map((status) => (
+                        <Badge key={status} variant="outline" className={statusStyles[status]}>
+                          <StatusIcon status={status} />
+                          {t(
+                            `contentEdit.seoStatus${status === 'good' ? 'Good' : status === 'warning' ? 'Warning' : 'Error'}`
+                          )}
+                          {' · '}
+                          {checks.filter((check) => check.status === status).length}
+                        </Badge>
+                      ))}
                     </div>
-                    <div>
-                      <h3 className="text-lg font-semibold">{t('contentEdit.seoScoreTitle')}</h3>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        {t('contentEdit.seoScoreDescription')}
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {(['good', 'warning', 'error'] as const).map((status) => (
-                          <Badge key={status} variant="outline" className={statusStyles[status]}>
-                            <StatusIcon status={status} />
-                            {t(
-                              `contentEdit.seoStatus${status === 'good' ? 'Good' : status === 'warning' ? 'Warning' : 'Error'}`
-                            )}
-                            {' · '}
-                            {checks.filter((check) => check.status === status).length}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
 
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <ul className="divide-y">
                   {checks.map((check) => {
                     const copy = getCheckCopy(check)
 
                     return (
-                      <div
-                        key={check.id}
-                        className={cn('rounded-lg border p-4', statusStyles[check.status])}
-                      >
-                        <div className="flex items-center gap-2 font-medium">
+                      <li key={check.id} className="py-3 first:pt-0 last:pb-0">
+                        <div
+                          className={cn(
+                            'flex items-center gap-2 text-sm font-medium',
+                            statusTextStyles[check.status]
+                          )}
+                        >
                           <StatusIcon status={check.status} />
                           {copy.title}
                         </div>
-                        <p className="mt-2 text-sm text-foreground/75">{copy.description}</p>
-                      </div>
+                        <p className="mt-1 text-sm text-muted-foreground">{copy.description}</p>
+                      </li>
                     )
                   })}
-                </div>
+                </ul>
 
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]">
+                <div className="grid items-start gap-5 @3xl/seo:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]">
                   <div className="grid gap-5">
-                    <Card className="overflow-hidden">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                          <Search className="size-4" />
-                          {t('contentEdit.seoGooglePreview')}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="rounded-lg border bg-white p-5 text-slate-900 shadow-sm">
-                          <p className="truncate text-sm text-emerald-800">
-                            {getDisplayUrl(resultUrl)}
-                          </p>
-                          <p className="mt-1 line-clamp-1 text-xl text-blue-800">{report.title}</p>
-                          <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">
-                            {report.description}
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <section className="min-w-0 space-y-3">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold">
+                        <Search className="size-4" />
+                        {t('contentEdit.seoGooglePreview')}
+                      </h3>
+                      <div className="rounded-lg border bg-white p-5 text-slate-900 shadow-sm">
+                        <p className="truncate text-sm text-emerald-800">
+                          {getDisplayUrl(resultUrl)}
+                        </p>
+                        <p className="mt-1 line-clamp-1 text-xl text-blue-800">{report.title}</p>
+                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">
+                          {report.description}
+                        </p>
+                      </div>
+                    </section>
 
-                    <Card className="overflow-hidden">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                          <Share2 className="size-4" />
-                          {t('contentEdit.seoSocialPreview')}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="overflow-hidden rounded-lg border bg-muted/30">
-                          {socialImage ? (
-                            <img
-                              src={socialImage}
-                              alt=""
-                              className="aspect-[1.91/1] w-full bg-muted object-cover"
-                            />
-                          ) : null}
-                          <div className="space-y-1 p-4">
-                            <p className="text-muted-foreground truncate text-xs uppercase">
-                              {getDisplayUrl(report.openGraph.url || report.url)}
-                            </p>
-                            <p className="line-clamp-1 font-semibold">{socialTitle}</p>
-                            <p className="text-muted-foreground line-clamp-2 text-sm">
-                              {socialDescription}
-                            </p>
-                          </div>
+                    <section className="min-w-0 space-y-3">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold">
+                        <Share2 className="size-4" />
+                        {t('contentEdit.seoSocialPreview')}
+                      </h3>
+                      <div className="overflow-hidden rounded-lg border bg-muted/30">
+                        {socialImage ? (
+                          <img
+                            src={socialImage}
+                            alt=""
+                            className="aspect-[1.91/1] w-full bg-muted object-cover"
+                          />
+                        ) : null}
+                        <div className="space-y-1 p-4">
+                          <p className="text-muted-foreground truncate text-xs uppercase">
+                            {getDisplayUrl(report.openGraph.url || report.url)}
+                          </p>
+                          <p className="line-clamp-1 font-semibold">{socialTitle}</p>
+                          <p className="text-muted-foreground line-clamp-2 text-sm">
+                            {socialDescription}
+                          </p>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </section>
                   </div>
 
                   <div className="grid gap-5">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>{t('contentEdit.seoHeadingOutline')}</CardTitle>
-                        <CardDescription>
+                    <section className="min-w-0 space-y-3">
+                      <header className="space-y-1.5">
+                        <h3 className="text-sm font-semibold">
+                          {t('contentEdit.seoHeadingOutline')}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
                           {t('contentEdit.seoHeadingCount', { count: report.headings.length })}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="xl:max-h-[36rem] xl:overflow-y-auto">
+                        </p>
+                      </header>
+                      <div>
                         {report.headings.length ? (
                           <ol className="space-y-2">
                             {report.headings.map((heading, index) => (
@@ -660,24 +665,24 @@ export const SeoTabContent = () => {
                             {t('contentEdit.seoHeadingsMissing')}
                           </p>
                         )}
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </section>
 
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
+                    <section className="min-w-0 space-y-3">
+                      <header className="space-y-1.5">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold">
                           <Braces className="size-4" />
                           {t('contentEdit.seoStructuredDataTitle')}
-                        </CardTitle>
-                        <CardDescription>
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
                           {t('contentEdit.seoStructuredDataCount', {
                             count: report.structuredData.length,
                           })}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent>
+                        </p>
+                      </header>
+                      <div>
                         {report.structuredData.length ? (
-                          <div className="space-y-3">
+                          <div className="divide-y">
                             {report.structuredData.map((item, index) => {
                               const issues = [
                                 !item.valid ? t('contentEdit.seoStructuredDataInvalidJson') : null,
@@ -691,7 +696,7 @@ export const SeoTabContent = () => {
                               const valid = issues.length === 0
 
                               return (
-                                <div key={index} className="rounded-lg border p-3">
+                                <div key={index} className="py-3 first:pt-0 last:pb-0">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <Badge
                                       variant="outline"
@@ -735,8 +740,8 @@ export const SeoTabContent = () => {
                             {t('contentEdit.seoStructuredDataNone')}
                           </p>
                         )}
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </section>
                   </div>
                 </div>
               </>

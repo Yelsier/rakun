@@ -58,6 +58,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
     lastNotifiedStateRef.current = nextState
     conditionFieldDispatch.onFieldStateChange(id, nextState)
     publishCollaborativeField(id, nextState)
+    window.dispatchEvent(new CustomEvent('rakun-manager:field-change', { detail: id }))
   })
 
   const error = errors.find((e) => e.id === id)?.error
