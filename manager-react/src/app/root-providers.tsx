@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { ManagerThemeProvider } from '@/state/theme'
 
 export type ManagerRootProvidersProps = {
@@ -15,7 +16,7 @@ export const ManagerRootProviders = ({
   return (
     <ManagerThemeProvider>
       <Toaster richColors />
-      {children}
+      <TooltipProvider>{children}</TooltipProvider>
     </ManagerThemeProvider>
   )
 }

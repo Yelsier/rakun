@@ -1,5 +1,7 @@
 'use client'
 
+import { getScrollBehavior } from '@/lib/motion'
+
 import {
   Box,
   ChevronsUpDown,
@@ -386,7 +388,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
             viewportRect.top -
             (viewport.clientHeight - targetRect.height) / 2
 
-          viewport.scrollTo({ top, behavior: 'smooth' })
+          viewport.scrollTo({ top, behavior: getScrollBehavior() })
         }
 
         target.focus({ preventScroll: true })

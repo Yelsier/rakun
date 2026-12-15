@@ -205,6 +205,63 @@ When the API is a separate deployment, use `createRakunGenerateStaticParams`,
 That API must be reachable during `next build`; Next does not serve the current
 application's Route Handlers while building.
 
+For a Bun API + manager host, set `web: false` in its `RakunBunConfig`. Keep
+content types and Rakun route definitions in Bun's bootstrap and rendering
+modules in Next. Do not mount `rakunNext` or call `createRakunDatabaseWeb` in
+this frontend; use the HTTP helpers with Bun's absolute API URL instead:
+
+```tsx
+// app/[[...slug]]/page.tsx
+import {
+  createRakunGenerateStaticParams,
+  createRakunPageMetadata,
+  getRakunPageFromProps,
+  RakunPageRenderer,
+  type RakunNextPageProps,
+} from '@rakun-kit/next/web'
+
+const apiBaseUrl = process.env.RAKUN_API_BASE_URL! // https://cms.example.com/api
+export const generateStaticParams = createRakunGenerateStaticParams({ apiBaseUrl })
+
+export async function generateMetadata(props: RakunNextPageProps) {
+  return createRakunPageMetadata(await getRakunPageFromProps(props, { apiBaseUrl }))
+}
+
+export default async function Page(props: RakunNextPageProps) {
+  const page = await getRakunPageFromProps(props, { apiBaseUrl })
+  return <RakunPageRenderer page={page} loadModule={(name) => import(`@/modules/${name}`)} />
+}
+```
+
+For manager preview, set Bun's `manager.preview.webBaseUrl` to the Next origin
+plus `/preview` and add a separate dynamic route:
+
+```tsx
+// app/preview/[[...slug]]/page.tsx
+import {
+  getRakunPageFromProps,
+  RakunPageRenderer,
+  type RakunNextPageProps,
+} from '@rakun-kit/next/web'
+
+export const dynamic = 'force-dynamic'
+
+export default async function Preview(props: RakunNextPageProps) {
+  const page = await getRakunPageFromProps(props, {
+    apiBaseUrl: process.env.RAKUN_API_BASE_URL!,
+    autoCache: false,
+  })
+  return <RakunPageRenderer page={page} loadModule={(name) => import(`@/modules/${name}`)} />
+}
+```
+
+The preview helper resolves the document path from `slug`, without the
+`/preview` prefix, and forwards `rakun_preview` to `web.previewPage`. Set
+`previewTokenParam` when Bun uses a custom token name. Allow the CMS origin to
+embed this preview route in your host's frame policy. Configure absolute public
+media URLs in Bun's media service. Use the revalidation handler below and point
+Bun's `bootstrap.revalidate` at its absolute URL with the same token.
+
 In production, the HTTP helpers use `web.staticPaths` to identify
 `dynamic: false` routes, cache their page query with the returned TTL, and keep
 dynamic routes and previews on `no-store`. Development remains uncached.
@@ -228,7 +285,9 @@ parent. A `layoutKey` targets a route slot; otherwise `moduleIndex` identifies t
 zero-based instance within `entryType` (`content` by default, or `template`),
 with `moduleId` available as an ID-only fallback. Template and page-owned modules
 have separate counters, so interleaving them never changes their source index. It scrolls/highlights without enabling click interception and honors
-reduced motion. The selection outline lasts 1.5 seconds; selecting another module
+reduced motion. Selection scrolls only the preview document, stopping at its
+limits without moving the manager's iframe container. The selection outline
+lasts 1.5 seconds; selecting another module
 restarts that interval. Inspection hover feedback remains active while inspection
 is enabled. This powers tree-to-preview selection in the manager's scaled
 1440px desktop/390px mobile canvas. Older custom bridges can ignore this additive

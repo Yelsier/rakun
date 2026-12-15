@@ -161,10 +161,17 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         }, 1500)
         const element = root.querySelector(`${moduleSelector}[data-rakun-index="${entry.index}"]`)
         const target = element?.getClientRects().length ? element : element?.firstElementChild
-        target?.scrollIntoView({
-          block: 'center',
-          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        })
+        if (target) {
+          const rect = target.getBoundingClientRect()
+          const page = document.scrollingElement ?? document.documentElement
+          const maxTop = Math.max(0, page.scrollHeight - innerHeight)
+          // scrollIntoView also scrolls the manager's clipped iframe container.
+          // Keep selection scrolling inside the preview document and its bounds.
+          window.scrollTo({
+            top: Math.max(0, Math.min(maxTop, scrollY + rect.top - (innerHeight - rect.height) / 2)),
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          })
+        }
         requestAnimationFrame(updateOutline)
       }
       if (message?.type === 'rakun:preview:inspect-mode' && typeof message.enabled === 'boolean') {

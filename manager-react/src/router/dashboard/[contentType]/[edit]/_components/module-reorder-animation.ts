@@ -1,5 +1,8 @@
+import { prefersReducedMotion } from '@/lib/motion'
+
 const DEFAULT_DURATION_MS = 220
 const DEFAULT_EASING = 'cubic-bezier(0.2, 0, 0, 1)'
+const activeAnimations = new WeakMap<HTMLElement, Animation>()
 
 export const MODULE_REORDER_FLIP_MS = DEFAULT_DURATION_MS
 
@@ -24,12 +27,22 @@ export const playFlip = (
   getKey: (element: HTMLElement) => string | undefined,
   options?: { durationMs?: number; easing?: string },
 ) => {
-  if (first.size === 0) return
+  const targets = Array.from(elements)
+
+  // `first` contains visual positions, including any interrupted transform.
+  // Remove our previous effects before measuring the new layout destination.
+  for (const element of targets) {
+    activeAnimations.get(element)?.cancel()
+    activeAnimations.delete(element)
+  }
+
+  if (first.size === 0 || prefersReducedMotion()) return
 
   const durationMs = options?.durationMs ?? DEFAULT_DURATION_MS
   const easing = options?.easing ?? DEFAULT_EASING
 
-  for (const el of elements) {
+  const deltas: { element: HTMLElement; dx: number; dy: number }[] = []
+  for (const el of targets) {
     if (typeof el.animate !== 'function') continue
 
     const key = getKey(el)
@@ -44,7 +57,12 @@ export const playFlip = (
 
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue
 
-    el.animate(
+    deltas.push({ element: el, dx, dy })
+  }
+
+  // Finish all layout reads before creating any replacement effects.
+  for (const { element, dx, dy } of deltas) {
+    const animation = element.animate(
       [
         { transform: `translate(${dx}px, ${dy}px)` },
         { transform: 'translate(0, 0)' },
@@ -55,6 +73,14 @@ export const playFlip = (
         fill: 'backwards',
       },
     )
+    activeAnimations.set(element, animation)
+    const release = () => {
+      if (activeAnimations.get(element) === animation) {
+        activeAnimations.delete(element)
+      }
+    }
+    animation.addEventListener('finish', release, { once: true })
+    animation.addEventListener('cancel', release, { once: true })
   }
 }
 

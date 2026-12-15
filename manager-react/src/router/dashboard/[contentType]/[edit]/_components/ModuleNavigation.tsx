@@ -1,5 +1,7 @@
 'use client'
 
+import { getScrollBehavior } from '@/lib/motion'
+
 import { Box, ChevronRight, GripVertical, ListTree } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -157,7 +159,7 @@ const revealAndScrollTo = (item: ModuleNavigationItem) => {
         viewportRect.top -
         (scrollContainer.clientHeight - itemRect.height) / 2
 
-      scrollContainer.scrollTo({ top, behavior: 'smooth' })
+      scrollContainer.scrollTo({ top, behavior: getScrollBehavior() })
     }
 
     item.element.focus({ preventScroll: true })

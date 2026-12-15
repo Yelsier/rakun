@@ -54,13 +54,18 @@ It must remain usable from external adapters. Do not assume it always runs insid
 
 ## Design reference
 
-- Before any change in `manager-react`, read `design/DESIGN_SYSTEM.md`,
-  `design/DESIGN_AUDIT.md`, `design/IMPLEMENTATION.md`, and
-  `design/ANIMATION_AUDIT.md`.
-- Follow `design/DESIGN_SYSTEM.md` as the current approved design reference.
-  Preserve its tokens, composition patterns, and motion policy. Use the audits
-  and implementation notes for context, pending findings, and validation limits;
-  distinguish proposed improvements from approved or implemented decisions.
+- For UI changes, read `design/DESIGN_SYSTEM.md` for shared design principles.
+  Current token values and component details live in the source.
+- Consult `design/PAGE_EDITOR.md` for editor architecture and
+  `design/IMPLEMENTATION.md` for shared implementation lessons. Read the design
+  and animation audits when investigating their findings; they are historical
+  reviews, not current specifications or mandatory reading for every change.
+- Update design documents only when shared principles, reusable patterns or
+  architectural boundaries change. Routine spacing, alignment, labels, icons,
+  badges and responsive adjustments do not require documentation updates.
+  Report task-specific validation in the task or PR, not in a design change log.
+- Update the installed manual when consumer configuration, public contracts or
+  supported operations change; do not duplicate incidental visual details there.
 - Use internal page recipes; pages own padding and the layout owns the global header.
 
 ## Styles

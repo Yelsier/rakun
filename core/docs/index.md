@@ -16,7 +16,7 @@ same `dist/docs/index.md` location.
 | `@rakun-kit/core`               | Domain model, bootstrap, operations, auth, routes, media, mail and shared contracts | This file                                                       |
 | `@rakun-kit/next`               | Next.js App Router API, manager, media and web rendering                            | `node_modules/@rakun-kit/next/dist/docs/index.md`               |
 | `@rakun-kit/express`            | Express API and local-media adapter                                                 | `node_modules/@rakun-kit/express/dist/docs/index.md`            |
-| `@rakun-kit/bun`                | Bun server, manager, local media, filesystem modules, SSR and static route generation            | `node_modules/@rakun-kit/bun/dist/docs/index.md`                |
+| `@rakun-kit/bun`                | Bun API and manager, with optional filesystem modules, SSR and static route generation            | `node_modules/@rakun-kit/bun/dist/docs/index.md`                |
 | `@rakun-kit/react`              | Framework-neutral React module rendering and shared development UI                  | `node_modules/@rakun-kit/react/dist/docs/index.md`              |
 | `@rakun-kit/manager-react`      | Manager UI, clients, navigation and plugin runtime                                  | `node_modules/@rakun-kit/manager-react/dist/docs/index.md`      |
 | `@rakun-kit/manager-locales`    | Optional manager UI locale packs                                                    | `node_modules/@rakun-kit/manager-locales/dist/docs/index.md`    |
@@ -31,6 +31,12 @@ same `dist/docs/index.md` location.
 Choose one server adapter (`next`, `express`, or `bun`). Add one media adapter if
 uploads are required and one mail adapter if outbound mail is required.
 The Bun and Next adapters integrate `manager-react`. Custom hosts can use it directly.
+For a separate frontend, Bun supports `web: false` for API + manager, and
+`manager: false` as well for API only. A Next.js frontend can use the HTTP helpers
+from `@rakun-kit/next/web` with Bun's absolute API URL, without hosting another
+Rakun backend. Keep route definitions in the backend bootstrap; configure
+`bootstrap.revalidate` to notify Next's authenticated revalidation endpoint and
+`manager.preview.webBaseUrl` to point to its preview route. See both adapter manuals.
 
 `previews/express`, `previews/bun`, and `previews/next` are private example applications in the Rakun
 repository, not installable packages, so they do not have installed manuals.

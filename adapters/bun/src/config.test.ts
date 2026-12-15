@@ -2,6 +2,28 @@ import { expect, test } from 'bun:test'
 
 import { resolveRakunConfig } from './config'
 
+test('only enables headless manager preview when a web host is configured', () => {
+  expect(resolveRakunConfig({}).manager).toEqual({
+    basePath: '/manager',
+    preview: { webBaseUrl: '', tokenParam: 'rakun_preview' },
+  })
+  expect(resolveRakunConfig({ web: false }).manager).toEqual({
+    basePath: '/manager',
+    preview: false,
+  })
+  const manager = { preview: { webBaseUrl: 'https://web.example/preview', tokenParam: 'preview' } }
+  expect(resolveRakunConfig({ manager, web: false }).manager).toEqual({
+    basePath: '/manager',
+    ...manager,
+  })
+})
+
+test('requires external core revalidation when Bun web rendering is disabled', () => {
+  expect(() => resolveRakunConfig({ web: false, revalidation: { token: 'secret' } })).toThrow(
+    'bootstrap.revalidate'
+  )
+})
+
 test('resolves bounded production cache defaults', () => {
   const config = resolveRakunConfig({ manager: false })
 

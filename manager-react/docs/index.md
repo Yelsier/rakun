@@ -58,13 +58,12 @@ breakpoints. Resizing panels, selecting modules, and changing inspector sections
 keep the field editors mounted. Preview updates are debounced after field changes.
 The preview can use browser fullscreen without creating a second iframe.
 
-The tree follows rendered order. Compact C (Content, blue) and T (Template,
-violet) badges identify module origins, with full names on hover/keyboard focus
-and in row accessible labels. Layout slots retain their Layout label.
+The tree follows rendered order and identifies page content, shared template
+entries and layout slots with accessible source labels.
 One Add module button opens the picker. It defaults to Content; when template
 editing is permitted, a checkbox adds to the shared template instead, using its
-allowed modules. Closing the picker resets this choice. Nested pickers keep the
-scope of their containing module.
+allowed modules and explaining the shared effect. Closing the picker resets this
+choice. Nested pickers keep the scope of their containing module.
 Use drag handles, Alt+Up/Down on a focused module row, or the tree context menu to reorder
 siblings. Right-click a module, long-press it on touch, or use Shift+F10 on its
 focused row to open the menu. Alt+Up/Down also works while this menu is open.

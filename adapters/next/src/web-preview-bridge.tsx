@@ -483,7 +483,16 @@ export const RakunPreviewBridge = ({
         else hideOverlay();
       }, 1500);
       const target = module.getClientRects().length ? module : module.firstElementChild;
-      target?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (target) {
+        const rect = target.getBoundingClientRect();
+        const page = document.scrollingElement || document.documentElement;
+        const maxTop = Math.max(0, page.scrollHeight - window.innerHeight);
+        // Keep selection scrolling inside this document, away from the manager's iframe container.
+        window.scrollTo({
+          top: Math.max(0, Math.min(maxTop, window.scrollY + rect.top - (window.innerHeight - rect.height) / 2)),
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
+      }
       requestAnimationFrame(() => {
         if (selectedModule === module) showOverlay(module);
       });

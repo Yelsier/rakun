@@ -75,7 +75,8 @@ const getPreviewToken = (config: ResolvedRakunBunConfig, input: PageInput): stri
   return input.search ? (new URLSearchParams(input.search).get(tokenParam) ?? undefined) : undefined
 }
 
-const getWebSource = (config: ResolvedRakunBunConfig): RakunBunWebSource => {
+const getWebSource = (config: ResolvedRakunBunConfig): RakunBunWebSource | undefined => {
+  if (config.web === false) return undefined
   if (config.web) return config.web
 
   return {
@@ -230,7 +231,7 @@ const managerHtml = (config: ResolvedRakunBunConfig, manifest: RakunBuildManifes
 
 export class RakunBunApplication {
   readonly config: ResolvedRakunBunConfig
-  private readonly web: RakunBunWebSource
+  private readonly web?: RakunBunWebSource
   private readonly api = createRakunApiHandler()
   private document?: RakunBunDocumentImport
   private registry: RakunServerModuleRegistry
@@ -288,7 +289,7 @@ export class RakunBunApplication {
     this.compressedAssets.clear()
 
     const routes: RenderedRoute[] = []
-    if (this.config.server.development) {
+    if (!this.web || this.config.server.development) {
       this.staticPaths.clear()
     } else {
       await this.refreshStaticPaths()
@@ -304,6 +305,7 @@ export class RakunBunApplication {
   }
 
   async invalidatePath(path: string): Promise<void> {
+    if (!this.web) throw new Error('Path invalidation requires Bun web rendering.')
     await this.prepare()
     const normalized = normalizeRakunPath(path)
     if (this.config.server.development) {
@@ -366,13 +368,13 @@ export class RakunBunApplication {
         return await this.api(request, segments)
       }
 
-      if (pathname === normalizeRevalidationPath(this.config.revalidation?.path)) {
+      if (this.web && pathname === normalizeRevalidationPath(this.config.revalidation?.path)) {
         return await this.handleRevalidation(request)
       }
       if (pathname === '/assets' || pathname.startsWith('/assets/')) {
         return await serveAsset(this.config, request, this.compressedAssets)
       }
-      if (pathname === '/_rakun/rsc' || pathname.startsWith('/_rakun/rsc/')) {
+      if (this.web && (pathname === '/_rakun/rsc' || pathname.startsWith('/_rakun/rsc/'))) {
         const pagePath = normalizeRakunPath(url.pathname.slice('/_rakun/rsc'.length) || '/')
         return await this.handleFlight(request, pagePath)
       }
@@ -391,6 +393,7 @@ export class RakunBunApplication {
       if (pathname === '/_rakun/dev') {
         return new Response(null, { status: 426 })
       }
+      if (!this.web) return new Response(null, { status: 404 })
       const publicFile = await servePublicFile(this.config, request, this.prebuilt)
       if (publicFile) return publicFile
       return await this.handlePage(request, pathname)
@@ -482,7 +485,7 @@ export class RakunBunApplication {
     if (this.prebuilt) {
       await this.prepareBootstrap()
       this.manifest = await loadBuildManifest(this.config.outDir)
-      await this.cache.load()
+      if (this.web) await this.cache.load()
       await this.refreshStaticPaths()
     } else {
       await this.build()
@@ -496,11 +499,13 @@ export class RakunBunApplication {
   }
 
   private async refreshStaticPaths(): Promise<void> {
+    if (!this.web) return
     const output = await this.web.getStaticPaths()
     this.staticPaths = new Set(output.items.map((item) => normalizeRakunPath(item.path)))
   }
 
   private async renderPath(path: string, input: PageInput = { path }): Promise<RenderedRoute> {
+    if (!this.web) throw new Error('Page rendering requires Bun web rendering.')
     const page = await this.web.getPage(input)
     const preview = Boolean(getPreviewToken(this.config, input))
     return await renderRakunRoute({
@@ -615,7 +620,9 @@ export class RakunBunApplication {
   private startWatcher(): void {
     let timer: ReturnType<typeof setTimeout> | undefined
     const sourceDir = dirname(this.config.documentFile)
-    const candidates = Array.from(new Set([sourceDir, this.config.modulesDir]))
+    const candidates = Array.from(
+      new Set([sourceDir, ...(this.web ? [this.config.modulesDir] : [])])
+    )
     const roots = candidates.filter(
       (candidate, index, candidates) =>
         !candidates.some(

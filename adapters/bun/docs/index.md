@@ -1,7 +1,7 @@
 # `@rakun-kit/bun` AI usage manual
 
-Use this package when a Rakun application runs API, manager, and web rendering
-in one persistent Bun 1.4 process. Read the core manual first.
+Use this package to run Rakun in a persistent Bun 1.4 process: full stack,
+API + manager with an external frontend, or API only. Read the core manual first.
 
 ## Setup
 
@@ -46,10 +46,64 @@ also works in production preview requests. The manager fits a real 1440px deskto
 or 390px mobile viewport into its center canvas. Selecting a tree entry sends
 `rakun:preview:focus-module` with either a `layoutKey` or a zero-based `moduleIndex` within `entryType` (`content` by default, or
 `template`), optionally with `moduleId`. The bridge validates the parent window and
-origin and scrolls the module into view. Its outline lasts 1.5 seconds and a new
+origin and scrolls the module into view within the preview document. The scroll
+stops at the document's limits without moving the manager's iframe container.
+Its outline lasts 1.5 seconds and a new
 selection restarts that interval, without intercepting page clicks. Inspection
 hover feedback remains active while inspection is enabled. Reduced-motion
 preferences are respected. No host setup is needed.
+
+## Separate frontend (API + manager only)
+
+Use `web: false` to disable Bun's website while preserving the API (including
+public `web.*` operations), media, and manager. Add `manager: false` for API only.
+Omitting `web` keeps the full stack default; providing a `RakunBunWebSource`
+still replaces the data source for Bun's renderer.
+
+```ts
+const config: RakunBunConfig = {
+  bootstrap: () => ({
+    ...createRakunBootstrap(),
+    revalidate: {
+      url: process.env.RAKUN_REVALIDATE_URL!, // Next's /api/revalidate
+      token: process.env.RAKUN_REVALIDATE_TOKEN!,
+    },
+  }),
+  web: false,
+  manager: {
+    preview: { webBaseUrl: 'https://www.example.com/preview' },
+  },
+}
+```
+
+- Module and document discovery, web/navigation bundles, static generation,
+  route-cache loading, and `public/` copying/serving are skipped in development
+  and production. No web module directory is required or created.
+- Manager assets and HTML retain their normal build and cache behavior. Other
+  page paths, RSC transport and local revalidation return 404. Programmatic
+  `invalidatePath()` throws because this process does not render web pages.
+- Preview defaults to disabled; provide `manager.preview.webBaseUrl` to enable
+  the external host. The manager appends the document's Rakun path and token to
+  this base URL. For a `/preview` base, the host must serve
+  `/preview/[[...slug]]`, resolve only the document path, and use the matching
+  token parameter (default `rakun_preview`).
+- Use `bootstrap.revalidate: { url, token }` for the external host. Top-level
+  `revalidation` is rejected with `web: false`; it targets Bun's own route cache.
+- Keep Rakun content types, routes, literals, auth and MongoDB in Bun bootstrap.
+  The external frontend owns rendering modules and queries Bun's `web.*` API.
+  These are separate deployment responsibilities; do not share database bootstrap
+  into the frontend just to render pages.
+
+For Next.js, use `@rakun-kit/next/web`'s HTTP helpers
+`createRakunGenerateStaticParams`, `getRakunPageFromProps`,
+`createRakunPageMetadata` and `RakunPageRenderer` with an absolute `apiBaseUrl`
+pointing to Bun (for example `https://cms.example.com/api`). The API must be
+reachable during `next build`. Mount `createRakunRevalidateHandler` from
+`@rakun-kit/next/revalidate` on Next with the matching token. Use a separate
+dynamic preview route so static public pages do not read `searchParams`.
+Follow the Next manual for the rendering and preview setup. Configure absolute
+public media URLs with the media service's `publicBaseUrl` for the external site.
+Set SEO `siteUrl` to the public frontend origin so manager public links use it.
 
 ## Local media
 

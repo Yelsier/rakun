@@ -630,7 +630,7 @@ const ListContents: React.FC<{
         )}
         {enableSelection && selectedCount > 0 ? (
           <div
-            className="fixed bottom-12 left-1/2 z-40 -translate-x-1/2 animate-in fade-in-0 slide-in-from-bottom-3 duration-200"
+            className="fixed bottom-12 left-1/2 z-40 -translate-x-1/2 animate-in fade-in-0 slide-in-from-bottom-3 duration-[var(--manager-motion-normal)] ease-(--manager-motion-ease)"
             data-tour="content-list-selection-toolbar"
           >
             <div className="flex flex-wrap items-center justify-center gap-2 rounded-md border bg-background px-3 py-2 shadow-lg">

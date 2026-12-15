@@ -1,21 +1,35 @@
 # Visual page editor
 
-Implemented from the three-column page editor proposal, 13 December 2026.
+The editor coordinates structure, live preview and field inspection. This document
+covers architectural boundaries; shared visual principles live in
+[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md). Current dimensions, breakpoints, labels
+and control treatments belong in the implementation.
 
-- Ordered structure tree combines page modules, shared template entries and route
-  layout slots. Each row keeps its source label and stable instance identity.
-- Desktop 1440px and mobile 390px previews fit the center canvas using a CSS
-  transform; iframe height compensates for scale and scrolling stays inside it.
-- Permanent per-module React portals retain field state, validation refs and
-  collaboration contexts while one selected subtree is visible in the inspector.
-- Info/SEO and Variants/History reuse existing screens. Layout document editing
-  reuses existing collaboration operations with an isolated field root per ID.
-- The bridge focus message is additive and optional for custom preview hosts.
-  Module positions are scoped to Content/Template origins rather than mixed-tree
-  positions, preserving instance selection when shared entries are interleaved.
-- Selection/reordering tests cover duplicate references, shared aliases, hidden
-  conditionals, removal and subtree fallback. Validation evidence and remaining
-  fixture limitations are recorded in IMPLEMENTATION.md.
+## Editing state and identity
 
-Save semantics, persisted module composition, existing API error/mutation event
-logging and host preview configuration remain unchanged. No migration is needed.
+The structure follows rendered order and distinguishes page content, shared
+template entries and route layout slots. Selection must identify the intended
+instance even when a document is referenced more than once or modules from
+different origins are interleaved.
+
+Keep form state, validation refs and collaborative contexts alive when switching
+selection, inspector sections or responsive surfaces. Changing the visible panel
+must not discard edits or create a separate editing session.
+
+## Preview and save scope
+
+Fit the website viewport into the canvas independently of the manager's own
+responsive layout. Keep preview selection and the inspector coordinated, and
+preserve the iframe when changing the surrounding workspace.
+
+Keep page/template save behavior and independent shared-document save scopes
+explicit. Reuse the existing collaboration and permission contracts. Local
+selection, panel and viewport state do not create persistent business events.
+
+Preview integration should tolerate optional host capabilities. Inspect the
+adapter's supported contract before changing bridge messages or selection rules.
+Public host configuration and protocol details belong in the package manuals.
+
+Routine visual adjustments do not require updating this document. Update it when
+editing-state ownership, identity, save boundaries or preview responsibilities
+change. Report verification and its limits in the task or PR.

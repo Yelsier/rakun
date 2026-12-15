@@ -1,5 +1,11 @@
 # DESIGN AUDIT RESULTS
 
+Documento histórico de la revisión del 11 de diciembre de 2026. Los estados,
+medidas y propuestas siguientes corresponden a esa revisión y no se mantienen
+con cada ajuste de UI. La referencia actual de principios compartidos es
+[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md); comprobar los hallazgos contra el código
+actual antes de tratarlos como tareas pendientes.
+
 **Overall Assessment:** El manager comparte primitivas, pero cada pantalla decide su propia composición: la posición de las acciones, los títulos, los márgenes y la jerarquía cambian entre tareas equivalentes. La solución es documentar y aplicar patrones de pantalla sobre los componentes actuales; hay además problemas verificables de contraste, accesibilidad y adaptación móvil que deben resolverse primero.
 
 Auditoría: 11 de diciembre de 2026. Estado: propuesta pendiente de aprobación; no se ha modificado la interfaz.

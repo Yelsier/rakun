@@ -87,7 +87,7 @@ export const formatRakunBuildReport = async ({
   result,
   serverPath,
 }: {
-  config: Pick<ResolvedRakunBunConfig, 'apiBasePath' | 'manager' | 'outDir'>
+  config: Pick<ResolvedRakunBunConfig, 'apiBasePath' | 'manager' | 'outDir' | 'web'>
   durationMs?: number
   result: RakunBunBuildResult
   serverPath: string
@@ -250,7 +250,7 @@ export const formatRakunBuildReport = async ({
   const outputBytes = files.reduce((total, file) => total + file.bytes, 0)
   const serverBytes = files.find((file) => file.path === resolve(serverPath))?.bytes ?? 0
   const runtimeRoutes = [
-    '/* (dynamic web fallback)',
+    ...(config.web === false ? [] : ['/* (dynamic web fallback)']),
     `${config.apiBasePath}/*`,
     ...(config.manager ? [`${config.manager.basePath}/*`] : []),
     '/_rakun/*',

@@ -84,7 +84,11 @@ export const PageStructure = () => {
   const surface = useVisualSurface()!
   const errors = useEditErrorStore((state) => state.errors)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [drag, setDrag] = useState<{ groupId: string; uid: string } | null>(null)
+  const [drag, setDrag] = useState<{
+    groupId: string
+    uid: string
+    targetUid?: string
+  } | null>(null)
   const root =
     groups.find((group) => group.source === 'content' && !group.parentId) ??
     groups.find((group) => group.source === 'template' && !group.parentId)
@@ -149,6 +153,16 @@ export const PageStructure = () => {
       template.fieldNames?.includes(item.fieldName)
     )
     const position = group.items.indexOf(item)
+    const dragging = drag?.groupId === group.id && drag.uid === item.uid
+    const dropTarget = drag?.groupId === group.id && drag.targetUid === item.uid
+    const dropBefore = group.items.findIndex((item) => item.uid === drag?.uid) > position
+    const markDropTarget = (event: React.DragEvent<HTMLDivElement>) => {
+      if (drag?.groupId !== group.id) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      const targetUid = drag.uid === item.uid ? undefined : item.uid
+      if (drag.targetUid !== targetUid) setDrag({ ...drag, targetUid })
+    }
     const moveByKeyboard = (event: React.KeyboardEvent, fromMenu = false) => {
       if (
         !event.altKey ||
@@ -182,10 +196,14 @@ export const PageStructure = () => {
         >
           <ContextMenuTrigger asChild>
             <div
+              data-rakun-page-structure-row={item.id}
               className={cn(
-                'group/row flex min-w-0 items-center rounded-md border border-transparent text-sm',
+                'group/row relative flex min-w-0 items-center rounded-md border border-transparent text-sm',
                 selected && 'border-primary/20 bg-primary/10 text-primary',
-                hasError && 'text-destructive'
+                hasError && 'text-destructive',
+                dragging && 'opacity-50',
+                dropTarget && 'before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:bg-primary',
+                dropTarget && (dropBefore ? 'before:top-0' : 'before:bottom-0')
               )}
               style={{ paddingLeft: depth * 12 }}
               onKeyDown={(event) => {
@@ -202,8 +220,17 @@ export const PageStructure = () => {
                   })
                 )
               }}
-              onDragOver={(event) => {
-                if (drag?.groupId === group.id) event.preventDefault()
+              onDragEnter={markDropTarget}
+              onDragOver={markDropTarget}
+              onDragLeave={(event) => {
+                if (
+                  event.relatedTarget instanceof Node &&
+                  event.currentTarget.contains(event.relatedTarget)
+                )
+                  return
+                setDrag((current) =>
+                  current?.targetUid === item.uid ? { ...current, targetUid: undefined } : current
+                )
               }}
               onDrop={(event) => {
                 event.preventDefault()
@@ -214,12 +241,23 @@ export const PageStructure = () => {
               <button
                 type="button"
                 draggable={!readonly}
-                className="manager-field-action shrink-0 rounded px-0.5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:hidden"
+                className="manager-field-action shrink-0 cursor-grab rounded px-0.5 text-muted-foreground active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:hidden"
                 aria-label={t('modules.reorder')}
                 disabled={readonly}
                 onDragStart={(event) => {
                   event.dataTransfer.setData('text/plain', item.id)
                   event.dataTransfer.effectAllowed = 'move'
+                  const row = event.currentTarget.closest<HTMLElement>(
+                    '[data-rakun-page-structure-row]'
+                  )
+                  if (row) {
+                    const rect = row.getBoundingClientRect()
+                    event.dataTransfer.setDragImage(
+                      row,
+                      event.clientX - rect.left,
+                      event.clientY - rect.top
+                    )
+                  }
                   setDrag({ groupId: group.id, uid: item.uid })
                 }}
                 onDragEnd={() => setDrag(null)}

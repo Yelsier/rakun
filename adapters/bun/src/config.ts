@@ -31,6 +31,12 @@ export const resolveRakunConfig = (
 ): ResolvedRakunBunConfig => {
   const rootDir = resolve(cwd, config.rootDir ?? '.')
 
+  if (config.web === false && config.revalidation) {
+    throw new Error(
+      'revalidation requires Bun web rendering. With web: false, configure bootstrap.revalidate with the external web host URL and token.'
+    )
+  }
+
   const resolvedConfig: ResolvedRakunBunConfig = {
     ...config,
     apiBasePath: normalizeBasePath(config.apiBasePath ?? '', '/api'),
@@ -70,7 +76,8 @@ export const resolveRakunConfig = (
         : {
             basePath: normalizeBasePath(config.manager?.basePath ?? '', '/manager'),
             preview:
-              config.manager?.preview === false
+              config.manager?.preview === false ||
+              (config.web === false && !config.manager?.preview?.webBaseUrl)
                 ? false
                 : {
                     webBaseUrl: config.manager?.preview?.webBaseUrl?.toString() ?? '',

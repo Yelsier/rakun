@@ -77,7 +77,8 @@ export type RakunBunConfig = {
   outDir?: string
   rootDir?: string
   server?: RakunBunServerOptions
-  web?: RakunBunWebSource
+  /** Set false to run API and manager without Bun web rendering or static generation. */
+  web?: false | RakunBunWebSource
   revalidation?: RakunBunRevalidationOptions
 }
 

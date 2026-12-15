@@ -11,7 +11,7 @@ import type {
 } from '@rakun-kit/core/client'
 import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
 import { useQueries } from '@tanstack/react-query'
-import { Box, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Box, Pencil, Plus, Trash2, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/context-menu'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -513,6 +514,7 @@ export const IteratorModulePickerDialog = ({
           </DialogTrigger>
         </div>
         <DialogContent
+          showCloseButton={false}
           className="flex h-[85vh] max-h-[85vh] w-screen max-w-5xl! flex-col overflow-hidden p-0"
           onCloseAutoFocus={(event) => {
             if (!preventCloseAutoFocus.current) return
@@ -521,11 +523,17 @@ export const IteratorModulePickerDialog = ({
             preventCloseAutoFocus.current = false
           }}
         >
-          <DialogHeader className="shrink-0 border-b px-6 py-4">
+          <DialogHeader className="shrink-0 flex-row items-center justify-between gap-4 border-b py-2 ps-6 pe-4 text-start">
             <DialogTitle>{t('modules.addModule')}</DialogTitle>
             <DialogDescription className="sr-only">
               {t('modules.addModuleDescription')}
             </DialogDescription>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon" className="text-muted-foreground">
+                <X />
+                <span className="sr-only">{t('common.close')}</span>
+              </Button>
+            </DialogClose>
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-6">
             <div className="grid shrink-0 gap-3">
@@ -544,9 +552,7 @@ export const IteratorModulePickerDialog = ({
                         setAddToTemplate(checked === true)
                         setSelectedCategory(ALL_CATEGORIES)
                       }}
-                      aria-describedby={
-                        addToTemplate ? `${templateCheckboxId}-description` : undefined
-                      }
+                      aria-describedby={`${templateCheckboxId}-description`}
                     />
                     <label
                       htmlFor={templateCheckboxId}
@@ -555,14 +561,12 @@ export const IteratorModulePickerDialog = ({
                       {t('contentEdit.addTemplateModule')}
                     </label>
                   </div>
-                  {addToTemplate ? (
-                    <p
-                      id={`${templateCheckboxId}-description`}
-                      className="text-xs text-muted-foreground"
-                    >
-                      {t('modules.sharedTemplateDescription')}
-                    </p>
-                  ) : null}
+                  <p
+                    id={`${templateCheckboxId}-description`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t('modules.sharedTemplateDescription')}
+                  </p>
                 </div>
               ) : null}
               {categories.length > 1 ? (

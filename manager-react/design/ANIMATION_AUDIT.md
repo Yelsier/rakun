@@ -1,5 +1,10 @@
 # Auditoría de movimiento del manager
 
+Documento histórico: las ubicaciones, medidas y propuestas siguientes describen
+la revisión indicada, no una especificación que deba actualizarse con cada cambio.
+Consultar [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) para los principios vigentes y
+comprobar los hallazgos contra el código actual antes de aplicarlos.
+
 13 de diciembre de 2026 · Commit `f1035f7` · Alcance estándar de
 `improve-animations`: interfaz interactiva de `manager-react`.
 
@@ -17,7 +22,7 @@ mutaciones de datos. No se ha reproducido la interfaz ni medido frames: los
 riesgos de continuidad y rendimiento se distinguen de los defectos comprobables
 en código. Las capturas anteriores de diseño no demuestran calidad de movimiento.
 
-Se respeta la decisión aprobada en `DESIGN_SYSTEM.md:46`: 150/200 ms,
+En el momento de la revisión, la política compartida establecía 150/200 ms,
 `ease-out` y eliminación de transiciones decorativas con movimiento reducido,
 conservando foco y selección estáticos. No se propone sustituir esa curva por
 otra ni introducir una librería de animación.

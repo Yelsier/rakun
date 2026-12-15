@@ -125,7 +125,8 @@ const writeClientEntries = async (
   generatedDir: string,
   modules: RakunModuleDefinition[],
   manager: ResolvedRakunBunConfig['manager'],
-  development: boolean
+  development: boolean,
+  web: boolean
 ): Promise<{
   manager?: string
   modules: Map<string, string>
@@ -133,13 +134,14 @@ const writeClientEntries = async (
 }> => {
   const clientModules = new Map<string, string>()
   const navigation = resolve(generatedDir, 'navigation.generated.ts')
-  await writeFile(
-    navigation,
-    [
-      ...(development ? [`import ${JSON.stringify(getInternalClientPath('devtools'))}`] : []),
-      `import ${JSON.stringify(getInternalClientPath('navigation'))}`,
-    ].join('\n')
-  )
+  if (web)
+    await writeFile(
+      navigation,
+      [
+        ...(development ? [`import ${JSON.stringify(getInternalClientPath('devtools'))}`] : []),
+        `import ${JSON.stringify(getInternalClientPath('navigation'))}`,
+      ].join('\n')
+    )
 
   let index = 0
   for (const module of modules) {
@@ -481,7 +483,7 @@ export const buildRakunCode = async (
   const assetsDir = resolve(config.outDir, 'assets')
   const publicDir = resolve(config.rootDir, 'public')
   const outputPublicDir = resolve(config.outDir, 'public')
-  if (!config.server.development) {
+  if (!config.server.development && config.web !== false) {
     await rm(outputPublicDir, { recursive: true, force: true })
     await cp(publicDir, outputPublicDir, { recursive: true, force: true }).catch(
       (error: NodeJS.ErrnoException) => {
@@ -497,15 +499,16 @@ export const buildRakunCode = async (
   ])
 
   const [modules, documentFile] = await Promise.all([
-    discoverRakunModules(config.modulesDir),
-    discoverRakunDocument(config.documentFile),
+    config.web === false ? [] : discoverRakunModules(config.modulesDir),
+    config.web === false ? undefined : discoverRakunDocument(config.documentFile),
   ])
   const generatedRegistry = await writeServerRegistry(generatedDir, modules, documentFile)
   const clientEntries = await writeClientEntries(
     generatedDir,
     modules,
     config.manager,
-    config.server.development
+    config.server.development,
+    config.web !== false
   )
 
   const cacheEligible =
@@ -575,7 +578,7 @@ export const buildRakunCode = async (
           label: 'Rakun client module build',
         })
       : undefined,
-    rebuildAllClientAssets
+    rebuildAllClientAssets && config.web !== false
       ? buildBrowserEntries({
           assetsDir,
           config,
@@ -616,9 +619,10 @@ export const buildRakunCode = async (
           result: managerBuild,
         })
       : undefined
-  const managerVersion = managerBuild && !config.server.development
-    ? await versionManagerAssets(managerAssetsDir)
-    : previousManifest?.managerVersion
+  const managerVersion =
+    managerBuild && !config.server.development
+      ? await versionManagerAssets(managerAssetsDir)
+      : previousManifest?.managerVersion
 
   const serverArtifact = serverBuild?.outputs.find((output) => output.kind === 'entry-point')
   const serverArtifactPath = cachedServer?.artifact ?? serverArtifact?.path

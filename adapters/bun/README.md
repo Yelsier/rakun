@@ -2,7 +2,8 @@
 
 Bun 1.4 framework adapter for Rakun. It runs Rakun API, manager, web rendering,
 static routes, dynamic routes, and development reloads from one `Bun.serve()`
-process.
+process. Web rendering is optional: Bun can also host API + manager, or API only,
+while another application renders the website.
 
 ## Install
 
@@ -57,6 +58,54 @@ The manager preview is enabled for the same Bun origin by default. Set
 `tokenParam` when the web application is hosted elsewhere or uses a custom
 preview query parameter. Preview requests with that token are resolved through
 Rakun's `web.previewPage` operation.
+
+## API + manager with a separate frontend
+
+Set `web: false` to keep the API and manager in Bun and render the public site
+in Next.js (or another HTTP client). Add `manager: false` for an API-only host.
+The existing full stack behavior remains the default.
+
+```ts
+import type { RakunBunConfig } from '@rakun-kit/bun'
+import { createRakunBootstrap } from './src/rakun/bootstrap'
+
+export default {
+  bootstrap: () => ({
+    ...createRakunBootstrap(),
+    revalidate: {
+      url: process.env.RAKUN_REVALIDATE_URL!, // https://www.example.com/api/revalidate
+      token: process.env.RAKUN_REVALIDATE_TOKEN!,
+    },
+  }),
+  web: false,
+  manager: {
+    preview: { webBaseUrl: 'https://www.example.com/preview' },
+  },
+} satisfies RakunBunConfig
+```
+
+This mode skips module/document discovery, web bundles, static generation,
+route-cache loading, and `public/` serving/copying. Bun serves the API, media,
+manager and its assets; other page paths, RSC and local revalidation return 404.
+`invalidatePath()` requires Bun web rendering. Manager preview is disabled
+unless `manager.preview.webBaseUrl` is provided.
+
+Keep content types, literals and Rakun route definitions in Bun's `bootstrap`.
+Next.js owns its page components and modules, and reads Rakun pages over HTTP.
+Configure the Next helpers `createRakunGenerateStaticParams` and
+`getRakunPageFromProps` with the absolute Bun API URL, for example
+`https://cms.example.com/api`. Mount a separate dynamic preview catch-all at
+`/preview/[[...slug]]`, remove the `/preview` prefix when resolving Rakun paths,
+and read its token with the same `tokenParam` (default `rakun_preview`).
+
+Mount `createRakunRevalidateHandler` from `@rakun-kit/next/revalidate` on the
+external URL above with the same token. Use **`bootstrap.revalidate`**, rather
+than Bun's top-level `revalidation`, which regenerates Bun-rendered pages and
+is rejected with `web: false`. Next's API/web manual covers HTTP rendering,
+metadata and preview. The Bun API must be reachable during `next build`.
+Set the manager's SEO `siteUrl` to the public frontend origin for public links.
+For media rendered on the external site, configure an absolute `publicBaseUrl`
+on the media service so URLs resolve against the CMS origin.
 
 Production route and gzip caches are bounded by count, bytes, and idle time.
 The defaults retain at most 128 rendered routes and 32 MiB in each cache, purge

@@ -1,5 +1,7 @@
 'use client'
 
+import { getScrollBehavior } from '@/lib/motion'
+
 import { useTranslations } from '@/i18n'
 
 const AT = '@'
@@ -668,7 +670,7 @@ export const ContentCommentsDrawer = ({
     requestAnimationFrame(() => {
       messagesEndRef.current?.scrollIntoView({
         block: 'end',
-        behavior,
+        behavior: getScrollBehavior(behavior),
       })
     })
   }, [])

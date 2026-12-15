@@ -111,6 +111,7 @@ const getSignature = ({ config, configPath, modules }: BrowserCacheContext): str
         .filter((module) => module.client)
         .map(({ file, name }) => ({ file: resolve(file), name })),
       rootDir: config.rootDir,
+      web: config.web !== false,
     })
   )
 
@@ -120,6 +121,7 @@ const getServerSignature = ({ config, configPath }: BrowserCacheContext): string
       configPath,
       css: stableValue(config.css),
       rootDir: config.rootDir,
+      web: config.web !== false,
     })
   )
 

@@ -1,5 +1,7 @@
 'use client'
 
+import { getScrollBehavior } from '@/lib/motion'
+
 import {
   createContext,
   type PropsWithChildren,
@@ -189,7 +191,7 @@ const highlightManagerPreviewTarget = (selectors: string[]) => {
         viewportRect.top -
         (scrollContainer.clientHeight - targetRect.height) / 2
 
-      scrollContainer.scrollTo({ top, behavior: 'smooth' })
+      scrollContainer.scrollTo({ top, behavior: getScrollBehavior() })
     }
 
     target.classList.remove(managerPreviewSelectedClassName)

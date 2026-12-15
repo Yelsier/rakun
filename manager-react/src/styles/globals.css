@@ -106,12 +106,12 @@
   --manager-motion-fast: 150ms;
   --manager-motion-normal: 200ms;
   --manager-motion-ease: ease-out;
-  --manager-source-content-foreground: #1e40af;
-  --manager-source-content-background: #eff6ff;
-  --manager-source-content-border: #93c5fd;
-  --manager-source-template-foreground: #6b21a8;
-  --manager-source-template-background: #faf5ff;
-  --manager-source-template-border: #d8b4fe;
+  --manager-source-content-foreground: var(--muted-foreground);
+  --manager-source-content-background: var(--background);
+  --manager-source-content-border: var(--border);
+  --manager-source-template-foreground: var(--muted-foreground);
+  --manager-source-template-background: var(--background);
+  --manager-source-template-border: var(--border);
   --status-draft-foreground: #1e40af;
   --status-draft-background: #eff6ff;
   --status-draft-border: #93c5fd;
@@ -189,12 +189,12 @@
 }
 
 .dark {
-  --manager-source-content-foreground: #bfdbfe;
-  --manager-source-content-background: #172554;
-  --manager-source-content-border: #3b82f6;
-  --manager-source-template-foreground: #e9d5ff;
-  --manager-source-template-background: #3b0764;
-  --manager-source-template-border: #a855f7;
+  --manager-source-content-foreground: var(--muted-foreground);
+  --manager-source-content-background: var(--background);
+  --manager-source-content-border: var(--border);
+  --manager-source-template-foreground: var(--muted-foreground);
+  --manager-source-template-background: var(--background);
+  --manager-source-template-border: var(--border);
   --status-draft-foreground: #bfdbfe;
   --status-draft-background: #172554;
   --status-draft-border: #3b82f6;
