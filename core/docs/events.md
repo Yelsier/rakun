@@ -7,7 +7,10 @@ the call returns. Set `eventSystem: { enabled: true }` to persist events and job
 and deliver reactions through the durable worker instead.
 See [commands.md](commands.md) for shared commands,
 legacy notification migration and the built-in reaction guarantees.
-Recurring schedules and manager scheduling screens remain separate deliveries.
+Recurring schedules are available through [schedules.md](schedules.md).
+Manager scheduling screens remain a separate delivery. See
+[execution.md](execution.md) for adapter lifecycle, protected external ticks,
+separate workers and shared scheduler monitoring.
 
 ## Register definitions
 
@@ -251,8 +254,8 @@ await getEventService().processPending({ budgetMs: 5000, limit: 20 })
 ```
 
 Arrange a protected host endpoint or external worker to call this periodically.
-Do not expose an unauthenticated execution endpoint. No framework-specific endpoint
-or cron service is installed yet. Use a roughly one-minute external tick when that
+The Next adapter provides `createRakunTaskHandler` and the optional `rakunNext.tasks`
+endpoint; see [execution.md](execution.md). Use a roughly one-minute external tick when that
 delivery delay is acceptable. `persistent: true` tasks are excluded from bounded
 ticks unless `processPending({ persistent: true })` is explicitly requested.
 
@@ -267,10 +270,11 @@ alive until it is stopped.
 Batch size accepts 1–1000, lease duration 100–2147000000ms, and interval
 1–2147000000ms. Ordinary bounded calls default to 10 seconds and 20 jobs.
 
-`events.health()` reports the last activation/failure in this process, pending and
-failed counts and the oldest due pending instant from persistence. Future jobs do
-not count toward backlog age. Last activation is not a shared scheduler heartbeat;
-cross-process scheduler monitoring is part of the later adapter delivery.
+`events.health()` reports shared persisted activation/failure timestamps, separate
+bounded/persistent activation timestamps, pending/failed counts and overdue work
+age. Due schedules not yet materialized and abandoned leases also contribute to
+backlog age; future jobs do not. See [execution.md](execution.md) for the monitoring
+fields and their limits.
 Use `(await getMongoService()).events.listJobs(...)` to inspect statuses, attempts
 and safe results server-side. Filters include type, states, event ID, resource,
 correlation and time range; at most 200 jobs are returned. This repository is a
@@ -292,7 +296,8 @@ an equivalent atomic deduplication guarantee. Without it, audit retries can crea
 duplicate rows. Existing audit calls without a key retain append behavior.
 
 Domain events live in `_rakun_domain_events`; job state and its audit outbox live
-in `_rakun_task_jobs`. These collections are separate from audit, ordinary content
+in `_rakun_task_jobs`, and shared executor monitoring in `_rakun_executor_health`.
+These collections are separate from audit, ordinary content
 and content backups. Audit cleanup never removes queued work. There is no automatic
 purge or domain-event replay. Do not delete operational collections while deliveries
 or audit projections still depend on them. Backup, restore and migration operations

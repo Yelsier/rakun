@@ -68,6 +68,10 @@ export const bootstrap: RakunBootstrapOptions = {
   },
   contentTypes: [PageSection, Counter, LinkSection, RichSection, TemplateSection],
   managerLanguages: previewManagerLanguages,
+  eventSystem: {
+    enabled: process.env.RAKUN_EVENT_SYSTEM_ENABLED === 'true',
+    executor: { intervalMs: 1000, batchSize: 20, leaseMs: 30_000 },
+  },
   routes: [
     {
       key: 'pages',

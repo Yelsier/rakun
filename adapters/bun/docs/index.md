@@ -3,6 +3,16 @@
 Use this package to run Rakun in a persistent Bun 1.4 process: full stack,
 API + manager with an external frontend, or API only. Read the core manual first.
 
+With `bootstrap.eventSystem.enabled: true`, server initialization starts core's
+periodic durable executor. Commit wakes accelerate delivery and periodic ticks
+recover future schedules and work from other processes. `await app.stop()` stops
+HTTP and the executor, aborts active task signals and awaits work before closing
+MongoDB; `startRakunBun()` also wires SIGINT/SIGTERM. Explicit bootstrap platforms
+are preserved, including a serverless profile that disables the automatic loop.
+The default remains persistent with SSE. Realtime is independent of task delivery.
+See `node_modules/@rakun-kit/core/dist/docs/execution.md` for separate workers,
+shared activation/backlog/failure monitoring and cancellation limits.
+
 ## Setup
 
 Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,

@@ -2,7 +2,7 @@ import type { Db, Filter } from 'mongodb'
 import { isDeepStrictEqual } from 'node:util'
 import type { MongoOperationContext } from '../orm/mongoContext'
 import { DbErrorTransaction } from '../orm/dbService'
-import type { DomainEvent, EventRepository, JsonValue, TaskJob } from './types'
+import type { DomainEvent, EventRepository, ExecutorHealth, JsonValue, TaskJob } from './types'
 import type { EventLogInput } from '../eventLog/types'
 import type { TaskSchedule } from './schedules'
 
@@ -10,6 +10,7 @@ export const DOMAIN_EVENTS_COLLECTION = '_rakun_domain_events'
 export const TASK_JOBS_COLLECTION = '_rakun_task_jobs'
 export const SCHEDULES_COLLECTION = '_rakun_schedules'
 export const TASK_EFFECTS_COLLECTION = '_rakun_task_effects'
+export const EXECUTOR_HEALTH_COLLECTION = '_rakun_executor_health'
 type Stored<T> = T & { _id: string }
 type AuditEntry = EventLogInput & { deduplicationKey: string }
 type StoredJob = Stored<TaskJob> & { auditPending?: AuditEntry[]; renewalSequence?: number }
@@ -542,6 +543,21 @@ export const createMongoEventRepository = (
         opts
       )
     },
+    async recordActivation(now, persistent, failed = false) {
+      await db.collection<ExecutorHealth & { _id: string }>(EXECUTOR_HEALTH_COLLECTION).updateOne(
+        { _id: 'executor' },
+        {
+          $max: {
+            lastActivatedAt: now,
+            ...(persistent
+              ? { lastPersistentActivationAt: now }
+              : { lastBoundedActivationAt: now }),
+            ...(failed ? { lastFailureAt: now } : {}),
+          },
+        },
+        { ...opts, upsert: true }
+      )
+    },
     async health(now) {
       const pending = await jobs().countDocuments({ state: { $in: ['pending', 'running'] } }, opts)
       const failed = await jobs().countDocuments({ state: 'failed' }, opts)
@@ -550,7 +566,27 @@ export const createMongoEventRepository = (
         .sort({ availableAt: 1 })
         .limit(1)
         .next()
-      return { pending, failed, ...(oldest ? { oldestPendingAt: oldest.availableAt } : {}) }
+      const schedule = await schedules()
+        .find({ state: 'active', nextAt: { $lte: now } }, opts)
+        .sort({ nextAt: 1 })
+        .limit(1)
+        .next()
+      const expired = await jobs()
+        .find({ state: 'running', leaseUntil: { $lte: now } }, opts)
+        .sort({ leaseUntil: 1 })
+        .limit(1)
+        .next()
+      const instants = [oldest?.availableAt, schedule?.nextAt, expired?.leaseUntil].filter(
+        (value): value is Date => value instanceof Date
+      )
+      const oldestPendingAt = instants.length
+        ? new Date(Math.min(...instants.map(Number)))
+        : undefined
+      const activation = await db
+        .collection<ExecutorHealth & { _id: string }>(EXECUTOR_HEALTH_COLLECTION)
+        .findOne({ _id: 'executor' }, opts)
+      const { _id, ...health } = activation ?? {}
+      return { ...health, pending, failed, ...(oldestPendingAt ? { oldestPendingAt } : {}) }
     },
   }
 }

@@ -1,9 +1,15 @@
 import express from "express";
 
-import { defineOperation, rakunBootstrap, sseRealtime } from "@rakun-kit/core";
-import { createExpressPlatform, rakunExpress } from "@rakun-kit/express";
+import { defineOperation, sseRealtime } from "@rakun-kit/core";
+import {
+  createExpressPlatform,
+  initializeRakunExpress,
+  rakunExpress,
+  shutdownRakun,
+} from "@rakun-kit/express";
+import type { ServerResponse } from "node:http";
 import { createLocalMediaServiceConfig } from "@rakun-kit/express/media";
-import { createResendMailServiceConfig } from '@rakun-kit/resend'
+import { createResendMailServiceConfig } from "@rakun-kit/resend";
 import { z } from "zod";
 
 import { Footer, Header, Page, previewContentTypes } from "./content-types";
@@ -11,7 +17,7 @@ import { env } from "./env";
 import { previewManagerLanguages } from "./manager-locales";
 import { seedPreviewData } from "./seed";
 
-rakunBootstrap({
+await initializeRakunExpress({
   literals: {},
   internalContentTypes: {
     Page,
@@ -21,6 +27,10 @@ rakunBootstrap({
   platform: createExpressPlatform({
     realtime: sseRealtime(),
   }),
+  eventSystem: {
+    enabled: process.env.RAKUN_EVENT_SYSTEM_ENABLED === "true",
+    executor: { intervalMs: 1000, batchSize: 20, leaseMs: 30_000 },
+  },
   routes: [
     {
       key: "pages",
@@ -59,7 +69,7 @@ rakunBootstrap({
       ? {
           passwordReset: {
             createUrl: (token) =>
-              `${env.managerPublicUrl.replace(/\/+$/, '')}/reset-password?token=${encodeURIComponent(token)}`,
+              `${env.managerPublicUrl.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(token)}`,
           },
         }
       : undefined,
@@ -109,13 +119,48 @@ app.use(env.apiBasePath, (req, res, next) => {
 
 app.use(env.apiBasePath, rakunExpress());
 
-app.listen(env.port, () => {
-  console.log(`[preview] Rakun API listening on http://localhost:${env.port}${env.apiBasePath}`);
+const server = app.listen(env.port, () => {
+  console.log(
+    `[preview] Rakun API listening on http://localhost:${env.port}${env.apiBasePath}`,
+  );
 });
 
-void seedPreviewData().catch((error) => {
-  console.warn(
-    "[preview] seed skipped or failed. Check MONGO_URI in previews/express/.env.",
-  );
+const seed = seedPreviewData().catch((error) => {
+  console.warn("[preview] seed skipped or failed. Check MONGO_URI in previews/express/.env.");
   console.warn(error);
 });
+
+// Drain SSE explicitly so long-lived UI streams do not prevent server.close().
+const responses = new Set<ServerResponse>();
+server.on("request", (_request, response) => {
+  responses.add(response);
+  response.once("close", () => responses.delete(response));
+});
+
+let stopping: Promise<void> | undefined;
+const stop = () => {
+  stopping ??= (async () => {
+    const drained = new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+    for (const response of responses) {
+      if (String(response.getHeader("content-type")).startsWith("text/event-stream"))
+        response.end();
+    }
+    try {
+      await drained;
+      await seed;
+    } finally {
+      await shutdownRakun();
+    }
+  })();
+  return stopping;
+};
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void stop().catch((error) => {
+      console.error("[preview] shutdown failed", error);
+      process.exitCode = 1;
+    });
+  });
+}

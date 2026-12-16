@@ -45,6 +45,21 @@ The preview uses Tailwind CSS v4 through the Bun framework CSS pipeline. Import
 `rakun.config.ts`, and use utility classes anywhere under `src/`; development
 rebuilds them automatically.
 
+## Durable executor
+
+Copy `.env.example` to `.env`, set `RAKUN_EVENT_SYSTEM_ENABLED=true`, and use a
+replica set or compatible cluster in `MONGO_URI`. The default remains inline mode
+for standalone MongoDB. `rakun.config.ts` configures one-second ticks, batches of
+20 jobs and 30-second renewable leases.
+
+`bun run preview:bun` starts the periodic executor during server initialization;
+no HTTP request is needed to discover scheduled work. Ctrl+C/SIGTERM uses the Bun
+adapter's existing graceful stop: HTTP, watchers and the executor stop before
+MongoDB closes. SSE remains the preview's default UI refresh transport.
+
+For demo jobs with queryable results, external ticks and a separate worker, see
+the [Next preview](../next/README.md#durable-tasks-external-ticks-and-worker).
+
 Production smoke test:
 
 ```sh

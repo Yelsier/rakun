@@ -1,6 +1,6 @@
 # Rakun: transacciones, eventos, tareas y programaciones
 
-Plan acordado durante el grilling. Las entregas 1, 2, 3 y 4 están implementadas;
+Plan acordado durante el grilling. Las entregas 1, 2, 3, 4 y 5 están implementadas;
 las demás entregas permanecen planificadas. Este documento describe el objetivo
 completo, no solo las funcionalidades ya disponibles.
 
@@ -38,7 +38,7 @@ completo, no solo las funcionalidades ya disponibles.
   responder. No hay cadena antigua paralela, transacción, jobs persistentes ni
   recuperación en este modo; un fallo posterior conserva las escrituras y se
   propaga después de terminar los consumidores independientes.
-- Uso de la entrega 3: `core/docs/commands.md`. Entregas 5 y 6 y webhooks pendientes.
+- Uso de la entrega 3: `core/docs/commands.md`. Entrega 6 y webhooks pendientes.
   Scheduling y calendario del manager no forman parte de esta entrega.
 - Uso y garantías de la entrega 2: `core/docs/events.md`.
 - Verificación de la entrega 2: 24 pruebas nuevas correctas (22 contra un replica
@@ -68,6 +68,20 @@ completo, no solo las funcionalidades ya disponibles.
   pruebas de tipos y build completo del monorepo correctos. Suite de core con
   aislamiento: 459 pruebas correctas y los mismos tres fallos previos documentados;
   se añadió después un caso adicional correcto de recuperación/restauración de backups.
+
+- Entrega 5 completada: Bun conserva su ciclo periódico y cierre ordenado;
+  Express ofrece bootstrap propio e inicialización antes de escuchar peticiones,
+  con parada mediante `shutdownRakun()`. Next aplica su perfil serverless por
+  defecto y expone ticks y salud protegidos por Bearer, tanto en el catch-all
+  como en una ruta independiente, con presupuesto y lote configurables.
+  Los perfiles explícitos y los transportes realtime conservan su configuración.
+- Las activaciones externas/persistentes, fallos y antigüedad de trabajo vencido
+  se consultan entre procesos, incluyendo programaciones aún sin materializar y
+  leases abandonados. Uso, cron/CI y worker separado: `core/docs/execution.md`.
+- Verificación de la entrega 5: 18 pruebas nuevas correctas (17 contra un replica
+  set temporal); 99 pruebas de regresión de core, 33 de Next, 7 de Express y una
+  del ejecutor Bun correctas. Pruebas de tipos y build completo del monorepo
+  correctos. No se ha repetido la suite completa de core en esta entrega.
 
 ## Resumen
 

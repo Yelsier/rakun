@@ -525,6 +525,7 @@ export const createEventService = (
     if (
       !Number.isFinite(budget) ||
       budget <= 0 ||
+      budget > 2_147_000_000 ||
       !Number.isInteger(limit) ||
       limit < 1 ||
       limit > 1000
@@ -532,9 +533,10 @@ export const createEventService = (
       return Promise.reject(new Error('Invalid executor budget or batch size'))
     }
     active = (async () => {
-      lastActivatedAt = new Date()
-      const result: ProcessResult = { processed: 0, completed: 0, failed: 0, lost: 0 }
       const end = Date.now() + budget
+      lastActivatedAt = new Date()
+      await db.events.recordActivation(lastActivatedAt, options.persistent ?? false)
+      const result: ProcessResult = { processed: 0, completed: 0, failed: 0, lost: 0 }
       await tryProjectAudit(end)
       await schedules.materialize(limit, end)
       while (!stopping && Date.now() < end && result.processed < limit) {
@@ -549,11 +551,21 @@ export const createEventService = (
         result[await execute(job, end)]++
       }
       await tryProjectAudit(end)
+      if (result.failed || result.lost || (lastFailureAt && lastFailureAt >= lastActivatedAt)) {
+        lastFailureAt = new Date()
+        await db.events.recordActivation(lastFailureAt, options.persistent ?? false, true)
+      }
       return result
     })()
       .catch((error) => {
         lastFailureAt = new Date()
-        throw error
+        // Never replace the original executor error if monitoring storage is unavailable.
+        return db.events
+          .recordActivation(lastFailureAt, options.persistent ?? false, true)
+          .catch(() => undefined)
+          .then(() => {
+            throw error
+          })
       })
       .finally(() => {
         active = undefined
@@ -618,7 +630,17 @@ export const createEventService = (
     projectAudit,
     async health() {
       if (mode === 'inline') return { lastActivatedAt, lastFailureAt, pending: 0, failed: 0 }
-      return { lastActivatedAt, lastFailureAt, ...(await db.events.health(new Date())) }
+      const now = new Date()
+      const health = await db.events.health(now)
+      return {
+        ...health,
+        ...(lastFailureAt && (!health.lastFailureAt || lastFailureAt > health.lastFailureAt)
+          ? { lastFailureAt }
+          : {}),
+        oldestPendingAgeMs: health.oldestPendingAt
+          ? Math.max(0, now.getTime() - health.oldestPendingAt.getTime())
+          : 0,
+      }
     },
     async cancel(id: string) {
       if (mode === 'inline') return false

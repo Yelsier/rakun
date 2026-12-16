@@ -16,7 +16,13 @@ import {
   PermanentTaskError,
 } from './definitions'
 import { createEventService, validateEventRegistry } from './service'
-import { createEventIndexes, DOMAIN_EVENTS_COLLECTION, TASK_JOBS_COLLECTION } from './mongo'
+import {
+  createEventIndexes,
+  DOMAIN_EVENTS_COLLECTION,
+  TASK_JOBS_COLLECTION,
+  EXECUTOR_HEALTH_COLLECTION,
+  SCHEDULES_COLLECTION,
+} from './mongo'
 import type { TaskJob } from './types'
 import { createEventLogServiceFromAdapter } from '../eventLog/service'
 import { createMongoEventLogAdapter, EVENT_LOG_COLLECTION } from '../eventLog/mongo'
@@ -84,6 +90,8 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('durable events and tasks (re
       DOMAIN_EVENTS_COLLECTION,
       TASK_JOBS_COLLECTION,
       EVENT_LOG_COLLECTION,
+      EXECUTOR_HEALTH_COLLECTION,
+      SCHEDULES_COLLECTION,
     ]) {
       await raw.collection(collection).deleteMany({})
     }
@@ -98,6 +106,64 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('durable events and tasks (re
   const sub = (id: string, handle: () => Promise<void>) =>
     defineSubscription({ id, event: Saved, mode: 'durable', handle })
   const eventCount = () => raw.collection(DOMAIN_EVENTS_COLLECTION).countDocuments()
+  it('shares activation and failure monitoring between API instances and workers', async () => {
+    const task = defineTask({
+      type: 'test.monitor',
+      version: 1,
+      schema: z.null(),
+      async run() {
+        throw new PermanentTaskError('test.failure')
+      },
+    })
+    const first = createEventService(db, { tasks: [task] })
+    const observer = createEventService(db, {})
+    expect((await observer.health()).lastActivatedAt).toBeUndefined()
+    await first.enqueue(task, null)
+    await first.processPending()
+    const health = await observer.health()
+    expect(health.lastBoundedActivationAt).toBeInstanceOf(Date)
+    expect(health.lastFailureAt).toBeInstanceOf(Date)
+    expect(health.failed).toBe(1)
+    expect(health.lastPersistentActivationAt).toBeUndefined()
+    await first.processPending({ persistent: true })
+    expect((await observer.health()).lastPersistentActivationAt).toBeInstanceOf(Date)
+    // Delayed monitoring writes must not move timestamps backwards.
+    await db.events.recordActivation(new Date(0), false, true)
+    expect((await observer.health()).lastFailureAt).toEqual(health.lastFailureAt)
+  })
+  it('detects an absent scheduler before any occurrence has been materialized', async () => {
+    const task = defineTask({ type: 'test.due', version: 1, schema: z.null(), run: async () => {} })
+    const service = createEventService(db, { tasks: [task] })
+    const schedule = await service.schedules.create(task, null, {
+      trigger: { at: new Date(Date.now() + 60_000) },
+    })
+    const due = new Date(Date.now() - 10_000)
+    await raw
+      .collection(SCHEDULES_COLLECTION)
+      .updateOne({ id: schedule.id }, { $set: { nextAt: due } })
+    const health = await service.health()
+    expect(health.pending).toBe(0)
+    expect(health.oldestPendingAt).toEqual(due)
+    expect(health.oldestPendingAgeMs).toBeGreaterThanOrEqual(10_000)
+  })
+  it('includes abandoned leases in backlog age and ignores future jobs', async () => {
+    const task = defineTask({
+      type: 'test.lease_health',
+      version: 1,
+      schema: z.null(),
+      run: async () => {},
+    })
+    const service = createEventService(db, { tasks: [task] })
+    await service.enqueue(task, null, { at: new Date(Date.now() + 60_000) })
+    expect((await service.health()).oldestPendingAgeMs).toBe(0)
+    const job = await service.enqueue(task, null)
+    await db.events.claim({ now: new Date(), owner: 'abandoned', leaseMs: 100, persistent: false })
+    const due = new Date(Date.now() - 5000)
+    await raw
+      .collection(TASK_JOBS_COLLECTION)
+      .updateOne({ id: job.id }, { $set: { leaseUntil: due } })
+    expect((await service.health()).oldestPendingAt).toEqual(due)
+  })
   const jobs = () => db.events.listJobs({ limit: 200 })
 
   it('commits business writes, events and deliveries together, invisible before commit', async () => {

@@ -4,6 +4,10 @@
 
 ## Main Entry
 
+Durable events, schedules and workers are opt-in through `eventSystem.enabled`.
+See [execution and adapter integration](docs/execution.md) for bounded ticks,
+protected scheduler endpoints, host lifecycle and shared health monitoring.
+
 Typical imports:
 
 ```ts

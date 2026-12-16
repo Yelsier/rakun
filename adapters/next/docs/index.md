@@ -386,7 +386,17 @@ before the content mutation returns. Revalidation, notifications and media
 cleanup run in independent durable jobs. Keep the existing authenticated
 revalidation handler: core's consumer sends the same `{ path }` POST after commit,
 so cache invalidation can arrive after the manager mutation completes.
-Serverless deployments must arrange periodic authenticated host calls to
-`getEventService().processPending(...)`; this delivery adds no scheduler endpoint.
+Serverless deployments must arrange periodic authenticated ticks. Configure
+`rakunNext({ bootstrap, tasks: { token: process.env.RAKUN_TASK_TOKEN!,
+budgetMs: 5000, limit: 20 } })` to mount `/tasks` relative to the API route, or
+export GET/POST from `createRakunTaskHandler({ bootstrap, token, budgetMs, limit })`
+on a dedicated App Router route. POST processes short tasks; GET returns shared
+executor health. Both require a Bearer token and return `no-store` responses.
+Limits come from server configuration; persistent tasks require a separate worker.
+The endpoint is absent by default. Adapter-owned bootstrap now applies
+`createNextPlatform()` automatically when `platform` is omitted; explicit
+platforms are preserved. Prebootstrapped applications must select their platform
+before initialization. See `node_modules/@rakun-kit/core/dist/docs/execution.md` for cron/CI examples,
+worker setup, monitoring and budget/shutdown guarantees.
 Polling and SSE retain their existing contracts. See
 `node_modules/@rakun-kit/core/dist/docs/commands.md` and `events.md` for limits.

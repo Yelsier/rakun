@@ -5,6 +5,14 @@ upload routes, and optional local media.
 
 ## Router
 
+For durable schedules independent of HTTP traffic, call
+`await initializeRakunExpress(bootstrap)` before listening and await
+`shutdownRakun()` during host termination. Both are exported by this adapter.
+`rakunExpress({ bootstrap })` also supports lazy initialization with automatic
+Express/persistent defaults; explicit platforms are preserved. The host owns
+HTTP/SSE draining and signal handlers. See [the manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for lifecycle and worker examples.
+
 Call `rakunBootstrap` once in your app, then mount `rakunExpress()`:
 
 ```ts

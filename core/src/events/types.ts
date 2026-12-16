@@ -146,6 +146,13 @@ export type JobQuery = {
   limit?: number
 }
 
+export type ExecutorHealth = {
+  lastActivatedAt?: Date
+  lastFailureAt?: Date
+  lastBoundedActivationAt?: Date
+  lastPersistentActivationAt?: Date
+}
+
 /** Portable persistence contract. Bound repositories participate in DBService.transaction. */
 export interface EventRepository {
   lockScheduleResource(resource: NonNullable<EventMetadata['resource']>): Promise<void>
@@ -182,7 +189,10 @@ export interface EventRepository {
     limit: number
   ): Promise<Array<{ jobId: string; event: EventLogInput & { deduplicationKey: string } }>>
   acknowledgeAudit(jobId: string, deduplicationKey: string): Promise<void>
-  health(now: Date): Promise<{ pending: number; failed: number; oldestPendingAt?: Date }>
+  recordActivation(now: Date, persistent: boolean, failed?: boolean): Promise<void>
+  health(
+    now: Date
+  ): Promise<ExecutorHealth & { pending: number; failed: number; oldestPendingAt?: Date }>
 }
 
 export type EventSystemConfig = {

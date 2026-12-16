@@ -7,6 +7,12 @@ while another application renders the website.
 
 ## Install
 
+When `bootstrap.eventSystem.enabled` is true, the Bun server starts core's periodic
+task executor and `app.stop()` awaits it before closing MongoDB. Explicit bootstrap
+platforms are preserved. See [the manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for shared health monitoring,
+shutdown and separate persistent workers.
+
 ```sh
 bun add @rakun-kit/bun @rakun-kit/core @rakun-kit/manager-react @rakun-kit/react react react-dom
 ```

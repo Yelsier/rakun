@@ -72,6 +72,22 @@ bun run dev:api
 bun run dev:web
 ```
 
+## Durable executor and host lifecycle
+
+Set `RAKUN_EVENT_SYSTEM_ENABLED=true` in `.env` and point `MONGO_URI` at a replica
+set or compatible cluster. The default remains inline mode for standalone MongoDB.
+`server/index.ts` awaits `initializeRakunExpress()` before listening, so scheduled
+work can run without waiting for the first HTTP request. Its explicit
+persistent/SSE platform retains the existing manager transport.
+
+On SIGINT/SIGTERM the host stops accepting requests, closes open SSE responses,
+drains HTTP and the seed, then awaits `shutdownRakun()`. Core stops claiming tasks,
+aborts active handler signals and closes MongoDB after the current tick finishes.
+Run `bun run preview:api` and stop it with Ctrl+C to exercise this path.
+
+For visible demo jobs, external ticks and a separate worker, use the
+[Next preview](../next/README.md#durable-tasks-external-ticks-and-worker).
+
 ## Mail preview and Resend smoke test
 
 The sample template lives in `emails/WelcomeEmail.tsx` and exports typed

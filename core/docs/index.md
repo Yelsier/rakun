@@ -109,7 +109,7 @@ Important bootstrap options are `literals`, `contentTypes`,
   It is concurrency-safe, releases a partially opened MongoDB client after a
   failed initialization, and retries on the next call.
 - `shutdownRakun()` closes every MongoDB client, releases hydrated
-  collaboration documents, and clears transient authentication state. Server
+  collaboration documents, stops the durable executor and clears transient authentication state. Server
   adapters should await it during graceful shutdown.
 
 `mongo.clientOptions` forwards options to the official MongoDB driver. Rakun
@@ -120,6 +120,12 @@ detect server availability. On Railway, use the database's private `MONGO_URL`
 for service-to-service traffic rather than its public TCP proxy URL.
 
 Do not import React, Next, Express or Vite into core configuration modules.
+
+For durable event processing, adapter defaults, authenticated external ticks,
+host shutdown, separate persistent workers and shared backlog monitoring, read
+[execution.md](execution.md). Next supplies a protected task endpoint; Express
+exposes `initializeRakunExpress()` for startup before the first request. Bun's
+server owns its periodic executor and shutdown.
 
 ## ORM transactions
 

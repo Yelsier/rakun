@@ -47,6 +47,74 @@ file. The manager discovers this through the core bootstrap response, so idle
 edit screens do not poll collaboration or locale endpoints. Set
 `RAKUN_REALTIME_ENDPOINT` only when the public endpoint differs.
 
+Set `RAKUN_DEPLOYMENT=serverless` to use Next's serverless/polling defaults instead.
+The persistent/SSE setup remains the default. Neither profile enables durable
+processing until `RAKUN_EVENT_SYSTEM_ENABLED=true`.
+
+## Durable tasks, external ticks and worker
+
+Configure these values in `previews/next/.env.local` (use a Mongo replica set or
+compatible cluster; leave your other preview settings in place):
+
+```dotenv
+RAKUN_EVENT_SYSTEM_ENABLED=true
+RAKUN_DEPLOYMENT=serverless
+RAKUN_TASK_TOKEN=replace-with-your-own-local-token
+RAKUN_TASK_BUDGET_MS=5000
+RAKUN_TASK_BATCH_SIZE=20
+RAKUN_TASK_URL=http://127.0.0.1:3000/api/tasks
+```
+
+The catch-all route in `app/api/[[...rakun]]/route.ts` mounts the protected task
+endpoint only when a token is configured. POST processes short tasks within the
+configured budget and batch; GET returns shared executor health. Both require
+`Authorization: Bearer <token>` and use `no-store` responses. `maxDuration` leaves
+headroom over the default processing budget; keep it above any custom budget.
+Without durable mode the endpoint returns 409. Without a token it is absent.
+
+From `previews/next`, start the app with `bun run dev`. In another terminal:
+
+```sh
+bun run events:demo
+bun run events:http-health
+bun run events:tick
+bun run events:health
+```
+
+`events:demo` persists an immediate `preview.ping`, a `preview.persistent` job and
+a one-off ping scheduled ten seconds later. It prints their IDs. These tasks have
+no external effects and do not modify content. `events:tick` calls the real HTTP
+endpoint; run it again after ten seconds to materialize and process the scheduled
+ping. `events:health` reads shared health, job states, attempts and results directly
+from MongoDB without starting an executor. The persistent job remains pending.
+
+Start the separate worker in a third terminal:
+
+```sh
+bun run worker
+```
+
+`server/worker.ts` uses the same bootstrap, task registry and database as the API.
+It explicitly starts a persistent loop, which also claims `preview.persistent`.
+Use `bun run events:health` to see its completed result and the distinct
+`lastBoundedActivationAt`/`lastPersistentActivationAt` timestamps. Ctrl+C/SIGTERM
+awaits `shutdownRakun()`. These scripts run with Bun and load `.env.local` from
+the package directory. They do not seed or reset the database.
+
+For an external Unix scheduler, export `RAKUN_TASK_TOKEN` and `RAKUN_TASK_URL` in
+its environment and use:
+
+```cron
+* * * * * curl --fail --silent --show-error --max-time 25 -X POST -H "Authorization: Bearer $RAKUN_TASK_TOKEN" "$RAKUN_TASK_URL"
+```
+
+The installable example is in `scripts/scheduler.cron.example`.
+
+`RAKUN_DEPLOYMENT=persistent` lets the Next host process both task classes without
+external ticks. Use serverless mode for the walkthrough above so the HTTP ticks
+and separate worker have observable, independent roles. The manager's Logs page
+shows task lifecycle events; scheduling UI belongs to the next delivery.
+
 ## Plugin code editor
 
 This preview registers `@rakun-kit/plugin-code-editor` in the manager client

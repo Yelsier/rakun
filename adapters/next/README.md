@@ -5,6 +5,16 @@ local media handlers, and a manager page component.
 
 ## API Route Handler
 
+For durable events/schedules, optionally configure
+`rakunNext({ bootstrap, tasks: { token, budgetMs: 5000, limit: 20 } })`.
+Authenticated POST `/tasks` processes a bounded batch of short tasks; authenticated
+GET returns shared scheduler health. `createRakunTaskHandler()` exports the same
+handler for a dedicated route. Serverless/polling defaults apply automatically
+when adapter bootstrap omits `platform`; explicit platforms are preserved.
+See the [adapter manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for external schedulers and
+separate workers for persistent tasks such as backups.
+
 Create a catch-all App Router route and export the methods returned by
 `rakunNext`:
 
