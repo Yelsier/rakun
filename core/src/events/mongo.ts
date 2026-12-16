@@ -4,15 +4,21 @@ import type { MongoOperationContext } from '../orm/mongoContext'
 import { DbErrorTransaction } from '../orm/dbService'
 import type { DomainEvent, EventRepository, JsonValue, TaskJob } from './types'
 import type { EventLogInput } from '../eventLog/types'
+import type { TaskSchedule } from './schedules'
 
 export const DOMAIN_EVENTS_COLLECTION = '_rakun_domain_events'
 export const TASK_JOBS_COLLECTION = '_rakun_task_jobs'
+export const SCHEDULES_COLLECTION = '_rakun_schedules'
+export const TASK_EFFECTS_COLLECTION = '_rakun_task_effects'
 type Stored<T> = T & { _id: string }
 type AuditEntry = EventLogInput & { deduplicationKey: string }
-type StoredJob = Stored<TaskJob> & { auditPending?: AuditEntry[] }
+type StoredJob = Stored<TaskJob> & { auditPending?: AuditEntry[]; renewalSequence?: number }
 const clean = <T>(value: Stored<T> | null): T | null => {
   if (!value) return null
-  const { _id, auditPending, ...record } = value as Stored<T> & { auditPending?: unknown }
+  const { _id, auditPending, renewalSequence, ...record } = value as Stored<T> & {
+    auditPending?: unknown
+    renewalSequence?: number
+  }
   return record as T
 }
 
@@ -23,6 +29,8 @@ export const createEventIndexes = async (db: Db): Promise<void> => {
     db.collection(TASK_JOBS_COLLECTION).createIndex({ state: 1, availableAt: 1, leaseUntil: 1 }),
     db.collection(TASK_JOBS_COLLECTION).createIndex({ eventId: 1, subscriberId: 1 }),
     db.collection(TASK_JOBS_COLLECTION).createIndex({ scheduleId: 1, scheduledAt: 1 }),
+    db.collection(SCHEDULES_COLLECTION).createIndex({ state: 1, nextAt: 1 }),
+    db.collection(SCHEDULES_COLLECTION).createIndex({ 'resource.type': 1, 'resource.id': 1 }),
     db.collection(TASK_JOBS_COLLECTION).createIndex({ 'auditPending.0': 1 }),
     db.collection(TASK_JOBS_COLLECTION).createIndex(
       { group: 1 },
@@ -40,8 +48,25 @@ export const createMongoEventRepository = (
 ): EventRepository => {
   const events = () => db.collection<Stored<DomainEvent<JsonValue>>>(DOMAIN_EVENTS_COLLECTION)
   const jobs = () => db.collection<StoredJob>(TASK_JOBS_COLLECTION)
+  const schedules = () =>
+    db.collection<Stored<TaskSchedule> & { auditPending?: AuditEntry[] }>(SCHEDULES_COLLECTION)
+  const requireTransaction = () => {
+    if (!context?.session)
+      throw new DbErrorTransaction('unsupported-operation', 'Schedule writes require a transaction')
+  }
+  const scheduleAudit = (schedule: TaskSchedule): AuditEntry => ({
+    deduplicationKey: `schedule:${schedule.id}:${schedule.revision}`,
+    type: `schedule.${schedule.state === 'active' ? 'saved' : schedule.state}`,
+    category: 'tasks',
+    source: '@rakun-kit/core/events',
+    outcome: 'success',
+    actor: schedule.actor,
+    resource: schedule.resource,
+    correlationId: schedule.correlationId,
+    data: { scheduleId: schedule.id, revision: schedule.revision, taskType: schedule.type },
+  })
   const audit = (job: TaskJob, phase: string, now: Date, code?: string): AuditEntry => ({
-    deduplicationKey: `task:${job.id}:${job.attempts.length}:${phase}`,
+    deduplicationKey: `task:${job.id}:${job.attempts.length}:${phase}${job.scheduleRevision ? `:${job.scheduleRevision}` : ''}`,
     type: `task.${phase}`,
     category: 'tasks',
     occurredAt: now,
@@ -61,6 +86,13 @@ export const createMongoEventRepository = (
       taskType: job.type,
       attempt: job.attempts.length,
       ...(job.eventId ? { eventId: job.eventId } : {}),
+      ...(job.scheduleId
+        ? {
+            scheduleId: job.scheduleId,
+            scheduleRevision: job.scheduleRevision ?? 1,
+            scheduledAt: job.scheduledAt.toISOString(),
+          }
+        : {}),
       ...(code ? { code } : {}),
     },
   })
@@ -74,6 +106,99 @@ export const createMongoEventRepository = (
     $expr: { $gt: ['$leaseUntil', '$$NOW'] },
   })
   return {
+    async lockScheduleResource(resource) {
+      requireTransaction()
+      await db
+        .collection<{ _id: string; revision: number }>('_rakun_schedule_resources')
+        .updateOne(
+          { _id: JSON.stringify([resource.type, resource.id ?? null]) },
+          { $inc: { revision: 1 } },
+          { ...opts, upsert: true }
+        )
+    },
+    async getSchedule(id) {
+      return clean(await schedules().findOne({ _id: id }, opts))
+    },
+    async listSchedules(query) {
+      const filter: Filter<Stored<TaskSchedule>> = {}
+      if (query.afterId) filter._id = { $gt: query.afterId }
+      if (query.states) filter.state = { $in: query.states }
+      if (query.dueAt) filter.nextAt = { $lte: query.dueAt }
+      if (query.resource) {
+        filter['resource.type'] = query.resource.type
+        if (query.resource.id) filter['resource.id'] = query.resource.id
+      }
+      return (
+        await schedules()
+          .find(filter, opts)
+          .sort(query.dueAt ? { nextAt: 1, _id: 1 } : { _id: 1 })
+          .limit(Math.min(200, Math.max(1, query.limit ?? 50)))
+          .toArray()
+      ).map((value) => clean(value)!)
+    },
+    async saveSchedule(schedule, revision) {
+      requireTransaction()
+      if (revision === undefined) {
+        // A duplicate is a command conflict, not a second schedule.
+        if (await schedules().findOne({ _id: schedule.id }, opts)) return false
+        await schedules().insertOne(
+          { ...schedule, _id: schedule.id, auditPending: [scheduleAudit(schedule)] },
+          opts
+        )
+        return true
+      }
+      const { nextAt, ...fields } = schedule
+      const removed = Object.fromEntries(
+        (['nextAt', 'actor', 'resource', 'causationId', 'group'] as const)
+          .filter((field) => schedule[field] === undefined)
+          .map((field) => [field, ''] as const)
+      ) as Partial<Record<'nextAt' | 'actor' | 'resource' | 'causationId' | 'group', ''>>
+      return (
+        (
+          await schedules().updateOne(
+            { _id: schedule.id, revision },
+            {
+              $set: { ...fields, ...(nextAt ? { nextAt } : {}) },
+              ...(Object.keys(removed).length ? { $unset: removed } : {}),
+              $push: { auditPending: scheduleAudit(schedule) },
+            },
+            opts
+          )
+        ).matchedCount === 1
+      )
+    },
+    async advanceSchedule(schedule, nextAt) {
+      requireTransaction()
+      return (
+        (
+          await schedules().updateOne(
+            {
+              _id: schedule.id,
+              revision: schedule.revision,
+              state: 'active',
+              nextAt: schedule.nextAt,
+            },
+            {
+              $set: { state: nextAt ? 'active' : 'completed', ...(nextAt ? { nextAt } : {}) },
+              ...(!nextAt ? { $unset: { nextAt: '' as const } } : {}),
+            },
+            opts
+          )
+        ).matchedCount === 1
+      )
+    },
+    async getTaskEffect(id) {
+      const effect = await db
+        .collection<{ _id: string; result: JsonValue }>(TASK_EFFECTS_COLLECTION)
+        .findOne({ _id: id }, opts)
+      return effect?.result ?? null
+    },
+    async saveTaskEffect(id, result) {
+      requireTransaction()
+      await db
+        .collection<{ _id: string; result: JsonValue }>(TASK_EFFECTS_COLLECTION)
+        .insertOne({ _id: id, result }, opts)
+    },
     async append(event) {
       if (!context?.session)
         throw new DbErrorTransaction(
@@ -91,6 +216,42 @@ export const createMongoEventRepository = (
           'unsupported-operation',
           'Tasks must be enqueued inside a transaction'
         )
+      if (job.scheduleId) {
+        const previous = await jobs().findOne({ _id: job.id }, opts)
+        if (previous) {
+          if (previous.scheduleId !== job.scheduleId)
+            throw new Error('Occurrence ID belongs to another command')
+          // Edits can replace an unstarted, cancelled occurrence, preserving identity
+          // and history. Completed/started occurrences are never replayed by an edit.
+          if (
+            previous.state === 'cancelled' &&
+            previous.scheduleId === job.scheduleId &&
+            previous.scheduleRevision !== job.scheduleRevision
+          ) {
+            await jobs().updateOne(
+              { _id: job.id, state: 'cancelled', scheduleRevision: previous.scheduleRevision },
+              {
+                $set: {
+                  ...job,
+                  createdAt: previous.createdAt,
+                  attempts: previous.attempts,
+                  maxAttempts: previous.attempts.length + job.maxAttempts,
+                },
+                $unset: {
+                  finishedAt: '',
+                  errorCode: '',
+                  result: '',
+                  ...(!job.deadline ? { deadline: '' as const } : {}),
+                  ...(!job.group ? { group: '' as const, overlap: '' as const } : {}),
+                },
+              },
+              opts
+            )
+            return clean(await jobs().findOne({ _id: job.id }, opts))!
+          }
+          return clean(previous)!
+        }
+      }
       // An upsert plus the unique _id is also safe for concurrent enqueuers.
       await jobs().updateOne(
         { _id: job.id },
@@ -172,7 +333,11 @@ export const createMongoEventRepository = (
           {
             state: 'pending',
             availableAt: { $lte: now },
-            $or: [{ group: { $nin: busyGroups } }, { overlap: 'skip' }],
+            $or: [
+              { group: { $nin: busyGroups } },
+              { overlap: 'skip' },
+              { deadline: { $lte: now } },
+            ],
             ...(persistent ? {} : { persistent: false }),
           },
           opts
@@ -257,8 +422,13 @@ export const createMongoEventRepository = (
     },
     async renew({ id, owner, now, leaseUntil }) {
       return (
-        (await jobs().updateOne(ownership(id, owner, now), { $set: { leaseUntil } }, opts))
-          .matchedCount === 1
+        (
+          await jobs().updateOne(
+            ownership(id, owner, now),
+            { $set: { leaseUntil }, $inc: { renewalSequence: 1 } },
+            opts
+          )
+        ).matchedCount === 1
       )
     },
     async settle(input) {
@@ -336,11 +506,36 @@ export const createMongoEventRepository = (
         .find({ 'auditPending.0': { $exists: true } }, opts)
         .limit(limit)
         .toArray()
-      return records
+      const entries = records
         .flatMap((job) => (job.auditPending ?? []).map((event) => ({ jobId: job.id, event })))
         .slice(0, limit)
+      if (entries.length < limit) {
+        const pending = await schedules()
+          .find({ 'auditPending.0': { $exists: true } }, opts)
+          .limit(limit - entries.length)
+          .toArray()
+        entries.push(
+          ...pending
+            .flatMap((schedule) =>
+              (schedule.auditPending ?? []).map((event) => ({
+                jobId: `schedule:${schedule.id}`,
+                event,
+              }))
+            )
+            .slice(0, limit - entries.length)
+        )
+      }
+      return entries
     },
     async acknowledgeAudit(jobId, deduplicationKey) {
+      if (jobId.startsWith('schedule:') && deduplicationKey.startsWith('schedule:')) {
+        await schedules().updateOne(
+          { _id: jobId.slice('schedule:'.length) },
+          { $pull: { auditPending: { deduplicationKey } } },
+          opts
+        )
+        return
+      }
       await jobs().updateOne(
         { _id: jobId },
         { $pull: { auditPending: { deduplicationKey } } },

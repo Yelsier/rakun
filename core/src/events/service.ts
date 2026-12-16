@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { DBService, DBTransaction } from '../orm/dbService'
 import type { EventLogService } from '../eventLog/types'
 import { assertIdentifier, jsonValue, PermanentTaskError, SkipTaskError } from './definitions'
+import { createScheduleService, scheduleTimezone } from './schedules'
 import type {
   DomainEvent,
   EnqueueOptions,
@@ -48,6 +49,7 @@ export class InlineDeliveryError extends Error {
 }
 
 export const validateEventRegistry = (config: EventSystemConfig) => {
+  scheduleTimezone(config.timezone)
   const events = new Map<string, EventDefinition>()
   const tasks = new Map<string, TaskDefinition>()
   const subscriptions = new Map<string, EventSubscription>()
@@ -258,7 +260,12 @@ export const createEventService = (
           guard(async () => {
             if (registry.tasks.get(key(definition)) !== definition)
               throw new Error('Unregistered task definition')
-            const job = makeJob(definition, jsonValue(definition.schema.parse(input)), options)
+            const parsed = jsonValue(definition.schema.parse(input))
+            const resource = definition.resource?.(parsed) ?? options?.resource
+            const job = makeJob(definition, parsed, {
+              ...options,
+              ...(resource ? { resource } : {}),
+            })
             if (mode === 'durable') return tx.events.enqueue(job)
             if (options?.at || options?.deadline || options?.group || definition.persistent)
               throw new Error('Scheduled, grouped and persistent tasks require durable events')
@@ -529,6 +536,7 @@ export const createEventService = (
       const result: ProcessResult = { processed: 0, completed: 0, failed: 0, lost: 0 }
       const end = Date.now() + budget
       await tryProjectAudit(end)
+      await schedules.materialize(limit, end)
       while (!stopping && Date.now() < end && result.processed < limit) {
         const job = await db.events.claim({
           now: new Date(),
@@ -571,8 +579,22 @@ export const createEventService = (
       void tick().catch(() => undefined)
     }, 0)
   }
+  const schedules = createScheduleService(
+    db,
+    registry.tasks,
+    config.timezone ?? 'UTC',
+    (tx, task, input, options, schedule) =>
+      tx.events.enqueue({
+        ...makeJob(task, input, options),
+        scheduleId: schedule.id,
+        scheduleRevision: schedule.revision,
+      }),
+    wake,
+    mode === 'durable'
+  )
   return {
     mode,
+    schedules,
     transaction,
     enqueue: <T>(definition: TypedTaskDefinition<T>, input: T, options?: EnqueueOptions) =>
       transaction((tx) => tx.enqueue(definition, input, options)),

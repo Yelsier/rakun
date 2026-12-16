@@ -571,7 +571,18 @@ same `{ input, ctx }` contracts used by the manager API and retain permission,
 validation and editorial checks. `runDomainCommand(ctx, callback)` groups sequential
 commands and tracks bulk writes through its supplied database handle when the
 engine is enabled. See [commands.md](commands.md) for the full list and guarantees.
-Recurring schedules, scheduled tasks and the manager calendar remain planned.
+With durable events, `getEventService().schedules` supports one-off dates, cron
+recurrences, IANA timezones (`eventSystem.timezone`, default UTC), execution windows,
+overlap groups, revision-checked edits, pause/resume and pending cancellation.
+The same bounded/persistent ticks materialize deduplicated occurrences and execute
+them. Built-in `PublishContentTask`, `WithdrawContentTask` and `CreateBackupTask`
+are registered by bootstrap; import them and the linked-publication-window and
+withdrawal helpers from the main entry. Editorial tasks resolve current permissions
+and approval, use saved content and guard withdrawal against reassigned variants.
+Saving scheduled content requires `scheduleDecision: 'keep' | 'cancel'`; backups
+deduplicate by job and require a persistent worker. See [schedules.md](schedules.md)
+for contracts, examples, recovery and current boundaries. Adapter endpoints and the
+manager calendar/confirmation dialog remain planned.
 
 ## Custom operations
 

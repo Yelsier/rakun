@@ -5,6 +5,7 @@ export const updateInput = z.object({
   id: z.string(),
   data: z.any(),
   createPermanentRedirects: z.boolean().optional(),
+  scheduleDecision: z.enum(['keep', 'cancel']).optional(),
 })
 
 export type UpdateInput = z.infer<typeof updateInput>

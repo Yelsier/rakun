@@ -13,6 +13,7 @@ export type CommandScope = {
   notifications: NotificationRequest[]
   topics: Set<string>
   afterPrepare: Array<() => Promise<void>>
+  scheduleDecision?: 'keep' | 'cancel'
 }
 
 export type NotificationRequest = {

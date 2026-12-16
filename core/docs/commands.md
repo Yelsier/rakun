@@ -132,5 +132,11 @@ event data and are not copied to the manager audit log. API mutation success and
 error events remain automatic and share command correlation IDs. Errors are
 recorded at the API boundary after an aborted transaction has unwound.
 
-Scheduling, built-in scheduled editorial/backup tasks, adapter execution endpoints
-and manager scheduling screens belong to later deliveries.
+Scheduled publication/withdrawal uses these same commands with current actor
+permissions and approval. Saving scheduled content requires
+`input.scheduleDecision: 'keep' | 'cancel'` for normal/collaborative saves and history
+restoration; otherwise it fails with `CONFLICT` / `SCHEDULE_CONFIRMATION_REQUIRED`.
+Trusted bulk commands accept the same decision as the third `runDomainCommand`
+argument. Cancellation and the save commit together. See [schedules.md](schedules.md)
+for integrated tasks, linked windows and backup workers. Adapter execution endpoints
+and manager scheduling screens remain separate deliveries.

@@ -1,0 +1,211 @@
+# Scheduling and integrated actions
+
+Scheduling requires `eventSystem.enabled: true` and transactional MongoDB. Configure
+the project IANA timezone with `eventSystem.timezone` (default `UTC`). A schedule can
+override it. Instants are `Date` values stored in UTC; parse user input with an
+explicit offset. The timezone determines cron wall-clock calculations, not a
+reinterpretation of a one-off UTC instant.
+
+After initialization, `getEventService().schedules` manages schedules for registered
+task definitions. Applications and plugins use the existing `eventSystem.tasks`
+registry. These are trusted server APIs; callers own authorization for schedule
+management. Manager operations, permissions and screens belong to the manager
+scheduling delivery.
+
+```ts
+import { getEventService, defineTask } from '@rakun-kit/core/events'
+import { z } from 'zod'
+
+// Register this definition in bootstrap/plugin eventSystem.tasks first.
+const Refresh = defineTask({
+  type: 'app.refresh',
+  version: 1,
+  schema: z.object({ id: z.string() }),
+  resource: (input) => ({ type: 'Article', id: input.id }),
+  run: async (input, context) => {
+    await refreshArticle(input.id, context.idempotencyKey)
+    return { refreshed: true }
+  },
+})
+
+const schedules = getEventService().schedules
+const schedule = await schedules.create(Refresh, { id: articleId }, {
+  trigger: { cron: '0 9 * * 1-5' },
+  timezone: 'Europe/Madrid',
+  timing: { mode: 'window', durationMs: 15 * 60_000 },
+  group: `article:${articleId}`,
+  overlap: 'wait',
+})
+
+// Alternatively: trigger: { at: new Date('2027-01-15T09:00:00Z') }.
+// Cron supports optional startAt (inclusive) and endAt (exclusive).
+const paused = await schedules.pause(schedule.id, schedule.revision)
+const resumed = await schedules.resume(paused.id, paused.revision)
+await schedules.cancel(resumed.id, resumed.revision)
+```
+
+`timing: { mode: 'from' }` is the default: an occurrence remains eligible when late.
+`window` gives each occurrence a deadline relative to its planned instant and skips
+it when that deadline expires before execution. Independently, `overlap: 'skip'`
+omits work while its group is running; `wait` keeps it pending. Different schedules
+may target the same resource. Set a common `group` when they must not overlap.
+Without a group there is no mutual exclusion.
+
+Recurrences use [cron-parser](https://github.com/harrisiirak/cron-parser), including
+its IANA timezone/DST rules. For a daily 02:30 recurrence in Europe/Madrid, the spring
+gap runs at 03:30 local on the transition day; the repeated autumn hour produces one
+occurrence. Hashed expressions use the schedule ID as a stable seed.
+
+## Persistence, editing and execution
+
+Schedules have `active`, `paused`, `completed` and `cancelled` states and an optimistic
+`revision`. `completed` means the one-off or finite recurrence has been materialized,
+not that every job succeeded. Inspect jobs separately:
+
+```ts
+const schedule = await schedules.get(scheduleId)
+const definitions = await schedules.list({ resource: { type: 'Article', id: articleId } })
+const jobs = await db.events.listJobs({ scheduleId, limit: 200 })
+```
+
+Listing returns at most 200 definitions; use `afterId` with the last returned ID to
+page in ID order. A schedule's `nextAt` is its next unmaterialized occurrence. Jobs
+retain the original `scheduledAt`, `scheduleId` and `scheduleRevision`, start/end
+times, state, attempts and safe result/error code.
+
+`update(id, revision, task, input, options)` replaces the definition and its timing.
+A stale revision fails. Pause, edit and cancellation cancel materialized pending
+jobs atomically with the definition change. They do not cancel or undo a running
+job. Resume retains the paused cursor, so missed occurrences follow their original
+execution-window policy. Jobs explicitly cancelled while pausing stay cancelled.
+An edit can replace a cancelled occurrence at the same instant, preserving its job
+ID and attempt history. It never automatically replays a completed or running
+occurrence; failed jobs require explicit `events.retry(jobId)`.
+
+Every `processPending` call materializes a bounded batch of due occurrences before
+claiming work. Cursor advancement and job insertion share a transaction; the stable
+`schedule:<id>:<UTC milliseconds>` job ID deduplicates competing executors and crash
+recovery. Each missed occurrence is retained, including expired windows as skipped
+jobs. Materialization uses the invocation budget and batch limit; a large backlog
+may need several ticks. The persistent loop uses the same path. Scheduling needs
+regular ticks, including after restarts; it does not install a host cron endpoint.
+See [events.md](events.md) for worker integration, leases, retries and audit.
+
+Definitions live in `_rakun_schedules`; execution receipts for integrated editorial
+actions live in `_rakun_task_effects`. Resource coordination uses
+`_rakun_schedule_resources`. These are operational collections, separate from audit
+and content backups. Do not remove them while schedules/jobs depend on them.
+Schedule changes use the same recoverable audit outbox as task transitions; their
+projection contains IDs and outcomes, never task inputs.
+
+## Integrated publication and withdrawal
+
+The main `@rakun-kit/core` entry exports `PublishContentTask`, `WithdrawContentTask`,
+`CreateBackupTask`, `schedulePublicationWindow` and `scheduleContentWithdrawal`.
+Bootstrap registers these definitions automatically; do not register them again.
+
+```ts
+import {
+  getEventService, PublishContentTask, schedulePublicationWindow,
+  scheduleContentWithdrawal,
+} from '@rakun-kit/core'
+
+const target = {
+  contentType: 'Article',
+  documentId: variantId,
+  routeKey: 'articles',
+  languageCodes: ['en', 'es'],
+}
+await getEventService().schedules.create(PublishContentTask, target, {
+  actor: { type: 'manager-user', id: userId },
+  trigger: { at: new Date('2027-01-15T09:00:00Z') },
+})
+
+const [publication, withdrawal] = await schedulePublicationWindow({
+  ctx,
+  input: target,
+  startAt: new Date('2027-01-15T09:00:00Z'),
+  endAt: new Date('2027-01-16T18:00:00Z'),
+})
+
+// Withdraw the currently assigned variant independently of a publication job.
+await scheduleContentWithdrawal({
+  ctx,
+  input: target,
+  schedule: { trigger: { at: new Date('2027-01-16T18:00:00Z') } },
+})
+```
+
+Integrated tasks require a live `manager-user` actor. Each execution resolves the
+current user and role and runs shared domain commands with current ownership,
+permissions, editorial approval and route-conflict rules. Publication uses the
+latest saved document, including confirmed edits, never unsaved Yjs state. Deleted
+or trashed publication targets are skipped. Approval/permission/URL conflicts are
+permanent failures with safe codes and require intervention and explicit retry.
+The task resource is derived from its validated target, ensuring save confirmation
+also applies when callers omit `resource`.
+
+A publication window atomically creates two schedules with a common overlap group.
+The publication deadline is the window end, checked before the command and again
+after route preparation before commit. The withdrawal references that publication's
+stable job receipt. Do not edit the two schedules independently to retime a window;
+cancel both and create a new pair. Generic `createPair` is available for other linked
+actions, with independently managed schedule lifecycles.
+
+Withdrawal removes only matching locale assignments for that document. Each assignment
+has a private token changed on reassignment; even replacing a variant and later
+assigning it again cannot make an old withdrawal target the new assignment. Other
+locales/variants remain published. If no assignment still matches, the job is skipped.
+`scheduleContentWithdrawal` also initializes identities for legacy assignments.
+For content without routes/locales, withdrawal requires document visibility and the
+captured revision token; it hides only that unchanged publication.
+Editorial writes, their events and the safe receipt commit together. Recovery after
+commit returns the receipt rather than publishing/withdrawing again.
+
+## Saving scheduled content
+
+Saving content with an active/paused schedule or materialized pending occurrence
+requires an explicit decision. Core rejects an unconfirmed save with HTTP 409,
+`CONFLICT` and `cause.key: 'SCHEDULE_CONFIRMATION_REQUIRED'`. The existing manager API
+audit wrapper records that failure outside the aborted transaction.
+
+After obtaining the user's decision, pass `input.scheduleDecision: 'keep'` to
+`updateContent`, `manager.update`, `manager.contentCollaboration.save` or
+`restoreContentVersion` / `manager.versions.restore`. The dates remain and the task
+will use the saved changes. Pass `'cancel'` to cancel the affected schedules and
+pending occurrences in the same transaction as the save. Validation failure rolls
+back both. Unsaved Yjs synchronization requires no confirmation.
+
+Trusted bulk commands can use
+`runDomainCommand(ctx, callback, { scheduleDecision: 'keep' | 'cancel' })`.
+Ordinary ORM writes remain low-level and do not enforce this workflow. A separate
+content variant can prepare independent material without editing the scheduled one.
+The manager confirmation dialog is part of the later manager scheduling delivery;
+until then a custom caller must provide this explicit decision.
+
+## Scheduled backups
+
+```ts
+await getEventService().schedules.create(CreateBackupTask, {
+  contentTypes: ['Article', 'Page'],
+}, {
+  actor: { type: 'manager-user', id: userId },
+  trigger: { cron: '0 3 * * *' },
+  group: 'project:backup',
+  overlap: 'skip',
+})
+```
+
+The actor must retain `content.Backup.updateAny`. These tasks are always
+`persistent: true`: bounded serverless ticks can materialize them but ordinary
+bounded claims exclude them. Run a persistent worker with the same bootstrap and
+database. The existing backup lifecycle events record attempted/succeeded/failed
+outcomes; task audit adds execution identity and scheduling context.
+
+`db.backups.create({ idempotencyKey })` supports stable server-side identity.
+Integrated backups use the job ID, producing a single backup record across retries.
+Completed snapshots are reused unchanged. A renewable snapshot lease and isolated
+snapshot generations keep partial or expired writers from making a backup restorable;
+recovery rebuilds an incomplete generation. Restoration selects only the completed
+generation. Content snapshots remain nontransactional across collections, as with
+manual backups; callers must retain the existing backup/restore operational policy.

@@ -1,6 +1,6 @@
 # Rakun: transacciones, eventos, tareas y programaciones
 
-Plan acordado durante el grilling. Las entregas 1, 2 y 3 están implementadas;
+Plan acordado durante el grilling. Las entregas 1, 2, 3 y 4 están implementadas;
 las demás entregas permanecen planificadas. Este documento describe el objetivo
 completo, no solo las funcionalidades ya disponibles.
 
@@ -38,7 +38,7 @@ completo, no solo las funcionalidades ya disponibles.
   responder. No hay cadena antigua paralela, transacción, jobs persistentes ni
   recuperación en este modo; un fallo posterior conserva las escrituras y se
   propaga después de terminar los consumidores independientes.
-- Uso de la entrega 3: `core/docs/commands.md`. Entregas 4 a 6 y webhooks pendientes.
+- Uso de la entrega 3: `core/docs/commands.md`. Entregas 5 y 6 y webhooks pendientes.
   Scheduling y calendario del manager no forman parte de esta entrega.
 - Uso y garantías de la entrega 2: `core/docs/events.md`.
 - Verificación de la entrega 2: 24 pruebas nuevas correctas (22 contra un replica
@@ -50,6 +50,24 @@ completo, no solo las funcionalidades ya disponibles.
   set temporal, pruebas de tipos y build completo del monorepo correctos.
   Suite de core con aislamiento: 414 pruebas correctas y los mismos tres fallos
   previos documentados (dos fixtures de relaciones y permisos de idioma).
+
+- Entrega 4 completada: programaciones persistentes únicas y cron con
+  `cron-parser`, UTC y zonas IANA por proyecto/programación; ventanas de ejecución
+  y solapamientos independientes; materialización transaccional, identidad por
+  programación/fecha, edición con revisión, pausa y cancelación de pendientes.
+- Tareas integradas de publicación, retirada selectiva por identidad de asignación
+  y backup idempotente por trabajo en worker persistente. Ventanas vinculadas,
+  permisos/aprobación vigentes y recibos transaccionales para recuperar comandos
+  editoriales sin repetirlos. Confirmación `keep`/`cancel` al guardar contenido
+  programado; el diálogo del manager corresponde a la entrega 6.
+- Uso de la entrega 4: `core/docs/schedules.md`. La coordinación global de
+  restauraciones con workers y el respaldo de definiciones de programación siguen
+  pendientes; los backups actuales conservan su política de snapshots de contenido.
+- Verificación de la entrega 4: 26 pruebas nuevas correctas (22 contra un replica
+  set temporal), 90 casos de regresión de eventos/comandos/scheduling correctos,
+  pruebas de tipos y build completo del monorepo correctos. Suite de core con
+  aislamiento: 459 pruebas correctas y los mismos tres fallos previos documentados;
+  se añadió después un caso adicional correcto de recuperación/restauración de backups.
 
 ## Resumen
 

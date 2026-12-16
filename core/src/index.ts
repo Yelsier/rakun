@@ -1,5 +1,6 @@
 import { builtinEvents } from './commands/events'
 import { builtinSubscriptions } from './commands/subscriptions'
+import { builtinTasks } from './events/builtinTasks'
 import {
   registerInternalContentType,
   registerContentType,
@@ -347,6 +348,7 @@ export const rakunBootstrap = (options: RakunBootstrapOptions) => {
       ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.subscriptions ?? []),
     ],
     tasks: [
+      ...builtinTasks,
       ...(options.eventSystem?.tasks ?? []),
       ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.tasks ?? []),
     ],
@@ -527,6 +529,7 @@ export * from "./lib/fields";
 export * from "./translation";
 export * from "./eventLog";
 export * from "./events";
+export { PublishContentTask, WithdrawContentTask, CreateBackupTask, schedulePublicationWindow, scheduleContentWithdrawal } from './events/builtinTasks'
 
 export {
   type AnyRakunOperation,

@@ -390,6 +390,7 @@ export const assignLocaleVariant = async ({
 
   for (const language of selected) {
     const payload = {
+      assignmentToken: crypto.randomUUID(),
       _type: RouteLocaleVariant.name,
       routeId: route._id,
       routeKey: resolvedRouteKey,

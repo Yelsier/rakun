@@ -46,6 +46,7 @@ export const getVersionInput = z.object({
 });
 
 export const restoreVersionInput = z.object({
+  scheduleDecision: z.enum(['keep', 'cancel']).optional(),
   versionId: z.string(),
   reason: z.string().optional(),
 });

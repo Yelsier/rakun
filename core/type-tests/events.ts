@@ -35,6 +35,29 @@ defineSubscription({
 })
 declare const events: EventService
 void events.enqueue(Task, { id: 'article' })
+void events.schedules.create(
+  Task,
+  { id: 'article' },
+  { trigger: { cron: '0 9 * * 1-5' }, timezone: 'Europe/Madrid' }
+)
+void events.schedules.update(
+  'schedule',
+  1,
+  Task,
+  { id: 'article' },
+  { trigger: { at: new Date() }, timing: { mode: 'window', durationMs: 60_000 } }
+)
+// @ts-expect-error Schedule inputs retain the task schema.
+void events.schedules.create(Task, { id: 1 }, { trigger: { at: new Date() } })
+void events.schedules.create(
+  Task,
+  { id: 'article' },
+  {
+    trigger: { at: new Date() },
+    // @ts-expect-error A window needs an explicit duration.
+    timing: { mode: 'window' },
+  }
+)
 // @ts-expect-error Task inputs are inferred from the definition's schema.
 void events.enqueue(Task, { id: 1 })
 void events.transaction(async (transaction) => {

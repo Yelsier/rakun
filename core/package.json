@@ -32,6 +32,7 @@
   ],
   "dependencies": {
     "@simplewebauthn/server": "^13.3.0",
+    "cron-parser": "^5.10.7",
     "lib0": "^0.2.117",
     "otpauth": "^9.5.0",
     "qrcode": "^1.5.4",

@@ -69,6 +69,9 @@ Options:
   Set `enabled: true` for durable events/jobs and transactional writes, requiring
   a transactional MongoDB deployment. See the
   [events manual](docs/events.md) for registration, emission, workers and retries.
+  Durable scheduling adds one-off dates, cron, IANA timezones, execution windows and
+  integrated publication, withdrawal and idempotent backup tasks. See the
+  [scheduling manual](docs/schedules.md) for configuration and save confirmation.
   Built-in content, route, notification and media flows use shared
   [domain commands](docs/commands.md) and subscribers in both modes. Durable mode
   prepares routes transactionally and persists independent reactions for the worker.

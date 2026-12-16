@@ -12,6 +12,7 @@ export const RouteLocaleVariant = new ContentType({
     groupId: Fields.string().type("Id").required(),
     languageId: Fields.string().type("Id").required(),
     documentId: Fields.string().type("Id").required(),
+    assignmentToken: Fields.string().optional(),
   },
   uniques: [["routeId", "groupId", "languageId"]],
   listFields: ["routeKey", "contentType", "groupId"],

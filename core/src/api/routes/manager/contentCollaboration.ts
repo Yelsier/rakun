@@ -126,6 +126,7 @@ export const saveContentCollaborationHandler = async ({
           contentType: input.contentType,
           id: input.documentId,
           data: snapshot,
+          scheduleDecision: input.scheduleDecision,
         },
         ctx,
       }),

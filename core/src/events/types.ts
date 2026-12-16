@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import type { TaskSchedule, ScheduleQuery } from './schedules'
 import type { DBService, DBTransaction } from '../orm/dbService'
 import type {
   EventLogActor,
@@ -52,6 +53,7 @@ export type TaskJob = EventMetadata & {
   eventId?: string
   subscriberId?: string
   scheduleId?: string
+  scheduleRevision?: number
   group?: string
   overlap?: 'skip' | 'wait'
   persistent: boolean
@@ -86,6 +88,7 @@ export type TaskDefinition = {
   schema: z.ZodType
   persistent?: boolean
   retry?: RetryPolicy
+  resource?(input: unknown): NonNullable<EventMetadata['resource']>
   run(input: unknown, context: TaskContext): Promise<JsonValue | void>
 }
 
@@ -145,6 +148,13 @@ export type JobQuery = {
 
 /** Portable persistence contract. Bound repositories participate in DBService.transaction. */
 export interface EventRepository {
+  lockScheduleResource(resource: NonNullable<EventMetadata['resource']>): Promise<void>
+  getSchedule(id: string): Promise<TaskSchedule | null>
+  listSchedules(query: ScheduleQuery): Promise<TaskSchedule[]>
+  saveSchedule(schedule: TaskSchedule, revision?: number): Promise<boolean>
+  advanceSchedule(schedule: TaskSchedule, nextAt?: Date): Promise<boolean>
+  getTaskEffect(id: string): Promise<JsonValue | null>
+  saveTaskEffect(id: string, result: JsonValue): Promise<void>
   append(event: DomainEvent<JsonValue>): Promise<void>
   getEvent(id: string): Promise<DomainEvent<JsonValue> | null>
   enqueue(job: TaskJob): Promise<TaskJob>
@@ -181,5 +191,7 @@ export type EventSystemConfig = {
   tasks?: readonly TaskDefinition[]
   /** Persist events and defer deliveries. Otherwise run subscriptions inline without rollback or recovery. */
   enabled?: boolean
+  /** IANA project timezone for cron schedules; defaults to UTC. */
+  timezone?: string
   executor?: { intervalMs?: number; batchSize?: number; leaseMs?: number }
 }

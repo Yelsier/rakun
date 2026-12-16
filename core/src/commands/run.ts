@@ -17,6 +17,7 @@ import {
   SecurityChanged,
 } from './events'
 import { setApiCorrelationId } from '../api/operations/apiEventLog'
+import { throwAppError } from '../lib/errors'
 
 const mutations = new Set(['create', 'update', 'updateMany', 'delete', 'clear', 'upsert'])
 type Document = Record<string, unknown> & { _id: string }
@@ -47,6 +48,55 @@ const trackDatabase = (scope: CommandScope) => {
   const mediaIds = new Set<string>()
   const obsoleteObjects: ReturnType<typeof storageObjects> = []
   const dependencies = new Map<string, { contentType: string; id: string }>()
+  const confirmSchedules = async (ct: ContentType, documents: Document[]) => {
+    if (
+      scope.reacting ||
+      getEventService().mode !== 'durable' ||
+      (ct.isInternal && ct.name !== 'Page')
+    )
+      return
+    for (const document of documents) {
+      const resource = { type: ct.name, id: document._id }
+      await db.events.lockScheduleResource(resource)
+      let afterId: string | undefined
+      for (;;) {
+        const schedules = await db.events.listSchedules({ resource, afterId, limit: 200 })
+        for (const schedule of schedules) {
+          if (schedule.state === 'cancelled') continue
+          const pending = await db.events.listJobs({
+            scheduleId: schedule.id,
+            states: ['pending'],
+            limit: 1,
+          })
+          if (!['active', 'paused'].includes(schedule.state) && !pending.length) continue
+          if (!scope.scheduleDecision)
+            throwAppError('CONFLICT', { key: 'SCHEDULE_CONFIRMATION_REQUIRED' })
+          if (scope.scheduleDecision === 'cancel') {
+            await db.events.saveSchedule(
+              {
+                ...schedule,
+                state: 'cancelled',
+                revision: schedule.revision + 1,
+                updatedAt: new Date(),
+              },
+              schedule.revision
+            )
+            for (;;) {
+              const jobs = await db.events.listJobs({
+                scheduleId: schedule.id,
+                states: ['pending'],
+                limit: 200,
+              })
+              if (!jobs.length) break
+              for (const job of jobs) await db.events.cancel(job.id, new Date())
+            }
+          }
+        }
+        if (schedules.length < 200) break
+        afterId = schedules[schedules.length - 1].id
+      }
+    }
+  }
   const capture = async (
     ct: ContentType,
     before: Document[],
@@ -137,6 +187,10 @@ const trackDatabase = (scope: CommandScope) => {
             const version = await db.versions.get(args[0].versionId)
             const ct = version ? getContentTypeByName(version.contentType) : undefined
             const previous = ct && version ? await db.find(ct, { _id: version.documentId }) : null
+            if (ct && version)
+              await confirmSchedules(ct, [
+                previous ? (previous as Document) : { _id: version.documentId },
+              ])
             const result = await db.versions.restore(...args)
             if (ct && !previous)
               await initializePrimaryLocaleVariantAssignments({
@@ -162,6 +216,21 @@ const trackDatabase = (scope: CommandScope) => {
             ? []
             : ((await db.list(ct, { filter: filter as never, options: { limit: 'all' } }))
                 .items as Document[])
+        const data = args[1] as Record<string, unknown> | undefined
+        const workflowFields = new Set([
+          'updatedBy',
+          '_visibility',
+          '_trashed',
+          '_visibilityBeforeTrash',
+          'trashedAt',
+          'trashedBy',
+        ])
+        if (
+          ['update', 'updateMany', 'upsert'].includes(property) &&
+          data &&
+          Object.keys(data).some((field) => !workflowFields.has(field))
+        )
+          await confirmSchedules(ct, before)
         const result = await Reflect.apply(value, target, [ct, ...args])
         const after = ['delete', 'clear'].includes(property)
           ? []
@@ -267,7 +336,8 @@ const trackDatabase = (scope: CommandScope) => {
 
 export const runDomainCommand = async <T>(
   ctx: RakunRequestContext,
-  command: (db: DBTransaction) => Promise<T>
+  command: (db: DBTransaction) => Promise<T>,
+  options: { scheduleDecision?: 'keep' | 'cancel' } = {}
 ): Promise<T> => {
   const existing = getCommandScope()
   if (existing) return command(existing.db)
@@ -282,6 +352,7 @@ export const runDomainCommand = async <T>(
       notifications: [],
       topics: new Set(),
       afterPrepare: [],
+      scheduleDecision: options.scheduleDecision,
     }
     const tracked = trackDatabase(scope)
     scope.db = tracked.facade
@@ -295,5 +366,21 @@ export const runDomainCommand = async <T>(
 
 export const defineDomainCommand =
   <A extends { ctx: RakunRequestContext }, O>(command: (args: A) => Promise<O>) =>
-  (args: A): Promise<O> =>
-    runDomainCommand(args.ctx, () => command(args))
+  (args: A): Promise<O> => {
+    const decision = (args as A & { input?: { scheduleDecision?: 'keep' | 'cancel' } }).input
+      ?.scheduleDecision
+    return runDomainCommand(
+      args.ctx,
+      async () => {
+        const scope = getCommandScope()!
+        const previous = scope.scheduleDecision
+        if (decision) scope.scheduleDecision = decision
+        try {
+          return await command(args)
+        } finally {
+          scope.scheduleDecision = previous
+        }
+      },
+      { scheduleDecision: decision }
+    )
+  }

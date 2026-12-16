@@ -4,6 +4,7 @@ import type {
   EventDefinition,
   EventSubscription,
   EventTransaction,
+  EventMetadata,
   JsonValue,
   RetryPolicy,
   TaskContext,
@@ -18,9 +19,13 @@ export const defineTask = <T>(definition: {
   schema: z.ZodType<T>
   persistent?: boolean
   retry?: RetryPolicy
+  resource?(input: T): NonNullable<EventMetadata['resource']>
   run(input: T, context: TaskContext): Promise<JsonValue | void>
 }): TypedTaskDefinition<T> => ({
   ...definition,
+  ...(definition.resource
+    ? { resource: (input: unknown) => definition.resource!(input as T) }
+    : {}),
   // The executor validates the persisted input before invoking this erased handler.
   run: (input, context) => definition.run(input as T, context),
 })

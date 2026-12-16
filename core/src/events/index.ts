@@ -13,3 +13,12 @@ export const getEventService = (): EventService => {
 export * from './definitions'
 export * from './service'
 export * from './types'
+export type {
+  TaskSchedule,
+  ScheduleTrigger,
+  ScheduleTiming,
+  ScheduleState,
+  ScheduleOptions,
+  ScheduleQuery,
+} from './schedules'
+export { nextScheduleInstant, scheduleOccurrenceId } from './schedules'

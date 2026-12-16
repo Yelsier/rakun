@@ -295,7 +295,10 @@ Domain events live in `_rakun_domain_events`; job state and its audit outbox liv
 in `_rakun_task_jobs`. These collections are separate from audit, ordinary content
 and content backups. Audit cleanup never removes queued work. There is no automatic
 purge or domain-event replay. Do not delete operational collections while deliveries
-or audit projections still depend on them. Backup, restore and migration operations emit safe start/result facts. Legacy
-notification snapshots are normalized when restored. Execution pausing, obsolete
-schedule cancellation and schedule-definition backup policy belong to the later
-scheduling delivery.
+or audit projections still depend on them. Backup, restore and migration operations
+emit safe start/result facts. Legacy notification snapshots are normalized when
+restored. Shared execution pausing, obsolete schedule cancellation and exporting
+schedule definitions in backups remain pending integration work. Content restores require stopping
+workers explicitly; they do not pause other processes or restore schedule definitions.
+See [schedules.md](schedules.md) for the available scheduling API, built-in actions
+and idempotent backup jobs.

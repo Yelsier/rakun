@@ -39,6 +39,7 @@ export const initializePrimaryLocaleVariantAssignments = async ({
 
     for (const language of languages) {
       const payload = {
+        assignmentToken: crypto.randomUUID(),
         _type: RouteLocaleVariant.name,
         routeId: route._id,
         routeKey: definition.key,
