@@ -1234,6 +1234,18 @@ APIs:
 - `getMediaService()`: returns the singleton or creates it from config.
 - `handleMediaBinaryUpload`: processes manager binary uploads.
 
+Use `getMediaService().readMedia({ key, access })` for authorized server
+processing, including private media. It returns `Uint8Array` bytes through the
+adapter's optional `readObject` capability, independently of browser URLs. Older
+adapters fall back to an absolute HTTP(S) `createPresignedGet` URL; custom adapters
+with relative signed URLs must implement `readObject`.
+
+`handleMediaBinaryUpload` accepts the original Node readable request or a Fetch
+body descriptor (`{ headers, body, signal }`). It authorizes before reading and
+enforces the signed size while consuming, cancelling Fetch sources or pausing
+Node requests on failure. Its response is a header/status/end interface with
+optional cookie support, without a writable-stream requirement.
+
 The service supports prepare/finalize upload, URL generation, folders, and media optimization depending on adapter/configuration. Manager uploads encode original file names for transport, so Unicode names (including accents, non-Latin scripts, and emoji) are preserved without placing invalid characters in HTTP headers.
 
 Adapters can implement `getPublicObject` to let every Rakun server adapter proxy

@@ -1,7 +1,7 @@
 import { Media } from '../../../../internal-content-types'
 import { throwAppError } from '../../../../lib/errors'
 import { Logger } from '../../../../lib/Logger'
-import { getMediaService } from '../../../../media'
+import { getMediaService, MediaError, MediaErrorNotFound } from '../../../../media'
 import { extractVideoPosterFrame } from '../../../../media/videoPoster'
 import { getMongoService } from '../../../../orm'
 import type {
@@ -34,11 +34,15 @@ export const generatePosterHandler = async ({
   }
 
   const mediaService = getMediaService()
-  const videoUrl = await mediaService.getMediaUrl({ key: video.key, access: video.access })
   let image: Uint8Array
   try {
-    image = await extractVideoPosterFrame(videoUrl.url, input.second)
-  } catch {
+    const source = await mediaService.readMedia({ key: video.key, access: video.access })
+    image = await extractVideoPosterFrame(source, input.second)
+  } catch (error) {
+    if (error instanceof MediaErrorNotFound) {
+      throwAppError('NOT_FOUND', { resource: 'Media', id: video._id })
+    }
+    if (error instanceof MediaError) throw error
     throwAppError('VALIDATION', {
       errors: [{ message: 'No video frame is available at the selected second' }],
     })

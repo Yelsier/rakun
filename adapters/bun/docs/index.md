@@ -140,6 +140,13 @@ public responses retain the core public-media caching and ETag behavior.
 Media read errors are recorded in the persistent event log without URLs, tokens
 or filesystem details. Successful reads are not logged.
 
+Reimport and poster generation use the adapter's trusted `readObject` capability
+to read public and private files directly from disk, including when `baseUrl`
+is relative. Binary uploads pass the unread Fetch body and abort signal to
+core, which checks session, token and permissions before reading and enforces
+the signed size during consumption. Rejected and interrupted bodies are
+cancelled; the Bun bridge does not materialize the upload with `arrayBuffer()`.
+
 ## Module rules
 
 Create `src/modules/Name.tsx` or `src/modules/Name/index.tsx`. Do not create or

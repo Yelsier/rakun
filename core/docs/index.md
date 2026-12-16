@@ -591,9 +591,35 @@ Manager media responses accept absolute URLs and same-origin paths such as
 `/api/media/public/...`; local adapters and S3 setups using an API base path may
 return the latter. Set an absolute `publicBaseUrl` on the S3 adapter when media
 should use a public application or CDN origin.
+
+Server processing uses `getMediaService().readMedia({ key, access? })`, which
+returns the object's `Uint8Array` bytes and defaults `access` to the service's
+configured access. Reimport and poster generation use this trusted read rather
+than fetching browser URLs. Local adapters read the filesystem and S3 reads the
+selected bucket with server credentials, including private objects. Callers must
+authorize access before reading; this method is not a public download endpoint.
+Custom `StorageAdapter`s should implement
+`readObject({ key, access }): Promise<Uint8Array>`. For older adapters without
+it, core fetches an absolute HTTP(S) URL from `createPresignedGet`; adapters whose
+signed URLs are relative must implement `readObject`. Missing objects produce
+`MediaErrorNotFound`; other storage failures produce `MediaErrorUnknown`.
+
 The built-in manager upload protocol preserves Unicode original file names,
 including accents, non-Latin scripts, and emoji, while storage object keys stay
 adapter-safe.
+
+Custom server hosts can call `handleMediaBinaryUpload(request, response)` with
+either the original Node readable request (with `headers`), or
+`{ headers, body: request.body, signal: request.signal }` for Fetch hosts, where
+`headers` is a lowercase header record. The response needs only `statusCode`,
+`setHeader`, `end` and optional `cookie`; it need not emulate a writable stream.
+Pass the body unread: core resolves the session, verifies signed metadata and
+permissions before consuming it. Consumption is bounded by the signed byte size;
+overflow returns 413 and an empty, truncated, failed or aborted body returns 400.
+Fetch readers are cancelled on rejection or interruption; Node requests are
+paused with listeners removed so hosts can still send the error response. Image
+and video optimization may buffer the authorized, bounded input. All upload
+errors and successful mutations retain persistent API event logging.
 
 The media manager can reimport an existing image or video with its currently
 selected optimization settings. Rakun writes the replacement and its variants

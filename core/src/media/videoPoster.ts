@@ -3,7 +3,10 @@ import path from 'node:path'
 import { requirePeerDependency } from '../lib/utils/peerDependencies'
 import { getPlatform } from '../platform'
 
-export const extractVideoPosterFrame = async (url: string, second: number): Promise<Uint8Array> => {
+export const extractVideoPosterFrame = async (
+  source: Uint8Array,
+  second: number
+): Promise<Uint8Array> => {
   const ffmpegPath = requirePeerDependency<string | null>(
     'ffmpeg-static',
     'npm install ffmpeg-static',
@@ -14,8 +17,10 @@ export const extractVideoPosterFrame = async (url: string, second: number): Prom
   const { filesystem, workers } = getPlatform()
   const directory = await filesystem.makeTemporaryDirectory('rakun-video-poster-')
   const outputPath = path.join(directory, 'poster.jpg')
+  const inputPath = path.join(directory, 'source')
 
   try {
+    await filesystem.writeFile(inputPath, source)
     const result = await workers.runProcess(
       ffmpegPath,
       [
@@ -25,7 +30,7 @@ export const extractVideoPosterFrame = async (url: string, second: number): Prom
         '-ss',
         String(second),
         '-i',
-        url,
+        inputPath,
         '-frames:v',
         '1',
         '-q:v',

@@ -69,6 +69,10 @@ class LocalAdapter implements StorageAdapter {
     await writeFile(`${path}.meta.json`, JSON.stringify({ mime: input.mime }))
   }
 
+  async readObject(input: { key: string; access: MediaAccess }) {
+    return await readFile(this.objectPath(input.key))
+  }
+
   async headObject(input: Parameters<StorageAdapter['headObject']>[0]) {
     const path = this.objectPath(input.key)
     const info = await stat(path)
@@ -116,7 +120,7 @@ class LocalAdapter implements StorageAdapter {
   async getPublicObject(input: Parameters<NonNullable<StorageAdapter['getPublicObject']>>[0]) {
     if (!input.key.startsWith('public/')) throw httpError(404)
     try {
-      return await this.readObject(input.key, input.method, input.range)
+      return await this.readHttpObject(input.key, input.method, input.range)
     } catch (error) {
       if (
         (error as NodeJS.ErrnoException).code === 'ENOENT' ||
@@ -128,7 +132,7 @@ class LocalAdapter implements StorageAdapter {
     }
   }
 
-  private async readObject(
+  private async readHttpObject(
     key: string,
     method: 'GET' | 'HEAD',
     range?: string
@@ -199,7 +203,7 @@ class LocalAdapter implements StorageAdapter {
       data.exp <= Math.floor(Date.now() / 1000)
     )
       throw httpError(403)
-    const object = await this.readObject(
+    const object = await this.readHttpObject(
       data.key,
       request.method as 'GET' | 'HEAD',
       request.headers.get('Range') ?? undefined

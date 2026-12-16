@@ -22,6 +22,26 @@ const setup = async () => {
   return { config, service, adapter: config.adapter, rootDir }
 }
 
+test('reads public and private sources directly with relative browser URLs', async () => {
+  const { service, adapter } = await setup()
+  for (const access of ['public', 'private'] as const) {
+    const key = `${access}/source.txt`
+    await adapter.putObject({
+      key,
+      access,
+      mime: 'text/plain',
+      content: new TextEncoder().encode('hello'),
+    })
+    expect((await service.getMediaUrl({ key, access })).url.startsWith('/custom-api/')).toBe(true)
+    expect(new TextDecoder().decode(await service.readMedia({ key, access }))).toBe('hello')
+    await adapter.deleteObject({ key, access })
+    await expect(service.readMedia({ key, access })).rejects.toMatchObject({
+      _tag: 'MediaErrorNotFound',
+    })
+  }
+  await expect(adapter.readObject!({ key: '../outside', access: 'private' })).rejects.toThrow()
+})
+
 test('stores media, retains metadata, and serves the URL returned by the service', async () => {
   const { service, adapter } = await setup()
   const upload = await service.prepareUpload({

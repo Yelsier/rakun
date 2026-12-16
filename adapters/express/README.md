@@ -135,6 +135,11 @@ Content-Security-Policy: frame-ancestors 'self' https://manager.example.com
 
 ## Local Media
 
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads use the
+original request stream; core checks authorization before reading and pauses
+rejected or oversized requests while preserving the error response.
+
 Use `createLocalMediaServiceConfig` from `@rakun-kit/express/media` in bootstrap
 media config:
 

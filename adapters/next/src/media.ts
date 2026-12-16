@@ -155,6 +155,10 @@ export class LocalAdapter implements StorageAdapter {
     });
   }
 
+  async readObject(input: { key: string; access: MediaAccess }) {
+    return await readFile(this.resolveObjectPath(input.key));
+  }
+
   async headObject(input: { key: string; access: MediaAccess }) {
     const objectPath = this.resolveObjectPath(input.key);
     const objectStats = await stat(objectPath);
@@ -401,7 +405,8 @@ export const createLocalMediaHttpHandlers = (
   return {
     handleUpload: (request, token) => localAdapter.handleUpload(request, token),
     handlePrivateGet: (token) => localAdapter.handlePrivateGet(token),
-    handlePublicGet: (pathSegments) => localAdapter.handlePublicGet(pathSegments),
+    handlePublicGet: (pathSegments) =>
+      localAdapter.handlePublicGet(pathSegments),
   };
 };
 

@@ -211,6 +211,19 @@ export class S3Adapter implements StorageAdapter {
     }
   }
 
+  async readObject(input: { key: string; access: MediaAccess }) {
+    const output = await this.s3.send(
+      new GetObjectCommand({
+        Bucket: this.bucket(input.access),
+        Key: input.key,
+      }),
+    );
+    if (!output.Body) throw new Error("S3 response body is missing");
+    return new Uint8Array(
+      await new Response(toWebStream(output.Body)).arrayBuffer(),
+    );
+  }
+
   async headObject(input: { key: string; access: MediaAccess }) {
     const Bucket = this.bucket(input.access);
     Logger.addTrace("s3.media.headObject: start", {
@@ -238,7 +251,8 @@ export class S3Adapter implements StorageAdapter {
         error &&
         typeof error === "object" &&
         "$metadata" in error &&
-        (error.$metadata as { httpStatusCode?: number } | undefined)?.httpStatusCode === 404
+        (error.$metadata as { httpStatusCode?: number } | undefined)
+          ?.httpStatusCode === 404
       ) {
         Logger.addTrace("s3.media.headObject: not found", {
           bucket: Bucket,

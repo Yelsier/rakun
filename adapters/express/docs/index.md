@@ -97,6 +97,12 @@ its result to core bootstrap. Keep `rootDir` outside public static directories
 when private files are enabled, use a strong `tokenSecret`, and make `baseUrl`
 match the Express mount path.
 
+Local storage implements trusted `readObject` reads for core reimport and poster
+generation. Both public and private files are read directly from `rootDir`,
+independently of relative browser URLs. Binary manager uploads retain the
+original Node request; core authorizes before reading and pauses rejected or
+oversized requests without destroying the response socket.
+
 ```ts
 import path from 'node:path'
 import { createLocalMediaServiceConfig } from '@rakun-kit/express/media'

@@ -3,7 +3,11 @@ import { setApiSuccessEventData } from "../../../operations/apiEventLog";
 import { throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
 import type { FileOptimizeOptions } from "../../../../lib/fields/File";
-import { getMediaService, type MediaService } from "../../../../media";
+import {
+  getMediaService,
+  MediaErrorNotFound,
+  type MediaService,
+} from "../../../../media";
 import { optimizeMediaUpload } from "../../../../media/mediaOptimization";
 import { getMongoService } from "../../../../orm";
 import type {
@@ -14,7 +18,10 @@ import type { RakunRequestContext } from "../../../context";
 import { checkOwnership } from "../../../utils/checkOwnership";
 import { deleteMediaStorage } from "./deleteMediaStorage";
 import { resolveMediaRecordUrls } from "./resolveMediaRecordUrls";
-import { loadMediaRenderDependencies, revalidateMediaDependencies } from "./replaceMedia";
+import {
+  loadMediaRenderDependencies,
+  revalidateMediaDependencies,
+} from "./replaceMedia";
 
 type ReimportedMedia = Awaited<ReturnType<typeof optimizeMediaUpload>>;
 
@@ -141,19 +148,20 @@ export const reimportMediaHandler = async ({
   }
 
   const mediaService = getMediaService();
-  const sourceUrl = await mediaService.getMediaUrl({
-    key: existing.key,
-    access: existing.access,
-  });
-  const sourceResponse = await fetch(sourceUrl.url);
-  if (!sourceResponse.ok) {
-    throwAppError("NOT_FOUND", {
-      resource: "Media",
-      id: input.id,
-    });
+  let source: Buffer;
+  try {
+    source = Buffer.from(
+      await mediaService.readMedia({
+        key: existing.key,
+        access: existing.access,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof MediaErrorNotFound) {
+      throwAppError("NOT_FOUND", { resource: "Media", id: input.id });
+    }
+    throw error;
   }
-
-  const source = Buffer.from(await sourceResponse.arrayBuffer());
   if (source.length === 0) {
     throwAppError("VALIDATION", {
       errors: [{ message: "The source media is empty or unreadable" }],

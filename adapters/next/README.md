@@ -444,6 +444,11 @@ export const ProjectManager = (props: React.ComponentProps<typeof RakunManagerCl
 
 ## Local Media
 
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads pass the
+unread Fetch body to core for authorization and signed-size enforcement before
+buffering, with cancellation on rejection or interruption.
+
 Use `createLocalMediaServiceConfig` from `@rakun-kit/next/media` in bootstrap media
 config:
 

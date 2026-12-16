@@ -1,9 +1,14 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import sharp from "sharp";
 
 import { createMediaServiceFromAdapter } from "../../../../media/mediaService";
 import type { StorageAdapter } from "../../../../media/adapters";
-import { storeReimportedImage } from "./reimportMedia";
+import { createMediaService, resetMediaService } from "../../../../media";
+import * as orm from "../../../../orm";
+import { Media } from "../../../../internal-content-types";
+import { createLogger } from "../../../../lib/Logger";
+import { registerInternalContentType } from "../../../../lib/Registry";
+import { reimportMediaHandler, storeReimportedImage } from "./reimportMedia";
 
 const makeImage = () =>
   sharp({
@@ -101,4 +106,102 @@ describe("storeReimportedImage", () => {
 
     expect(deletedKeys).toEqual(storedKeys);
   });
+});
+
+describe("reimportMediaHandler source reads", () => {
+  for (const access of ["public", "private"] as const) {
+    it(`reimports ${access} media with a relative browser URL without HTTP`, async () => {
+      createLogger({ level: "fatal" });
+      registerInternalContentType(Media);
+      const source = await makeImage();
+      const { adapter, storedKeys, deletedKeys } = createAdapter();
+      const existing = {
+        _id: "media-id",
+        _type: "Media",
+        name: "Example",
+        originalName: "legacy.png",
+        key: `${access}/old.png`,
+        access,
+        mime: "image/png",
+        size: source.length,
+        createdBy: "user-id",
+        uploadedAt: new Date(),
+      };
+      const reads: unknown[] = [];
+      adapter.readObject = async (input) => {
+        reads.push(input);
+        return source;
+      };
+      adapter.publicUrl = () =>
+        access === "public" ? "/api/media/old.png" : null;
+      createMediaService({ adapter });
+      const user = {
+        _id: "user-id",
+        _type: "ManagerUser" as const,
+        user: "test",
+        email: "test@example.test",
+        twoFactorEnabled: false,
+        role: {
+          _id: "role",
+          _type: "ManagerRole" as const,
+          name: "Editor",
+          permissions: ["content.Media.own"],
+        },
+      };
+      const database = {
+        find: async () => existing,
+        get: async () => existing,
+        update: async (_type: unknown, _id: unknown, data: object) => ({
+          ...existing,
+          ...data,
+        }),
+        findDependencies: async () => [],
+        list: async () => ({ items: [] }),
+      };
+      const dbSpy = spyOn(orm, "getMongoService").mockResolvedValue(
+        database as unknown as Awaited<ReturnType<typeof orm.getMongoService>>,
+      );
+      const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(() => {
+        throw new Error("must not fetch a browser URL");
+      });
+      try {
+        const result = await reimportMediaHandler({
+          input: { id: existing._id, optimizeOptions },
+          ctx: { user, getUser: () => user },
+        });
+        expect(result._id).toBe(existing._id);
+        expect(result.mime).toBe("image/png");
+        expect(result.sizes?.length).toBe(2);
+        expect(reads).toEqual([{ key: existing.key, access }]);
+        expect(storedKeys).toHaveLength(3);
+        expect(deletedKeys).toEqual([existing.key]);
+        expect(fetchSpy).not.toHaveBeenCalled();
+
+        adapter.readObject = async () => {
+          throw Object.assign(new Error("missing"), { code: "ENOENT" });
+        };
+        await expect(
+          reimportMediaHandler({
+            input: { id: existing._id, optimizeOptions },
+            ctx: { user, getUser: () => user },
+          }),
+        ).rejects.toThrow("NOT_FOUND");
+        expect(storedKeys).toHaveLength(3);
+        adapter.readObject = async () => {
+          throw new Error("unavailable storage");
+        };
+        await expect(
+          reimportMediaHandler({
+            input: { id: existing._id, optimizeOptions },
+            ctx: { user, getUser: () => user },
+          }),
+        ).rejects.toMatchObject({ message: "Failed to read media object" });
+        expect(storedKeys).toHaveLength(3);
+      } finally {
+        fetchSpy.mockRestore();
+        dbSpy.mockRestore();
+        resetMediaService();
+      }
+    });
+  }
 });

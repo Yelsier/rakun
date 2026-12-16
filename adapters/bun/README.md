@@ -131,6 +131,11 @@ that memory cache.
 
 ## Local media storage
 
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads pass the
+unread Fetch body to core for authorization and signed-size enforcement before
+buffering, with cancellation on rejection or interruption.
+
 For filesystem storage, configure the Bun helper in bootstrap. Keep the media
 root outside `dist` so builds preserve uploaded files:
 
