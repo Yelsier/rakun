@@ -179,7 +179,7 @@ export type EventSystemConfig = {
   events?: readonly EventDefinition[]
   subscriptions?: readonly EventSubscription[]
   tasks?: readonly TaskDefinition[]
-  /** Opt in: requires a transactional database. */
+  /** Persist events and defer deliveries. Otherwise run subscriptions inline without rollback or recovery. */
   enabled?: boolean
   executor?: { intervalMs?: number; batchSize?: number; leaseMs?: number }
 }

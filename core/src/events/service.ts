@@ -1,4 +1,5 @@
-import type { DBService } from '../orm/dbService'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { DBService, DBTransaction } from '../orm/dbService'
 import type { EventLogService } from '../eventLog/types'
 import { assertIdentifier, jsonValue, PermanentTaskError, SkipTaskError } from './definitions'
 import type {
@@ -38,6 +39,13 @@ const metadata = (value: EventMetadata): EventMetadata => ({
   ...(value.correlationId ? { correlationId: value.correlationId } : {}),
   ...(value.causationId ? { causationId: value.causationId } : {}),
 })
+
+/** Business writes finished, but one or more inline reactions failed. */
+export class InlineDeliveryError extends Error {
+  constructor() {
+    super('One or more inline event deliveries failed after the command completed')
+  }
+}
 
 export const validateEventRegistry = (config: EventSystemConfig) => {
   const events = new Map<string, EventDefinition>()
@@ -90,9 +98,13 @@ export const validateEventRegistry = (config: EventSystemConfig) => {
 export const createEventService = (
   db: DBService,
   config: EventSystemConfig,
-  auditLog?: EventLogService
+  auditLog?: EventLogService,
+  mode: 'durable' | 'inline' = 'durable'
 ) => {
   const registry = validateEventRegistry(config)
+  type InlineDelivery = { job: TaskJob; run: (context: TaskContext) => Promise<JsonValue | void> }
+  type InlineInvocation = { deliveries: InlineDelivery[]; open: boolean; draining: boolean }
+  const inlineStorage = new AsyncLocalStorage<InlineInvocation>()
   const leaseMs = config.executor?.leaseMs ?? 30_000
   const batchSize = config.executor?.batchSize ?? 20
   const intervalMs = config.executor?.intervalMs ?? 1000
@@ -112,7 +124,7 @@ export const createEventService = (
   const projectAudit = async (limit = 100, end = Infinity): Promise<void> => {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
       throw new Error('Invalid audit batch size')
-    if (!auditLog) return
+    if (!auditLog || mode === 'inline') return
     for (const { jobId, event } of await db.events.pendingAudit(limit)) {
       if (Date.now() >= end) break
       await auditLog.record(event)
@@ -150,7 +162,7 @@ export const createEventService = (
       ...(deadline ? { deadline } : {}),
       ...(options.group ? { group: options.group, overlap: options.overlap ?? 'wait' } : {}),
       persistent: definition.persistent ?? false,
-      maxAttempts: definition.retry?.maxAttempts ?? 5,
+      maxAttempts: mode === 'inline' ? 1 : (definition.retry?.maxAttempts ?? 5),
       attempts: [],
     }
   }
@@ -158,7 +170,7 @@ export const createEventService = (
   const transaction = async <T>(
     callback: (context: EventTransaction) => Promise<T>
   ): Promise<T> => {
-    const result = await db.transaction(async (tx) => {
+    const run = async (tx: DBTransaction) => {
       let failed = false
       let failure: unknown
       let emitting = 0
@@ -200,7 +212,7 @@ export const createEventService = (
               data: parsed,
               correlationId: input.correlationId ?? crypto.randomUUID(),
             }
-            await tx.events.append(event)
+            if (mode === 'durable') await tx.events.append(event)
             for (const subscription of registry.subscriptions.values()) {
               if (key(subscription.event) !== key(definition)) continue
               if (subscription.mode === 'transactional') {
@@ -233,7 +245,11 @@ export const createEventService = (
                 job.id = `${event.id}:${subscription.id}`
                 job.eventId = event.id
                 job.subscriberId = subscription.id
-                await tx.events.enqueue(job)
+                if (mode === 'durable') await tx.events.enqueue(job)
+                else
+                  queueInline(job, (context) =>
+                    subscription.handle(structuredClone(event), context)
+                  )
               }
             }
             return structuredClone(event) as DomainEvent<typeof data>
@@ -242,9 +258,12 @@ export const createEventService = (
           guard(async () => {
             if (registry.tasks.get(key(definition)) !== definition)
               throw new Error('Unregistered task definition')
-            return tx.events.enqueue(
-              makeJob(definition, jsonValue(definition.schema.parse(input)), options)
-            )
+            const job = makeJob(definition, jsonValue(definition.schema.parse(input)), options)
+            if (mode === 'durable') return tx.events.enqueue(job)
+            if (options?.at || options?.deadline || options?.group || definition.persistent)
+              throw new Error('Scheduled, grouped and persistent tasks require durable events')
+            queueInline(job, (context) => definition.run(structuredClone(job.input), context))
+            return structuredClone(job)
           }),
       }
       try {
@@ -257,9 +276,115 @@ export const createEventService = (
         open = false
         await Promise.allSettled([...pending])
       }
-    })
+    }
+    if (mode === 'inline') {
+      // Descendant commands append to the current request's queue. They never
+      // drain it recursively or borrow work from another concurrent request.
+      const current = inlineStorage.getStore()
+      if (current) {
+        if (!current.open) throw new Error('Inline event invocation has finished')
+        if (!current.draining) throw new Error('Nested event transactions are not supported')
+        const start = current.deliveries.length
+        try {
+          return await run(db)
+        } catch (error) {
+          current.deliveries.splice(start)
+          throw error
+        }
+      }
+      const invocation: InlineInvocation = { deliveries: [], open: true, draining: false }
+      return inlineStorage.run(invocation, async () => {
+        try {
+          const result = await run(db)
+          invocation.draining = true
+          await drainInline()
+          return result
+        } finally {
+          invocation.open = false
+        }
+      })
+    }
+    const result = await db.transaction(run)
     wake()
     return result
+  }
+
+  const queueInline = (job: TaskJob, run: InlineDelivery['run']) => {
+    const invocation = inlineStorage.getStore()!
+    if (!invocation.open) throw new Error('Inline event invocation has finished')
+    const queue = invocation.deliveries
+    if (job.persistent) throw new Error('Persistent subscriptions require durable events')
+    if (queue.length >= 1000) throw new Error('Inline event cascade exceeded 1000 deliveries')
+    queue.push({ job, run })
+  }
+  const auditInline = async (job: TaskJob, phase: string, code?: string) => {
+    if (!auditLog) return true
+    try {
+      await auditLog.record({
+        deduplicationKey: `task:${job.id}:1:${phase}`,
+        type: `task.${phase}`,
+        category: 'tasks',
+        source: '@rakun-kit/core/events',
+        severity: phase === 'failed' ? 'warning' : 'info',
+        outcome: phase === 'completed' ? 'success' : phase === 'failed' ? 'failure' : 'neutral',
+        actor: job.actor,
+        resource: job.resource,
+        correlationId: job.correlationId,
+        data: {
+          jobId: job.id,
+          taskType: job.type,
+          attempt: 1,
+          ...(job.eventId ? { eventId: job.eventId } : {}),
+          ...(code ? { code } : {}),
+        },
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+  const drainInline = async () => {
+    const queue = inlineStorage.getStore()!.deliveries
+    let failed = false
+    lastActivatedAt = new Date()
+    // Keep completed entries until the request ends to bound the entire cascade.
+    // New deliveries, including those emitted by consumers, join the FIFO tail.
+    for (let index = 0; index < queue.length; index++) {
+      const { job, run } = queue[index]
+      job.state = 'running'
+      job.startedAt = new Date()
+      job.attempts.push({ number: 1, startedAt: job.startedAt })
+      if (!(await auditInline(job, 'started'))) failed = true
+      try {
+        const result = await run({
+          db,
+          job: structuredClone(job),
+          signal: new AbortController().signal,
+          idempotencyKey: job.id,
+          heartbeat: async () => true,
+        })
+        if (result !== undefined) job.result = jsonValue(result)
+        job.state = 'completed'
+      } catch (error) {
+        job.state = error instanceof SkipTaskError ? 'skipped' : 'failed'
+        if (job.state === 'failed') failed = true
+        // Inline failures have no durable job to inspect. Persist only identifiers
+        // and a safe code, then allow independent siblings to finish.
+        job.errorCode =
+          (error instanceof PermanentTaskError || error instanceof SkipTaskError) &&
+          /^[a-z][a-z0-9._]{0,99}$/.test(error.code)
+            ? error.code
+            : 'task.handler_failed'
+      }
+      job.finishedAt = new Date()
+      job.attempts[0].finishedAt = job.finishedAt
+      job.attempts[0].outcome = job.state
+      if (!(await auditInline(job, job.state, job.errorCode))) failed = true
+    }
+    if (failed) {
+      lastFailureAt = new Date()
+      throw new InlineDeliveryError()
+    }
   }
 
   type ProcessResult = { processed: number; completed: number; failed: number; lost: number }
@@ -385,6 +510,8 @@ export const createEventService = (
   const processPending = (
     options: { budgetMs?: number; limit?: number; persistent?: boolean } = {}
   ): Promise<ProcessResult> => {
+    if (mode === 'inline')
+      return Promise.resolve({ processed: 0, completed: 0, failed: 0, lost: 0 })
     if (active) return Promise.resolve({ processed: 0, completed: 0, failed: 0, lost: 0 })
     const budget = options.budgetMs ?? (options.persistent ? 2_147_000_000 : 10_000)
     const limit = options.limit ?? batchSize
@@ -445,12 +572,14 @@ export const createEventService = (
     }, 0)
   }
   return {
+    mode,
     transaction,
     enqueue: <T>(definition: TypedTaskDefinition<T>, input: T, options?: EnqueueOptions) =>
       transaction((tx) => tx.enqueue(definition, input, options)),
     processPending,
     wake,
     start() {
+      if (mode === 'inline') return
       if (running) return
       stopping = false
       running = true
@@ -466,12 +595,15 @@ export const createEventService = (
     },
     projectAudit,
     async health() {
+      if (mode === 'inline') return { lastActivatedAt, lastFailureAt, pending: 0, failed: 0 }
       return { lastActivatedAt, lastFailureAt, ...(await db.events.health(new Date())) }
     },
     async cancel(id: string) {
+      if (mode === 'inline') return false
       return db.events.cancel(id, new Date())
     },
     async retry(id: string) {
+      if (mode === 'inline') return false
       const result = await db.events.retry(id, new Date())
       if (result) wake()
       return result

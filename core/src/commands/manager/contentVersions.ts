@@ -20,9 +20,6 @@ import {
   getDocumentReviewPolicy,
 } from '../../api/utils/reviews'
 import { requireContentType } from '../../api/utils/requireContentType'
-import { updateSingleRouteMap } from '../../api/utils/routes/updateRoutesMap'
-import { createSlugChangeRedirects } from '../../api/utils/redirects/createSlugChangeRedirects'
-import { computeSlugPathChanges } from '../../api/utils/redirects/slugPathChanges'
 import { publishLocaleVariantChanges } from '../../api/utils/realtime'
 import {
   LOCALE_VARIANT_GROUP_FIELD,
@@ -268,33 +265,12 @@ const promoteContentVersionHandlerCommand = async ({
 
   let versions: ListContentVersionsOutput | undefined
   if (isRouteable && input.languageCodes) {
-    const pathChanges = await computeSlugPathChanges({
-      contentType: input.contentType,
-      documentId: input.documentId,
-      assumePublished: true,
-      languageCodes: input.languageCodes,
-    })
-
     await assignLocaleVariant({
       contentType: input.contentType,
       documentId: input.documentId,
       routeKey: input.routeKey,
       languageCodes: input.languageCodes,
     })
-    await updateSingleRouteMap({
-      contentType: input.contentType,
-      contentTypeId: input.documentId,
-    })
-
-    if (pathChanges.length > 0) {
-      await createSlugChangeRedirects({
-        changes: pathChanges,
-        user,
-        sourceContentType: input.contentType,
-        sourceDocumentId: input.documentId,
-      })
-    }
-
     versions = await toContentVersions({ input })
   }
 

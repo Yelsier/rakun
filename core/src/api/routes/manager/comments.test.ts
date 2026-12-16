@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const mockGetMongoService = mock();
+const mockCreateManagerNotification = mock();
 
 mock.module("../../../orm", () => ({
   getMongoService: mockGetMongoService,
 }));
+
+// Test command rules here; the real executor/subscribers are covered by command
+// integration tests in both inline and durable modes.
+mock.module('../../../commands/run', () => ({
+  defineDomainCommand: <A, R>(command: (args: A) => Promise<R>) => command,
+}))
+mock.module('../../utils/managerNotifications', () => ({
+  createManagerNotification: mockCreateManagerNotification,
+}))
 
 import ContentType from "../../../lib/ContentType";
 import { Fields } from "../../../lib/fields";
@@ -95,6 +105,7 @@ describe("manager comments", () => {
   beforeEach(() => {
     createLogger({ level: "fatal" });
     mockGetMongoService.mockReset();
+    mockCreateManagerNotification.mockReset();
   });
 
   it("does not require comments metadata on manager content types", () => {
@@ -279,33 +290,16 @@ describe("manager comments", () => {
       },
       { actorId: userId },
     );
-    expect(create).toHaveBeenCalledWith(
-      ManagerNotification,
-      {
-        _type: ManagerNotification.name,
-        user: {
-          type: "existing",
-          _id: mentionUserId,
-          contentType: ManagerUser.name,
-        },
-        author: {
-          type: "existing",
-          _id: userId,
-          contentType: ManagerUser.name,
-        },
-        commentId,
-        sourceEventId: `legacy:${commentId}`,
-        kind: 'comment_mention',
-        reviewId: undefined,
-        contentType: CommentArticle.name,
-        documentId,
-        text: "Please review",
-        read: false,
-        createdBy: userId,
-        updatedBy: userId,
-      },
-      { actorId: userId },
-    );
+    expect(mockCreateManagerNotification).toHaveBeenCalledWith({
+      userId: mentionUserId,
+      authorId: userId,
+      eventId: commentId,
+      kind: "comment_mention",
+      reviewId: undefined,
+      contentType: CommentArticle.name,
+      documentId,
+      text: "Please review",
+    });
     expect(result.comment.text).toBe("Please review");
     expect(result.comment.mentions).toHaveLength(1);
     expect(result.comment.reactions).toEqual([]);

@@ -4,11 +4,16 @@ Enable `eventSystem: { enabled: true }` to commit built-in business writes, doma
 events and pending deliveries together. MongoDB must support transactions. A
 persistent host starts the worker automatically; a serverless host must invoke
 `getEventService().processPending(...)` periodically as described in [events.md](events.md).
-Without the opt-in, named commands retain the existing synchronous reaction flow.
+Without the opt-in, the same commands emit the same events and use the same
+subscriptions. Preparation runs first; queued reactions run sequentially in the
+same call before it returns. There is no separate legacy reaction chain. Inline
+mode needs no transactional MongoDB, but has no rollback, persistent jobs or
+automatic recovery. See [events.md](events.md#execution-modes) for error semantics.
 
 ## Commands for applications and tasks
 
-Import commands from the server-only main `@rakun-kit/core` entry. The manager API
+Call `ensureRakunInitialized()` before using commands. Import them from the
+server-only main `@rakun-kit/core` entry. The manager API
 calls these same implementations. Each accepts `{ input, ctx }`, where `input`
 uses the corresponding manager operation contract and `ctx` is an authorized
 `RakunRequestContext`. A background caller must resolve its actor and current
@@ -45,10 +50,10 @@ approval and URL conflict checks. `runDomainCommand` also supplies a scoped
 `clear` and `upsert` operations. Such low-level writes retain ORM validation and
 hooks; their caller owns authorization and editorial rules. Tracking applies to
 writes through that handle. Ordinary root ORM writes do not acquire domain
-reactions automatically. With the engine disabled, the grouping callback uses
-the ordinary database and the named commands' synchronous behavior.
+reactions automatically. In inline mode, grouping still tracks all writes and
+prepares routes once before draining reactions; the database writes are not atomic.
 
-MongoDB may repeat a command callback. Keep it limited to sequential database
+In durable mode MongoDB may repeat a command callback. Keep it limited to sequential database
 work; external calls belong to durable subscriptions. Nest named commands inside
 `runDomainCommand`, rather than opening an additional `events.transaction` or ORM
 transaction around them. Custom transactional subscribers use their supplied
@@ -62,6 +67,9 @@ The main entry exports `ContentChanged`, `RoutesChanged`, `CommentsCreated`,
 Every definition is version 1. Applications can reference these shared definitions
 in additional subscriptions; do not register them again in `eventSystem.events`.
 Core uses stable `rakun.*` subscription IDs for its consumers.
+The descriptions below refer to commit, durable jobs and retries in durable mode.
+Inline mode invokes those same consumers during the call, after preparation,
+without a database transaction or persisted deliveries.
 
 - `content.changed` captures resource IDs, operation (`created`, `saved`,
   `restored`, `published`, `withdrawn`, `deleted`) and the previous route URLs.
@@ -94,7 +102,9 @@ opening the database command. A failed database command cleans the new upload;
 a successful command queues old-object cleanup. API success confirms persistence
 and queued reactions; it does not wait for external revalidation or old storage
 to be removed. Failed reactions are inspectable/retryable through the event
-service, using the existing stable job identity.
+service, using the existing stable job identity. Inline mode instead waits for
+those same cleanup and revalidation consumers before returning; a post-command
+failure does not remove new storage referenced by the saved media record.
 
 Backups, backup restores and each executed schema migration emit
 `system.operation` facts with `attempted`, `succeeded` and `failed` phases.
@@ -112,7 +122,7 @@ Initialization explicitly fills legacy notifications' `sourceEventId` with
 old `(user, commentId)` unique index with `(user, sourceEventId, kind)`.
 Notification IDs, source comment/review links, timestamps and read state stay
 intact. Restoring legacy notification backup snapshots applies the same
-normalization before inserting them. New durable deliveries use the domain event
+normalization before inserting them. New deliveries in either mode use the domain event
 ID as `sourceEventId`; repeating a delivery preserves the existing row/read state.
 The internal source identity is not added to manager HTTP response contracts.
 

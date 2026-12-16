@@ -1,4 +1,4 @@
-import { hasEventService } from "../../../../events";
+import { getEventService, hasEventService, InlineDeliveryError } from "../../../../events";
 import { runDomainCommand } from "../../../../commands/run";
 import { Media } from "../../../../internal-content-types";
 import { setApiSuccessEventData } from "../../../operations/apiEventLog";
@@ -235,14 +235,15 @@ export const reimportMediaHandler = async ({
       );
     });
   } catch (error) {
-    await cleanupStoredMedia(newStorage);
+    if (!(error instanceof InlineDeliveryError)) await cleanupStoredMedia(newStorage);
     throw error;
   }
 
-  const previousStorageRemoved =
-    !hasEventService() && (await cleanupStoredMedia(existing));
+  const previousStorageRemoved = hasEventService()
+    ? getEventService().mode === 'inline'
+    : await cleanupStoredMedia(existing);
   let dependencyCount = 0;
-  let dependenciesRevalidated = !hasEventService();
+  let dependenciesRevalidated = !hasEventService() || getEventService().mode === 'inline';
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => loadMediaRenderDependencies(db, existing._id),

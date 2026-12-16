@@ -38,6 +38,9 @@ import {
 import type { RakunRequestContext } from "../../context";
 import { setDefaultLanguageHandler } from "../../routes/manager/setDefaultLanguage";
 import type { DBService } from "../../../orm/dbService";
+import { createEventService, setEventService } from '../../../events'
+import { builtinEvents } from '../../../commands/events'
+import { builtinSubscriptions } from '../../../commands/subscriptions'
 
 const mongoConfig = {
   MONGO_URI: mongoTestUri('cms_test_routes'),
@@ -90,9 +93,23 @@ describe.serial("routes", () => {
     process.env.MANAGER_PREFIX = "manager";
 
     await createMongoService(mongoConfig);
+    setEventService(
+      createEventService(
+        await getMongoService(mongoConfig),
+        {
+          events: builtinEvents,
+          subscriptions: builtinSubscriptions.filter(
+            (subscription) => subscription.id === 'rakun.content.prepare-routes',
+          ),
+        },
+        undefined,
+        'inline',
+      ),
+    );
   });
 
   afterAll(async () => {
+    setEventService(undefined)
     const dbService = await getMongoService(mongoConfig);
     await (dbService.rawDB as Db).dropDatabase();
     await closeDatabase(mongoConfig);

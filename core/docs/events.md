@@ -1,9 +1,11 @@
-# Durable events and tasks
+# Events and tasks
 
 The engine powers the built-in content, route, notification and media commands as
-well as application/plugin events and tasks. Enable it with
-`eventSystem: { enabled: true }`; core registers its own versioned definitions and
-subscriptions automatically. See [commands.md](commands.md) for shared commands,
+well as application/plugin events and tasks. Core always registers its own
+versioned definitions and subscriptions. By default, reactions run inline before
+the call returns. Set `eventSystem: { enabled: true }` to persist events and jobs
+and deliver reactions through the durable worker instead.
+See [commands.md](commands.md) for shared commands,
 legacy notification migration and the built-in reaction guarantees.
 Recurring schedules and manager scheduling screens remain separate deliveries.
 
@@ -78,8 +80,8 @@ definitions, service and types without bootstrapping Rakun.
 
 `defineRakunPlugin({ id, eventSystem: { events, subscriptions, tasks } })`
 contributes definitions to the same registries. A plugin initializer may use
-`context.events` after initialization; it is absent when the host has not enabled
-the engine. Plugin contributions do not enable processing without the host opt-in.
+`context.events` after initialization in both modes. Plugin contributions use
+the host's execution mode; they do not enable durable processing themselves.
 
 Event and task identities are `(type, version)`. Subscription IDs are globally
 unique and stable. Identifiers accept letters, digits, `.`, `_`, `:`, and `-`,
@@ -96,9 +98,46 @@ its pending delivery fail permanently with a safe missing-definition code; it
 does not silently execute a new schema. New subscriptions receive new events;
 registration never replays history.
 
-## Commit a command
+## Execution modes
 
-After `ensureRakunInitialized()`:
+After initialization, `getEventService()` is available in both modes. Its `mode`
+is `inline` when `eventSystem.enabled` is omitted or false, and `durable` when true.
+Both modes validate and dispatch the same event, subscription and task registries.
+
+In inline mode, `transaction(callback)` runs against the ordinary database;
+the method name does not promise atomicity in this mode. Transactional subscribers
+run during emission as preparation. After the callback succeeds, durable-mode
+subscribers and immediate tasks run sequentially from an invocation-local FIFO
+queue. Consumer emissions append their reactions to that same queue. Concurrent
+invocations have separate queues. There is no global ordering between requests.
+Each subscriber receives an independent event snapshot with the same correlation,
+causation and delivery identity rules as durable mode.
+
+Inline mode works with standalone MongoDB. It does not store operational events
+or jobs, start a worker, retry automatically, or recover work after process loss.
+The persistent audit log remains active, including safe domain projections and
+delivery failures. After a reaction fails, independent queued consumers still
+run; the call then rejects with `InlineDeliveryError`. Business writes already
+completed are retained. A callback/preparation failure discards its pending
+reactions but cannot roll back its writes either. Avoid blindly retrying a failed
+create or external effect. Media cleanup keeps newly referenced storage when only
+post-command delivery failed.
+
+Only immediate tasks and non-persistent subscriptions can run inline. Future
+dates, deadlines, overlap groups and `persistent: true` require durable mode and
+are rejected inline. No persisted task deduplication is available inline.
+`processPending()` reports zero work, `health()` reports no pending/failed jobs,
+and `cancel()`/`retry()` return false. Queued work has a limit of 1000 deliveries
+per invocation; transactional cascades retain the 100-emission limit per callback.
+Await all work; starting more event transactions from a completed inline scope
+is rejected. Nested event transactions during preparation are unsupported.
+
+`createEventService(db, config, auditLog?, mode?)` defaults to durable mode for
+direct service construction; Rakun selects the mode from bootstrap configuration.
+
+## Commit a durable command
+
+After `ensureRakunInitialized()` with `eventSystem.enabled: true`:
 
 ```ts
 const events = getEventService()

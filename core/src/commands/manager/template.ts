@@ -21,7 +21,6 @@ import {
 import { checkPermissions } from "../../api/utils/checkPermissions";
 import { checkOwnership } from "../../api/utils/checkOwnership";
 import { requireContentType } from "../../api/utils/requireContentType";
-import { revalidateContentTypePaths } from "../../api/utils/routes/revalidatePath";
 
 export const forbidContentTemplateAccess = (contentType: ContentType) => {
   if (
@@ -118,7 +117,6 @@ const templateUpdateHandlerCommand = async ({
         reason: "content template update",
       },
     });
-    await revalidateContentTypePaths(contentType.name);
 
     return {
       enabled: true,

@@ -2,7 +2,6 @@ import { defineDomainCommand } from "../../run";
 import { Logger } from "../../../lib/Logger";
 import { getCommandDatabase as getMongoService } from "../../context";
 import type { RakunRequestContext } from "../../../api/context";
-import { checkRevalidatePath } from "../../../api/utils/routes/revalidatePath";
 import {
   RestoreVersionInput,
   RestoreVersionOutput,
@@ -60,11 +59,6 @@ const restoreVersionHandlerCommand = async ({
     contentType: result.version.contentType,
     documentId: result.version.documentId,
     restoredRevision: result.restored._revision,
-  });
-  await checkRevalidatePath({
-    contentType: result.version.contentType,
-    contentTypeId: result.version.documentId,
-    operation: "update",
   });
   return result;
 };

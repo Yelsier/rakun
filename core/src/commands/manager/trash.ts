@@ -15,7 +15,6 @@ import {
 import type { RakunRequestContext } from "../../api/context";
 import { checkOwnership } from "../../api/utils/checkOwnership";
 import { requireContentType } from "../../api/utils/requireContentType";
-import { checkRevalidatePath } from "../../api/utils/routes/revalidatePath";
 import { publishLocaleVariantChanges } from "../../api/utils/realtime";
 import { forbidContentTemplateAccess } from "../../api/routes/manager/template";
 
@@ -160,12 +159,6 @@ const trashHandlerCommand = async ({
   );
   Logger.addTrace("manager.trash: db trash success", {
     documents: documents.length,
-  });
-
-  await checkRevalidatePath({
-    contentType: contentType.name,
-    contentTypeId: hasPageRoute ? groupId : id,
-    operation: hasPageRoute ? "update" : "delete",
   });
 
   if (hasPageRoute) {

@@ -6,7 +6,7 @@ export const setEventService = (value: EventService | undefined): void => {
 }
 export const hasEventService = (): boolean => Boolean(service)
 export const getEventService = (): EventService => {
-  if (!service) throw new Error('Durable events are not enabled')
+  if (!service) throw new Error('Rakun events are not initialized')
   return service
 }
 

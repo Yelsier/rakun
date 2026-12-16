@@ -171,8 +171,15 @@ export const ensureRakunInitialized = async () => {
       await createEventIndexes(db.rawDB as Db);
       // Check transaction support before accepting work; never degrade to standalone writes.
       await db.transaction(async () => undefined);
-      setEventService(createEventService(db, bootstrapOptions.eventSystem, getEventLogService()));
     }
+    setEventService(
+      createEventService(
+        db,
+        bootstrapOptions?.eventSystem ?? {},
+        getEventLogService(),
+        bootstrapOptions?.eventSystem?.enabled ? "durable" : "inline",
+      ),
+    );
 
     await runMigrations(db);
     await syncAdminRole(db);
@@ -194,14 +201,17 @@ export const ensureRakunInitialized = async () => {
         media: bootstrapOptions.media ? getMediaService() : undefined,
         mail: bootstrapOptions.mail ? getMailService() : undefined,
         eventLog: getEventLogService(),
-        events: hasEventService() ? getEventService() : undefined,
+        events: getEventService(),
         translation: hasTranslationService()
           ? getTranslationService()
           : undefined,
         options: bootstrapOptions,
       },
     });
-    if (hasEventService() && bootstrapOptions.platform.deployment === "persistent") {
+    if (
+      bootstrapOptions.eventSystem?.enabled &&
+      bootstrapOptions.platform.deployment === "persistent"
+    ) {
       getEventService().start();
     }
   })();

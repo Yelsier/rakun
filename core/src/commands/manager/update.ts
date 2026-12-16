@@ -12,7 +12,6 @@ import { DbErrorInvalidData, DbErrorConflict } from "../../orm/dbService";
 import type { RakunRequestContext } from "../../api/context";
 import { checkOwnership } from "../../api/utils/checkOwnership";
 import { requireContentType } from "../../api/utils/requireContentType";
-import { checkRevalidatePath } from "../../api/utils/routes/revalidatePath";
 import { sanitizeManagerOutput } from "../../api/utils/sanitizeManagerOutput";
 import {
   getLocaleVariantGroupId,
@@ -26,10 +25,7 @@ import {
   getRelationId,
   getReviewPolicyForRole,
 } from "../../api/utils/reviews";
-import { createSlugChangeRedirects } from "../../api/utils/redirects/createSlugChangeRedirects";
-import { computeSlugPathChanges } from "../../api/utils/redirects/slugPathChanges";
 import { publishLocaleVariantChanges } from "../../api/utils/realtime";
-import { revalidateMediaDependencies } from "../../api/routes/manager/media/replaceMedia";
 
 const updateHandlerCommand = async ({
   input,
@@ -211,32 +207,6 @@ const updateHandlerCommand = async ({
       );
     });
     Logger.addTrace("manager.update: db update success", { id: updated._id });
-
-    // Capture path diffs before route maps are rebuilt by revalidation.
-    const pathChanges = await computeSlugPathChanges({
-      contentType: contentType.name,
-      documentId: updated._id,
-    });
-
-    await checkRevalidatePath({
-      contentType: contentType.name,
-      contentTypeId: updated._id,
-      operation: "update",
-    });
-    if (contentType.name === "Media" && "posterMediaId" in effectiveData) {
-      await revalidateMediaDependencies({
-        loadDependencies: () => db.findDependencies(Media, updated._id),
-      });
-    }
-
-    if (pathChanges.length > 0) {
-      await createSlugChangeRedirects({
-        changes: pathChanges,
-        user,
-        sourceContentType: contentType.name,
-        sourceDocumentId: updated._id,
-      });
-    }
 
     if (routeableContentType) {
       publishLocaleVariantChanges(contentType.name);

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { createLogger } from "../../../../lib/Logger";
 import { createMediaService } from "../../../../media";
 import type { StorageAdapter } from "../../../../media";
+import { InlineDeliveryError } from '../../../../events'
 import {
   commitMediaReplacement,
   loadMediaRenderDependencies,
@@ -90,6 +91,17 @@ describe("commitMediaReplacement", () => {
       `delete:${newStorage.sizes[0]?.key}`,
     ]);
   });
+
+  it('keeps the new upload when only a reaction failed after persistence', async () => {
+    const events: string[] = []
+    createMediaService({ adapter: createAdapter(events) })
+    await expect(commitMediaReplacement({
+      existingStorage: previousStorage,
+      newStorage,
+      update: async () => { throw new InlineDeliveryError() },
+    })).rejects.toBeInstanceOf(InlineDeliveryError)
+    expect(events).toEqual([])
+  })
 });
 
 describe("revalidateMediaDependencies", () => {

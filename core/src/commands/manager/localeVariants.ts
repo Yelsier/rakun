@@ -43,8 +43,6 @@ import {
   generateRouteMapItems,
   loadRouteData,
 } from "../../api/utils/routes/routeMapHelpers";
-import { updateSingleRouteMap } from "../../api/utils/routes/updateRoutesMap";
-import { checkRevalidatePath } from "../../api/utils/routes/revalidatePath";
 import { prepareLocaleVariantRemoval } from "../../api/utils/localeVariants";
 import {
   getApprovedCurrentReview,
@@ -413,7 +411,6 @@ export const assignLocaleVariant = async ({
     }
   }
 
-  await updateSingleRouteMap({ contentType, contentTypeId: documentId });
   return await buildLocaleVariantList({ contentType, documentId, routeKey });
 };
 
@@ -620,11 +617,6 @@ const unassignLocaleVariantHandlerCommand = async ({
     }),
   );
 
-  await updateSingleRouteMap({
-    contentType: input.contentType,
-    contentTypeId: input.documentId,
-  });
-
   publishLocaleVariantChanges(input.contentType);
 
   return await buildLocaleVariantList(input);
@@ -715,12 +707,6 @@ const setPrimaryLocaleVariantHandlerCommand = async ({
     }),
   );
 
-  await updateSingleRouteMap({
-    contentType: input.contentType,
-    contentTypeId: input.documentId,
-    previousGroupIds: [previousPrimaryDocumentId],
-  });
-
   publishLocaleVariantChanges(input.contentType);
 
   return { primaryDocumentId: input.documentId };
@@ -795,12 +781,6 @@ const trashLocaleVariantHandlerCommand = async ({
       reason: "move locale variant to trash",
     },
   );
-  await checkRevalidatePath({
-    contentType: input.contentType,
-    contentTypeId: primaryDocumentId,
-    operation: "update",
-  });
-
   publishLocaleVariantChanges(input.contentType);
 
   return { primaryDocumentId };
@@ -869,12 +849,6 @@ const restoreLocaleVariantHandlerCommand = async ({
       reason: "restore locale variant from trash",
     },
   );
-  await checkRevalidatePath({
-    contentType: input.contentType,
-    contentTypeId: primaryDocumentId,
-    operation: "update",
-  });
-
   publishLocaleVariantChanges(input.contentType);
 
   return { primaryDocumentId };

@@ -1,4 +1,4 @@
-import { hasEventService } from '../../../../events'
+import { getEventService, hasEventService, InlineDeliveryError } from '../../../../events'
 import { runDomainCommand } from '../../../../commands/run'
 import { Media } from '../../../../internal-content-types'
 import { throwAppError } from '../../../../lib/errors'
@@ -91,6 +91,7 @@ export const generatePosterHandler = async ({
     )
     })
   } catch (error) {
+    if (error instanceof InlineDeliveryError) throw error
     if (posterMediaId) {
       await db.delete(Media, { _id: posterMediaId }).catch(() => undefined)
     }
@@ -101,7 +102,7 @@ export const generatePosterHandler = async ({
   }
 
   let dependencyCount = 0
-  let dependenciesRevalidated = !hasEventService()
+  let dependenciesRevalidated = !hasEventService() || getEventService().mode === 'inline'
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => db.findDependencies(Media, video._id),

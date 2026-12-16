@@ -2,7 +2,7 @@ import { getContentTypeByName } from '../lib/Registry'
 import { initializePrimaryLocaleVariantAssignments } from '../api/utils/localeVariants'
 import type ContentType from '../lib/ContentType'
 import { ContentComment, ContentReview, Media, RouteMap } from '../internal-content-types'
-import { hasEventService, getEventService } from '../events'
+import { getEventService } from '../events'
 import type { DBTransaction } from '../orm/dbService'
 import type { RakunRequestContext } from '../api/context'
 import { commandMetadata, commandStorage, getCommandScope, type CommandScope } from './context'
@@ -271,10 +271,6 @@ export const runDomainCommand = async <T>(
 ): Promise<T> => {
   const existing = getCommandScope()
   if (existing) return command(existing.db)
-  if (!hasEventService()) {
-    const { getMongoService } = await import('../orm')
-    return command(await getMongoService())
-  }
   const metadata = commandMetadata(ctx)
   setApiCorrelationId(ctx, metadata.correlationId!)
   return getEventService().transaction(async (transaction) => {

@@ -9,6 +9,9 @@ import { Media } from "../../../../internal-content-types";
 import { createLogger } from "../../../../lib/Logger";
 import { registerInternalContentType } from "../../../../lib/Registry";
 import { reimportMediaHandler, storeReimportedImage } from "./reimportMedia";
+import { createEventService, setEventService } from "../../../../events";
+import { builtinEvents } from "../../../../commands/events";
+import { builtinSubscriptions } from "../../../../commands/subscriptions";
 
 const makeImage = () =>
   sharp({
@@ -148,16 +151,31 @@ describe("reimportMediaHandler source reads", () => {
           permissions: ["content.Media.own"],
         },
       };
+      let stored = existing;
       const database = {
-        find: async () => existing,
-        get: async () => existing,
-        update: async (_type: unknown, _id: unknown, data: object) => ({
-          ...existing,
-          ...data,
-        }),
+        find: async (_type: unknown, filter: { $or?: { key?: string }[] }) =>
+          filter.$or ? (filter.$or.some((entry) => entry.key === stored.key) ? stored : null) : stored,
+        get: async () => stored,
+        update: async (_type: unknown, _id: unknown, data: object) =>
+          (stored = { ...stored, ...data }),
         findDependencies: async () => [],
-        list: async () => ({ items: [] }),
+        list: async (_type: unknown, query: { filter?: { posterMediaId?: string } }) => ({
+          items: query.filter?.posterMediaId ? [] : [stored],
+        }),
       };
+      setEventService(
+        createEventService(
+          database as never,
+          {
+            events: builtinEvents,
+            subscriptions: builtinSubscriptions.filter(
+              (subscription) => subscription.id === "rakun.media.cleanup",
+            ),
+          },
+          undefined,
+          "inline",
+        ),
+      );
       const dbSpy = spyOn(orm, "getMongoService").mockResolvedValue(
         database as unknown as Awaited<ReturnType<typeof orm.getMongoService>>,
       );
@@ -198,6 +216,7 @@ describe("reimportMediaHandler source reads", () => {
         ).rejects.toMatchObject({ message: "Failed to read media object" });
         expect(storedKeys).toHaveLength(3);
       } finally {
+        setEventService(undefined);
         fetchSpy.mockRestore();
         dbSpy.mockRestore();
         resetMediaService();

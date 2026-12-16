@@ -12,6 +12,8 @@ import { createMediaService, resetMediaService } from '../../../../media'
 import * as orm from '../../../../orm'
 import { getPlatform } from '../../../../platform'
 import { generatePosterHandler } from './generatePoster'
+import { createEventService, setEventService } from '../../../../events'
+import { builtinEvents } from '../../../../commands/events'
 
 test('generates posters from public and private storage with relative browser URLs', async () => {
   createLogger({ level: 'fatal' })
@@ -84,7 +86,11 @@ test('generates posters from public and private storage with relative browser UR
         create: async () => ({ _id: 'poster-id' }),
         update: async () => ({}),
         findDependencies: async () => [],
+        list: async () => ({ items: [video] }),
       }
+      setEventService(
+        createEventService(database as never, { events: builtinEvents }, undefined, 'inline')
+      )
       const dbSpy = spyOn(orm, 'getMongoService').mockResolvedValue(
         database as unknown as Awaited<ReturnType<typeof orm.getMongoService>>
       )
@@ -113,6 +119,7 @@ test('generates posters from public and private storage with relative browser UR
         ).rejects.toThrow('NOT_FOUND')
         expect(images).toHaveLength(1)
       } finally {
+        setEventService(undefined)
         fetchSpy.mockRestore()
         dbSpy.mockRestore()
         resetMediaService()

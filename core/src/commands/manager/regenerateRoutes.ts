@@ -1,5 +1,5 @@
 import { defineDomainCommand } from "../run";
-import { regenerateAllRoutesMap } from "../../api/utils/routes/updateRoutesMap";
+import { getCommandScope } from '../context'
 import type { RakunRequestContext } from "../../api/context";
 import { checkPermissions } from "../../api/utils/checkPermissions";
 
@@ -11,7 +11,7 @@ const regenerateRoutesHandlerCommand = async ({
   const user = ctx.getUser();
   checkPermissions(user, ["content.Route.updateAny"]);
 
-  await regenerateAllRoutesMap();
+  getCommandScope()!.rebuildRoutes = true;
   return { ok: true };
 };
 

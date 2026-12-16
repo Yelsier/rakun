@@ -33,7 +33,11 @@ completo, no solo las funcionalidades ya disponibles.
   de media y colaboración mediante consumidores durables independientes.
   Migración explícita de identidad de notificaciones, incluidos backups antiguos.
   Hechos seguros de inicio y resultado para backups, migraciones y seguridad.
-  Se mantiene el flujo síncrono sin `eventSystem.enabled`.
+  Sin `eventSystem.enabled`, los mismos eventos y suscripciones se ejecutan en
+  línea: preparación seguida de una cola FIFO por invocación, esperada antes de
+  responder. No hay cadena antigua paralela, transacción, jobs persistentes ni
+  recuperación en este modo; un fallo posterior conserva las escrituras y se
+  propaga después de terminar los consumidores independientes.
 - Uso de la entrega 3: `core/docs/commands.md`. Entregas 4 a 6 y webhooks pendientes.
   Scheduling y calendario del manager no forman parte de esta entrega.
 - Uso y garantías de la entrega 2: `core/docs/events.md`.
@@ -160,6 +164,10 @@ reacciones dejarán de invocarse manualmente desde cada endpoint.
   independiente.
 - Los cambios Yjs sin guardar seguirán perteneciendo al estado de colaboración;
   no emitirán eventos de contenido guardado o publicado.
+- Usar los mismos eventos y suscripciones en ambos modos. Sin persistencia,
+  ejecutar la preparación y después las reacciones acumuladas en orden dentro de
+  la misma llamada. `eventSystem.enabled` activa las garantías transaccionales y
+  la entrega durable, no una segunda implementación del flujo de negocio.
 - Preservar el registro automático de errores API y mutaciones exitosas,
   correlacionándolo con los eventos de dominio. Los errores se registrarán fuera
   de una transacción abortada.

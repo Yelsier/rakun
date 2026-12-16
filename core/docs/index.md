@@ -527,25 +527,31 @@ manager mutation changes a public path. Core sends an authenticated `POST`
 containing `{ path }`; the host adapter is responsible for invalidating its
 page and data caches.
 
-## Durable domain events and tasks
+## Domain events and tasks
 
-Set `eventSystem: { enabled: true, events, subscriptions, tasks }` in bootstrap
-to enable the durable engine. Definitions use `defineEvent`, `defineSubscription`
+Commands always use the event/subscription flow. By default, preparation and
+queued reactions finish inline before the call returns, without persisted jobs
+or rollback. Set `eventSystem: { enabled: true, events, subscriptions, tasks }`
+in bootstrap to enable transactions and durable delivery instead.
+Definitions use `defineEvent`, `defineSubscription`
 and `defineTask` from `@rakun-kit/core/events` (also exported by the main entry).
 Plugins contribute the same registries through `plugin.eventSystem`; initializers
-receive the service as `context.events`. Registration rejects duplicate identities
+receive the service as `context.events` in both modes. Registration rejects duplicate identities
 and incompatible subscription definitions before initialization.
 
-Use `getEventService().transaction(async ({ db, emit, enqueue }) => ...)` to
+In durable mode, use `getEventService().transaction(async ({ db, emit, enqueue }) => ...)` to
 commit sequential business writes, domain events and pending deliveries together.
 Transactional subscribers share that database handle; durable subscribers receive
 independent persisted jobs after commit. `recordEvent()` remains the separate
 audit API. Domain payloads and task results must be explicit plain JSON; include
 identifiers and necessary facts rather than request contexts or whole documents.
 
-MongoDB must support transactions (replica set or compatible cluster). Enabling
-the engine fails initialization on standalone MongoDB. Ordinary bootstrap remains
-available without the opt-in. The executor starts automatically only with a
+Durable mode requires MongoDB transactions (replica set or compatible cluster).
+Enabling it fails initialization on standalone MongoDB. Inline mode works on
+standalone MongoDB. It awaits reactions in an invocation-local FIFO queue; after
+a reaction fails, independent consumers still finish and the call rejects with
+`InlineDeliveryError`, retaining completed writes. It has no recovery after a
+crash. The durable executor starts automatically only with a
 `persistent` platform profile and stops with `shutdownRakun()`. Serverless hosts
 must arrange authenticated external calls to `processPending`; no scheduler
 endpoint is installed by this delivery. See [events.md](events.md) for the full
@@ -555,8 +561,8 @@ Built-in content commands emit versioned events, including bulk writes and
 historical restores. Transactional subscribers prepare routes and slug redirects;
 durable subscribers revalidate the web host, create deduplicated manager
 notifications, publish realtime invalidations and clean obsolete media storage.
-The existing synchronous behavior remains available with the engine disabled.
-Serverless deployments must process pending work for these effects to arrive.
+Inline execution uses those same subscribers. Durable serverless deployments
+must process pending work for these effects to arrive.
 
 Import shared commands such as `createContent`, `updateContent`, `deleteContent`,
 `promoteContentVersion`, `restoreContentVersion`, `assignContentLocales`,

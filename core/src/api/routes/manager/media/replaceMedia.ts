@@ -1,4 +1,4 @@
-import { hasEventService } from "../../../../events";
+import { getEventService, hasEventService, InlineDeliveryError } from "../../../../events";
 import { runDomainCommand } from "../../../../commands/run";
 import { Media } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
@@ -72,6 +72,8 @@ export const commitMediaReplacement = async <T>({
   try {
     updated = await update();
   } catch (error) {
+    // The record already references the new objects if only its reactions failed.
+    if (error instanceof InlineDeliveryError) throw error;
     await removeStorageSafely(
       newStorage,
       "manager.media.replace.new-storage-cleanup",
@@ -79,12 +81,12 @@ export const commitMediaReplacement = async <T>({
     throw error;
   }
 
-  const previousStorageRemoved =
-    !hasEventService() &&
-    (await removeStorageSafely(
-      existingStorage,
-      "manager.media.replace.previous-storage-cleanup",
-    ));
+  const previousStorageRemoved = hasEventService()
+    ? getEventService().mode === 'inline'
+    : await removeStorageSafely(
+        existingStorage,
+        "manager.media.replace.previous-storage-cleanup",
+      );
 
   return { updated, previousStorageRemoved };
 };
@@ -287,7 +289,7 @@ export const replaceMediaHandler = async ({
   }
   const { updated, previousStorageRemoved } = replacement;
   let dependencyCount = 0;
-  let dependenciesRevalidated = !hasEventService();
+  let dependenciesRevalidated = !hasEventService() || getEventService().mode === 'inline';
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => loadMediaRenderDependencies(db, existing._id),

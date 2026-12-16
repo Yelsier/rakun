@@ -1,5 +1,4 @@
 import {
-  getCommandScope,
   mapSequential,
   getCommandDatabase as getMongoService,
 } from "../context";
@@ -17,9 +16,7 @@ import {
 import type { RakunRequestContext } from "../../api/context";
 import type { DeleteInput } from "../../schemas/manager/delete";
 import { checkOwnership } from "../../api/utils/checkOwnership";
-import { deleteMediaStorage } from "../../api/routes/manager/media/deleteMediaStorage";
 import { requireContentType } from "../../api/utils/requireContentType";
-import { checkRevalidatePath } from "../../api/utils/routes/revalidatePath";
 import {
   publishDeletedContentChanges,
   publishLocaleVariantChanges,
@@ -32,8 +29,6 @@ import {
   LOCALE_VARIANT_GROUP_FIELD,
 } from "../../lib/localeVariants";
 import { isRouteableContentType } from "../../lib/routeableContent";
-import { getCollaborationService } from "../../collaboration";
-import { getContentCollaborationRoomId } from "../../api/routes/manager/contentCollaboration";
 
 const deleteHandlerCommand = async ({
   input,
@@ -141,15 +136,7 @@ const deleteHandlerCommand = async ({
     });
   }
 
-  if (contentType.name === Media.name) {
-    const media = await db.get(Media, id);
-    await deleteMediaStorage({
-      mediaItems: [media],
-      traceName: "manager.delete.media",
-    });
-  }
-
-  const localeVariantRemoval = await prepareLocaleVariantRemoval({
+  await prepareLocaleVariantRemoval({
     contentType,
     id,
   });
@@ -207,31 +194,6 @@ const deleteHandlerCommand = async ({
   Logger.addTrace("manager.delete: db delete success", {
     documents: documentIds.length,
   });
-  if (!getCommandScope()) {
-    const collaborationCleanup = await Promise.allSettled(
-      documentIds.map((documentId) =>
-        getCollaborationService().delete(
-          getContentCollaborationRoomId(contentType.name, documentId),
-        ),
-      ),
-    );
-    const collaborationCleanupFailures = collaborationCleanup.filter(
-      (result) => result.status === "rejected",
-    ).length;
-    if (collaborationCleanupFailures > 0) {
-      Logger.warn("Could not remove deleted content collaboration rooms", {
-        contentType: contentType.name,
-        failures: collaborationCleanupFailures,
-      });
-    }
-  }
-  await checkRevalidatePath({
-    contentType: contentType.name,
-    contentTypeId: localeVariantRemoval.revalidateContentTypeId,
-    operation:
-      localeVariantRemoval.revalidateContentTypeId === id ? "delete" : "update",
-  });
-
   publishDeletedContentChanges(contentType.name, documentIds);
   if (current) {
     publishLocaleVariantChanges(contentType.name);

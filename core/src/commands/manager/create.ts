@@ -8,7 +8,6 @@ import type { RakunRequestContext } from "../../api/context";
 import type { CreateInput } from "../../schemas/manager/create";
 import { checkPermissions } from "../../api/utils/checkPermissions";
 import { requireContentType } from "../../api/utils/requireContentType";
-import { checkRevalidatePath } from "../../api/utils/routes/revalidatePath";
 import { getContentPermission } from "../../lib/Permissions";
 import { sanitizeManagerOutput } from "../../api/utils/sanitizeManagerOutput";
 import { forbidContentTemplateAccess } from "../../api/routes/manager/template";
@@ -58,12 +57,6 @@ const createHandlerCommand = async ({
     await initializePrimaryLocaleVariantAssignments({
       contentType,
       document: created,
-    });
-
-    await checkRevalidatePath({
-      contentType: contentType.name,
-      contentTypeId: created._id,
-      operation: "create",
     });
 
     return sanitizeManagerOutput(created, contentType);
