@@ -121,6 +121,55 @@ for service-to-service traffic rather than its public TCP proxy URL.
 
 Do not import React, Next, Express or Vite into core configuration modules.
 
+## ORM transactions
+
+`getMongoService()` returns a `DBService` with the portable
+`transaction(async tx => ...)` API. Import `DBService`, `DBTransaction`,
+`DBTransactionErrorCode` and `DbErrorTransaction` from `@rakun-kit/core`.
+
+```ts
+const db = await getMongoService()
+const id = await db.transaction(async (tx) => {
+  const article = await tx.create(Article, {
+    _type: 'Article',
+    title: 'Hello',
+    slug: 'hello',
+  })
+  await tx.update(Article, article._id, { title: 'Ready' })
+  return article._id
+})
+```
+
+- Use only the supplied `tx` for participating operations and pass it to domain
+  helpers. Calling the root service from inside the callback is rejected.
+- CRUD, queries, dependency checks and `tx.versions` share the transaction.
+  History snapshots, pruning and ORM writes performed by hooks through
+  `context.db` commit or roll back together. The normal per-operation versioning
+  semantics still apply; bulk updates do not acquire individual history entries.
+- Await every operation sequentially. Nested transactions, parallel operations,
+  raw database access, backups and migrations are unavailable in this scope.
+  `context.rawDB` cannot be used from transactional hooks.
+- Any failed scoped operation makes the transaction rollback-only, even if its
+  error is caught. The handle expires at callback completion, commit, rollback or
+  retry; do not retain it or start unawaited work.
+- Mongo uses snapshot reads, primary routing, majority commit acknowledgement
+  and driver retries. The callback and hooks can repeat. External side effects
+  belong after the returned promise resolves; unrelated services such as mail,
+  realtime and `recordEvent()` do not join the transaction automatically.
+- Mongo requires a replica set or sharded cluster. A standalone deployment fails
+  with `DbErrorTransaction` (`code: 'unsupported'`) before invoking the callback.
+  Nontransactional operations continue to work on standalone deployments.
+
+This adds a transaction contract for future persistence implementations; it does
+not provide a SQL adapter or the planned durable event/task system. API error and
+mutation tracing retains its existing persistent audit coverage; transaction
+coordination does not create an additional business event by itself.
+
+Set `RAKUN_TEST_MONGO_URI` to a disposable replica set to run the real transaction
+integration tests. Existing Mongo suites use the same host override with their
+own `cms_test*` database names. Without that variable, the new replica-set tests
+are explicitly skipped and ordinary suites retain their existing local defaults.
+
 ## Runtime platform
 
 Core domain code consumes a resolved `Platform` instead of importing runtime

@@ -1,3 +1,4 @@
+import { mongoTestUri } from '../../../../test-utils/mongo'
 import { Db } from "mongodb";
 import {
   beforeAll,
@@ -39,7 +40,7 @@ import { setDefaultLanguageHandler } from "../../routes/manager/setDefaultLangua
 import type { DBService } from "../../../orm/dbService";
 
 const mongoConfig = {
-  MONGO_URI: "mongodb://localhost:27017/cms_test_routes",
+  MONGO_URI: mongoTestUri('cms_test_routes'),
   ENVIRONMENT: "test" as const,
 };
 

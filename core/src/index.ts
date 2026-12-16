@@ -443,7 +443,13 @@ export {
   createMongoService,
   getMongoService,
 } from "./orm";
-export type { DBMutationOptions, DBService } from "./orm/dbService";
+export type {
+  DBMutationOptions,
+  DBService,
+  DBTransaction,
+  DBTransactionErrorCode,
+} from "./orm/dbService";
+export { DbErrorTransaction } from "./orm/dbService";
 export type { MongoConfig } from "./orm/database";
 export {
   default as ContentType,

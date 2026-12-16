@@ -1,4 +1,5 @@
 import type { Db, Document } from 'mongodb'
+import type { MongoOperationContext } from './mongoContext'
 
 import { ContentVersion, ManagerUser } from '../internal-content-types'
 import type ContentType from '../lib/ContentType'
@@ -127,7 +128,11 @@ type ActorInfo = {
   avatar?: ContentVersionRecord['actorAvatar']
 }
 
-const loadActorInfo = async (db: Db, actorIds: readonly (string | undefined)[]) => {
+const loadActorInfo = async (
+  db: Db,
+  actorIds: readonly (string | undefined)[],
+  context?: MongoOperationContext
+) => {
   const { ObjectId } = getMongoDB()
   const ids = Array.from(
     new Set(actorIds.filter((actorId): actorId is string => !!actorId))
@@ -139,7 +144,7 @@ const loadActorInfo = async (db: Db, actorIds: readonly (string | undefined)[]) 
 
   const users = await db
     .collection(ManagerUser.name)
-    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, context)
     .project({
       user: 1,
       email: 1,
@@ -185,10 +190,15 @@ const loadActorInfo = async (db: Db, actorIds: readonly (string | undefined)[]) 
   )
 }
 
-const enrichVersionRecords = async (db: Db, records: ContentVersionRecord[]) => {
+const enrichVersionRecords = async (
+  db: Db,
+  records: ContentVersionRecord[],
+  context?: MongoOperationContext
+) => {
   const actorInfo = await loadActorInfo(
     db,
-    records.map((record) => record.actorId)
+    records.map((record) => record.actorId),
+    context
   )
 
   return records.map((record) => {
@@ -198,8 +208,11 @@ const enrichVersionRecords = async (db: Db, records: ContentVersionRecord[]) => 
   })
 }
 
-const enrichVersionRecord = async (db: Db, record: ContentVersionRecord | null) =>
-  record ? (await enrichVersionRecords(db, [record]))[0] : null
+const enrichVersionRecord = async (
+  db: Db,
+  record: ContentVersionRecord | null,
+  context?: MongoOperationContext
+) => (record ? (await enrichVersionRecords(db, [record], context))[0] : null)
 
 const getDocumentId = (before: Document | null, after: Document | null) => {
   const id = after?._id ?? before?._id
@@ -214,7 +227,12 @@ const getDocumentId = (before: Document | null, after: Document | null) => {
 const getMaxVersions = (contentType: VersionedContentType) =>
   typeof contentType.versioning === 'object' ? contentType.versioning.maxVersions : undefined
 
-const pruneVersions = async (db: Db, contentType: VersionedContentType, documentId: string) => {
+const pruneVersions = async (
+  db: Db,
+  contentType: VersionedContentType,
+  documentId: string,
+  context?: MongoOperationContext
+) => {
   const maxVersions = getMaxVersions(contentType)
 
   if (!maxVersions || maxVersions < 1) return
@@ -227,7 +245,7 @@ const pruneVersions = async (db: Db, contentType: VersionedContentType, document
 
   const oldVersions = await db
     .collection(VERSIONS)
-    .find({ contentType: contentType.name, documentId })
+    .find({ contentType: contentType.name, documentId }, context)
     .sort({ revision: -1 })
     .skip(maxVersions)
     .project({ _id: 1 })
@@ -242,9 +260,12 @@ const pruneVersions = async (db: Db, contentType: VersionedContentType, document
     return
   }
 
-  await db.collection(VERSIONS).deleteMany({
-    _id: { $in: oldVersions.map((version) => version._id) },
-  })
+  await db.collection(VERSIONS).deleteMany(
+    {
+      _id: { $in: oldVersions.map((version) => version._id) },
+    },
+    context
+  )
   Logger.addTrace('versions.prune: deleted old versions', {
     contentType: contentType.name,
     documentId,
@@ -255,7 +276,8 @@ const pruneVersions = async (db: Db, contentType: VersionedContentType, document
 export const recordContentVersion = async (
   db: Db,
   contentType: VersionedContentType,
-  options: VersionRecordOptions
+  options: VersionRecordOptions,
+  context?: MongoOperationContext
 ): Promise<ContentVersionRecord> => {
   const before = toSnapshot(options.before)
   const after = toSnapshot(options.after)
@@ -277,20 +299,23 @@ export const recordContentVersion = async (
     hasSnapshot: !!snapshot,
   })
 
-  const insert = await db.collection(VERSIONS).insertOne({
-    contentType: contentType.name,
-    documentId,
-    revision,
-    operation: options.operation,
-    ...(options.actorId !== undefined ? { actorId: options.actorId } : {}),
-    ...(options.reason !== undefined ? { reason: options.reason } : {}),
-    changedAt: new Date(),
-    ...(typeof contentType.schemaVersion === 'number'
-      ? { schemaVersion: contentType.schemaVersion }
-      : {}),
-    diff,
-    snapshot,
-  })
+  const insert = await db.collection(VERSIONS).insertOne(
+    {
+      contentType: contentType.name,
+      documentId,
+      revision,
+      operation: options.operation,
+      ...(options.actorId !== undefined ? { actorId: options.actorId } : {}),
+      ...(options.reason !== undefined ? { reason: options.reason } : {}),
+      changedAt: new Date(),
+      ...(typeof contentType.schemaVersion === 'number'
+        ? { schemaVersion: contentType.schemaVersion }
+        : {}),
+      diff,
+      snapshot,
+    },
+    context
+  )
   Logger.addTrace('versions.record: inserted', {
     versionId: insert.insertedId.toString(),
     contentType: contentType.name,
@@ -298,9 +323,9 @@ export const recordContentVersion = async (
     revision,
   })
 
-  await pruneVersions(db, contentType, documentId)
+  await pruneVersions(db, contentType, documentId, context)
 
-  const version = await db.collection(VERSIONS).findOne({ _id: insert.insertedId })
+  const version = await db.collection(VERSIONS).findOne({ _id: insert.insertedId }, context)
 
   if (!version) {
     Logger.addTrace('versions.record: inserted version reload failed', {
@@ -316,10 +341,13 @@ export const recordContentVersion = async (
     throw new Error('Content version was created but could not be loaded')
   }
 
-  return (await enrichVersionRecord(db, record)) ?? record
+  return (await enrichVersionRecord(db, record, context)) ?? record
 }
 
-export const createMongoVersionAdapter = (db: Db): VersionAdapter => {
+export const createMongoVersionAdapter = (
+  db: Db,
+  context?: MongoOperationContext
+): VersionAdapter => {
   const list = async (input: VersionListInput): Promise<ContentVersionRecord[]> => {
     Logger.addTrace('versions.list: start', {
       contentType: input.contentType,
@@ -329,16 +357,19 @@ export const createMongoVersionAdapter = (db: Db): VersionAdapter => {
     const versions = (
       await db
         .collection(VERSIONS)
-        .find({
-          contentType: input.contentType,
-          documentId: input.documentId,
-        })
+        .find(
+          {
+            contentType: input.contentType,
+            documentId: input.documentId,
+          },
+          context
+        )
         .sort({ revision: -1 })
         .toArray()
     )
       .map(toContentVersionRecord)
       .filter((version): version is ContentVersionRecord => !!version)
-    const enrichedVersions = await enrichVersionRecords(db, versions)
+    const enrichedVersions = await enrichVersionRecords(db, versions, context)
     Logger.addTrace('versions.list: loaded', {
       contentType: input.contentType,
       documentId: input.documentId,
@@ -351,7 +382,10 @@ export const createMongoVersionAdapter = (db: Db): VersionAdapter => {
     Logger.addTrace('versions.get: start', { versionId })
     const version = await enrichVersionRecord(
       db,
-      toContentVersionRecord(await db.collection(VERSIONS).findOne({ _id: parseId(versionId) }))
+      toContentVersionRecord(
+        await db.collection(VERSIONS).findOne({ _id: parseId(versionId) }, context)
+      ),
+      context
     )
     Logger.addTrace('versions.get: loaded', {
       versionId,
@@ -396,7 +430,7 @@ export const createMongoVersionAdapter = (db: Db): VersionAdapter => {
     }
     const collection = db.collection(version.contentType)
     const id = parseId(version.documentId)
-    const before = await collection.findOne({ _id: id })
+    const before = await collection.findOne({ _id: id }, context)
     const nextRevision = Number(before?._revision ?? version.revision) + 1
     Logger.addTrace('versions.restore: source loaded', {
       versionId: input.versionId,
@@ -419,10 +453,10 @@ export const createMongoVersionAdapter = (db: Db): VersionAdapter => {
     const result = await collection.findOneAndReplace(
       { _id: id },
       transformStringToObjectIds(restored),
-      { upsert: true, returnDocument: 'after' }
+      { ...context, upsert: true, returnDocument: 'after' }
     )
 
-    const restoredDocument = result ?? (await collection.findOne({ _id: id }))
+    const restoredDocument = result ?? (await collection.findOne({ _id: id }, context))
 
     if (!restoredDocument) {
       Logger.addTrace('versions.restore: restored document reload failed', {
@@ -433,14 +467,19 @@ export const createMongoVersionAdapter = (db: Db): VersionAdapter => {
       throw new Error(`Failed to restore version: ${input.versionId}`)
     }
 
-    await recordContentVersion(db, contentType, {
-      operation: 'restore',
-      actorId: input.actorId,
-      reason: input.reason,
-      before,
-      after: restoredDocument,
-      revision: nextRevision,
-    })
+    await recordContentVersion(
+      db,
+      contentType,
+      {
+        operation: 'restore',
+        actorId: input.actorId,
+        reason: input.reason,
+        before,
+        after: restoredDocument,
+        revision: nextRevision,
+      },
+      context
+    )
     Logger.addTrace('versions.restore: completed', {
       versionId: input.versionId,
       contentType: version.contentType,

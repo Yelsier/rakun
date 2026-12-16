@@ -956,6 +956,61 @@ Operations:
 - `upsert(contentType, filter, data)`
 - `getAll(contentType, query?)`
 
+### Transactions
+
+Use the portable `DBService.transaction` contract to commit ORM operations as a
+unit. Only operations performed through the callback's `DBTransaction` handle
+participate:
+
+```ts
+const postId = await db.transaction(async (tx) => {
+  const post = await tx.create(Post, {
+    _type: 'Post',
+    title: 'Hello',
+    slug: 'hello',
+  })
+  await tx.update(Post, post._id, { title: 'Ready to publish' })
+  return post._id
+})
+```
+
+The result is returned after commit. If the callback or an ORM operation fails,
+all participating writes roll back, including version snapshots and pruning.
+Catching a failed ORM operation inside the callback does not make the transaction
+committable. Reads through `tx` see its uncommitted writes. Separate transactions
+can execute concurrently; operations within one transaction must be awaited
+sequentially, including operations performed by hooks.
+
+`DBTransaction` exposes CRUD, queries, dependency lookup and `versions`. It omits
+`rawDB`, backups, migrations and nested `transaction`. The handle expires when its
+callback finishes, including on a driver retry. Using the root `db` from inside
+its transaction callback is rejected: pass `tx` to helpers instead. Content hooks
+receive that same scoped service as `context.db`; their raw database access is
+unavailable in this scope.
+
+The Mongo implementation uses the driver's transaction retries with snapshot
+reads, primary routing and majority commit acknowledgement. The callback and its
+hooks can run more than once. Keep them limited to participating database work;
+send mail, perform HTTP requests, publish realtime signals and perform other
+external effects after `transaction()` resolves. Other services such as
+`recordEvent()` are not automatically enlisted in the ORM transaction. Transaction
+coordination itself does not emit a business audit event; existing API tracing
+continues to record operation outcomes outside the transaction.
+
+MongoDB transactions require a replica set or sharded cluster. A standalone
+deployment rejects `transaction()` with `DbErrorTransaction`, code `unsupported`,
+before executing the callback. Ordinary ORM operations remain available on a
+standalone deployment. The error class and the `DBTransaction` and
+`DBTransactionErrorCode` types are exported from `@rakun-kit/core`; no Mongo
+session type is part of the portable API. Misuse errors distinguish closed
+handles, nesting, parallel or unawaited operations, and unsupported operations.
+
+For integration tests, point `RAKUN_TEST_MONGO_URI` at a disposable replica set and
+run `bun run --filter @rakun-kit/core test`. The test suites replace the URI's
+database with dedicated `cms_test*` names. Transaction integration tests are
+skipped without this variable; lifecycle unit tests always run. The tests do not
+configure or convert an existing MongoDB server.
+
 Connection:
 
 - `createMongoConnection(config)`: stores config.

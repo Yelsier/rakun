@@ -1,3 +1,4 @@
+import { mongoTestUri } from '../../../../test-utils/mongo'
 import { Db } from "mongodb";
 import { beforeAll, afterAll, it, expect, describe } from "bun:test";
 import { Language } from "../../../internal-content-types";
@@ -13,7 +14,7 @@ import {
 import { populateRelations } from "./populateRelations";
 
 const mongoConfig = {
-  MONGO_URI: "mongodb://localhost:27017/cms_test_populates",
+  MONGO_URI: mongoTestUri('cms_test_populates'),
   ENVIRONMENT: "test" as const,
 };
 

@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import { checkFailureCase, DbErrorNotFound } from "../dbService";
 import { parseId } from "../utils/parseId";
@@ -8,7 +9,7 @@ import { DBOutput, FieldsQuery } from "../../lib/types";
 import { Id } from "../../lib/utils/id";
 
 export const getHandler =
-  (db: Db) =>
+  (db: Db, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     id: Id,
@@ -19,7 +20,9 @@ export const getHandler =
     const document = transformObjectIdsToStrings(
       await db
         .collection(contentType.name)
-        .findOne<DBOutput<T>>({ _id: parseId(id) }, { projection: fields }),
+        .findOne<
+          DBOutput<T>
+        >({ _id: parseId(id) }, { ...context, projection: fields }),
     );
 
     if (!document) {

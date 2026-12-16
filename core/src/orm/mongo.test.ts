@@ -1,3 +1,4 @@
+import { mongoTestUri } from '../../test-utils/mongo'
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import type { Db } from "mongodb";
 
@@ -14,7 +15,7 @@ import { DataInput } from "../lib/types";
 
 let dbService: DBService;
 const mongoConfig = {
-  MONGO_URI: "mongodb://localhost:27017/cms_test",
+  MONGO_URI: mongoTestUri('cms_test'),
   ENVIRONMENT: "test" as const,
 };
 

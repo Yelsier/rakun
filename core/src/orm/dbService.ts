@@ -18,7 +18,8 @@ type DbErrorTag =
   | "DbErrorNotFound"
   | "DbErrorInvalidData"
   | "DbErrorSimulatedFailure"
-  | "DbErrorConflict";
+  | "DbErrorConflict"
+  | "DbErrorTransaction";
 
 export class DbError extends Error {
   _tag: DbErrorTag = "DbError";
@@ -85,6 +86,24 @@ export class DbErrorSimulatedFailure extends DbError {
   }
 }
 
+export type DBTransactionErrorCode =
+  | "unsupported"
+  | "closed"
+  | "nested"
+  | "parallel-operation"
+  | "unsupported-operation"
+  | "unawaited-operation";
+
+export class DbErrorTransaction extends DbError {
+  constructor(
+    public readonly code: DBTransactionErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this._tag = "DbErrorTransaction";
+  }
+}
+
 export type SimulatedFailureDatabaseCaseLiterals =
   | "ConnectionFailed"
   | "CreationError"
@@ -115,6 +134,8 @@ export function checkFailureCase(
 }
 
 export interface DBService {
+  /** Run sequential ORM operations atomically. The callback may be retried. */
+  transaction: <T>(callback: (tx: DBTransaction) => Promise<T>) => Promise<T>;
   rawDB: unknown;
   backups: BackupAdapter;
   migrations: MigrationAdapter;
@@ -171,6 +192,12 @@ export interface DBService {
     query?: GetAllInput<T>,
   ) => Promise<DBOutput<T>[]>;
 }
+
+/** Operations bound to one transaction; the handle expires with its callback. */
+export type DBTransaction = Omit<
+  DBService,
+  "rawDB" | "backups" | "migrations" | "transaction"
+>;
 
 export type DBMutationOptions = {
   actorId?: string;

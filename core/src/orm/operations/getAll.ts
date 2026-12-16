@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import { checkFailureCase } from "../dbService";
 import { transformObjectIdsToStrings } from "../utils/transformObjectIdsToStrings";
@@ -6,7 +7,7 @@ import ContentType from "../../lib/ContentType";
 import { DBOutput, GetAllInput } from "../../lib/types";
 
 export const getAllHandler =
-  (db: Db) =>
+  (db: Db, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     query?: GetAllInput<T>,
@@ -28,7 +29,7 @@ export const getAllHandler =
     return transformObjectIdsToStrings(
       await db
         .collection(contentType.name)
-        .find<DBOutput<T>>({}, optionsQuery)
+        .find<DBOutput<T>>({}, { ...optionsQuery, ...context })
         .toArray(),
     ) as DBOutput<T>[];
   };
