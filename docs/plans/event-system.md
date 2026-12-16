@@ -1,8 +1,8 @@
 # Rakun: transacciones, eventos, tareas y programaciones
 
-Plan acordado durante el grilling. Las entregas 1, 2, 3, 4 y 5 están implementadas;
-las demás entregas permanecen planificadas. Este documento describe el objetivo
-completo, no solo las funcionalidades ya disponibles.
+Plan acordado durante el grilling. Las entregas 1, 2, 3, 4, 5 y 6 están implementadas;
+los webhooks y los límites de backups pendientes se describen más abajo. Este
+documento describe el objetivo completo, no solo las funcionalidades ya disponibles.
 
 ## Estado de implementación
 
@@ -38,7 +38,8 @@ completo, no solo las funcionalidades ya disponibles.
   responder. No hay cadena antigua paralela, transacción, jobs persistentes ni
   recuperación en este modo; un fallo posterior conserva las escrituras y se
   propaga después de terminar los consumidores independientes.
-- Uso de la entrega 3: `core/docs/commands.md`. Entrega 6 y webhooks pendientes.
+- Uso de la entrega 3: `core/docs/commands.md`. Webhooks pendientes; la entrega 6
+  se detalla más abajo.
   Scheduling y calendario del manager no forman parte de esta entrega.
 - Uso y garantías de la entrega 2: `core/docs/events.md`.
 - Verificación de la entrega 2: 24 pruebas nuevas correctas (22 contra un replica
@@ -59,7 +60,7 @@ completo, no solo las funcionalidades ya disponibles.
   y backup idempotente por trabajo en worker persistente. Ventanas vinculadas,
   permisos/aprobación vigentes y recibos transaccionales para recuperar comandos
   editoriales sin repetirlos. Confirmación `keep`/`cancel` al guardar contenido
-  programado; el diálogo del manager corresponde a la entrega 6.
+  programado; el diálogo del manager está disponible desde la entrega 6.
 - Uso de la entrega 4: `core/docs/schedules.md`. La coordinación global de
   restauraciones con workers y el respaldo de definiciones de programación siguen
   pendientes; los backups actuales conservan su política de snapshots de contenido.
@@ -82,6 +83,29 @@ completo, no solo las funcionalidades ya disponibles.
   set temporal); 99 pruebas de regresión de core, 33 de Next, 7 de Express y una
   del ejecutor Bun correctas. Pruebas de tipos y build completo del monorepo
   correctos. No se ha repetido la suite completa de core en esta entrega.
+
+- Entrega 6 completada: página de Programaciones con calendario mensual y
+  timeline/agenda, previsiones de cron calculadas en servidor y ejecuciones reales
+  con zona, fechas, retraso, intentos, omisiones y resultados seguros. Filtros,
+  páginas acotadas explícitas y navegación a contenido, trabajo y auditoría.
+- Operaciones compartidas para consultar, crear/editar acciones integradas, pausar,
+  reanudar, cancelar pendientes y reintentar fallos; permisos específicos de
+  programaciones y trabajos además de los permisos sobre los recursos. Las tareas
+  personalizadas se muestran sin exponer sus inputs privados ni permitir su
+  creación/reemplazo desde los formularios integrados.
+- Programación desde el editor y confirmación de mantener/cancelar fechas al
+  guardar contenido normal o colaborativo y restaurar versiones. Ventanas
+  vinculadas con correlación común; los cambios de sus fechas requieren cancelar
+  ambas acciones y crear una nueva pareja. Inglés y español actualizados.
+- Uso de la entrega 6: `core/docs/schedules.md` y `manager-react/docs/index.md`.
+- Verificación de la entrega 6: 20 pruebas nuevas correctas (18 contra un replica
+  set temporal), 95 casos distintos de eventos/comandos/scheduling/manager
+  verificados entre las ejecuciones, pruebas de tipos y build completo correctos.
+  Playwright sobre un host aislado con fixtures: calendario, agenda, formularios,
+  reintentos, enlaces con basePath, confirmación keep/cancel/dismiss, estados de
+  vacío/error/permisos, 360 px y tema oscuro. Axe sin infracciones en la pantalla
+  comprobada. La prueba visual usa datos simulados; los contratos y permisos se
+  verifican además contra Mongo real. No se repitió la suite completa de core.
 
 ## Resumen
 

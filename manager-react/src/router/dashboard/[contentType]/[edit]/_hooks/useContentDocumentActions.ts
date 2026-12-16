@@ -1,3 +1,4 @@
+import { withScheduleConfirmation } from '../../../schedules/saveConfirmation'
 import { useQueryClient } from '@tanstack/react-query'
 import type {
   EncodedContentType,
@@ -401,32 +402,37 @@ export const useContentDocumentActions = ({
       return
     }
 
-    const result = collaboration
-      ? await (async () => {
-          await collaboration.flush()
-          const saved = await collaborationSaveMutation.mutateAsync({
-            contentType: contentTypeName,
-            documentId: contentTypeId,
-          })
-          const savedRevision =
-            saved.document &&
-            typeof saved.document === 'object' &&
-            '_revision' in saved.document &&
-            (typeof saved.document._revision === 'string' ||
-              typeof saved.document._revision === 'number')
-              ? saved.document._revision
-              : undefined
-          collaboration.setSavedStateVector(
-            saved.savedStateVector,
-            savedRevision,
-          )
-          return saved.document
-        })()
-      : await updateMutation.mutateAsync({
-          contentType: contentTypeName,
-          id: contentTypeId,
-          data,
-        })
+    const confirmation = await withScheduleConfirmation(
+      async (scheduleDecision) =>
+        collaboration
+          ? await (async () => {
+              await collaboration.flush()
+              const saved = await collaborationSaveMutation.mutateAsync({
+                scheduleDecision,
+                contentType: contentTypeName,
+                documentId: contentTypeId,
+              })
+              const savedRevision =
+                saved.document &&
+                typeof saved.document === 'object' &&
+                '_revision' in saved.document &&
+                (typeof saved.document._revision === 'string' ||
+                  typeof saved.document._revision === 'number')
+                  ? saved.document._revision
+                  : undefined
+              collaboration.setSavedStateVector(saved.savedStateVector, savedRevision)
+              return saved.document
+            })()
+          : await updateMutation.mutateAsync({
+              scheduleDecision,
+              contentType: contentTypeName,
+              id: contentTypeId,
+              data,
+            }),
+      t
+    )
+    if (!confirmation.saved) return
+    const result = confirmation.value
 
     if (result && typeof result === 'object' && '_id' in result) {
       navigation.push?.({
@@ -504,14 +510,20 @@ export const useContentDocumentActions = ({
 
     const restoredVisibility = visibilityBeforeTrash
 
-    await updateMutation.mutateAsync({
-      contentType: contentTypeName,
-      id: contentTypeId,
-      data: {
-        _trashed: false,
-        _visibility: restoredVisibility,
-      },
-    })
+    const confirmation = await withScheduleConfirmation(
+      (scheduleDecision) =>
+        updateMutation.mutateAsync({
+          scheduleDecision,
+          contentType: contentTypeName,
+          id: contentTypeId,
+          data: {
+            _trashed: false,
+            _visibility: restoredVisibility,
+          },
+        }),
+      t
+    )
+    if (!confirmation.saved) return
     setVisibility(restoredVisibility)
     await invalidateContentListQueries()
     await onAfterRestore?.()

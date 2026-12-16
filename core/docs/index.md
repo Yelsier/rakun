@@ -587,8 +587,11 @@ withdrawal helpers from the main entry. Editorial tasks resolve current permissi
 and approval, use saved content and guard withdrawal against reassigned variants.
 Saving scheduled content requires `scheduleDecision: 'keep' | 'cancel'`; backups
 deduplicate by job and require a persistent worker. See [schedules.md](schedules.md)
-for contracts, examples, recovery and current boundaries. Adapter endpoints and the
-manager calendar/confirmation dialog remain planned.
+for contracts, examples, recovery and manager operations. The manager's
+`/schedules` calendar/agenda includes forecasts, real jobs, resource filters,
+integrated-action forms and save confirmation. Assign the independent
+`system.schedules.read/manage` and `system.jobs.read/manage` permissions in addition
+to resource permissions. Configure adapter execution with [execution.md](execution.md).
 
 ## Custom operations
 

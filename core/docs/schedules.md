@@ -9,8 +9,8 @@ reinterpretation of a one-off UTC instant.
 After initialization, `getEventService().schedules` manages schedules for registered
 task definitions. Applications and plugins use the existing `eventSystem.tasks`
 registry. These are trusted server APIs; callers own authorization for schedule
-management. Manager operations, permissions and screens belong to the manager
-scheduling delivery.
+management. The manager provides authenticated operations, calendar/agenda and
+integrated-action forms as described below.
 
 ```ts
 import { getEventService, defineTask } from '@rakun-kit/core/events'
@@ -180,8 +180,75 @@ Trusted bulk commands can use
 `runDomainCommand(ctx, callback, { scheduleDecision: 'keep' | 'cancel' })`.
 Ordinary ORM writes remain low-level and do not enforce this workflow. A separate
 content variant can prepare independent material without editing the scheduled one.
-The manager confirmation dialog is part of the later manager scheduling delivery;
-until then a custom caller must provide this explicit decision.
+The manager asks for this decision when saving ordinary or collaborative content
+and when restoring historical versions. Closing the dialog leaves the content
+unsaved. Custom callers must supply the decision explicitly after confirmation.
+
+## Manager operations and permissions
+
+The built-in `/schedules` manager route shows a monthly calendar and timeline/agenda,
+including future cron occurrences computed by the same server-side timezone/DST
+rules as the executor. Forecasts are distinct from persisted jobs. Details show the
+planned instant, timezone, actual start/end, delay, attempts, safe result and omission
+or error code. Links open the content, job and correlated audit log. Job timezones
+are captured at materialization; older jobs fall back to their schedule or UTC.
+
+The transport-neutral manager clients expose these shared Zod contracts:
+
+| Operation | Purpose | Required permission |
+| --- | --- | --- |
+| `manager.schedules.list` | Definitions and unmaterialized forecasts | `system.schedules.read` |
+| `manager.schedules.save` | Create/replace integrated publication, withdrawal or backup | `system.schedules.manage` |
+| `manager.schedules.change` | Revision-checked pause, resume or cancellation | `system.schedules.manage` |
+| `manager.jobs.list` | Real executions and shared executor health | `system.jobs.read` |
+| `manager.jobs.change` | Cancel a pending job or retry a failed one | `system.jobs.manage` |
+
+These permissions are additional to the affected content's read/update/ownership
+permissions; backup operations also require `content.Backup.readAny` or
+`content.Backup.updateAny`. Read lists omit inaccessible resources. Private
+authentication content types remain inaccessible. Application-defined resources
+without a registered content type rely on the system permissions and the task's
+server-defined authorization. The executor continues to resolve the original
+actor's current resource permissions and approval at execution time.
+
+`schedules.list` requires an ordered `from`/`to` range of at most 93 days and accepts
+resource, task type, schedule state and `afterId` filters. It scans at most 50
+definitions per page, returns `nextCursor` (pass it as `afterId`), and forecasts at
+most 100 occurrences per definition / 500 per page, with `forecastTruncated`.
+Definitions themselves are retained even when they have no occurrence in the
+range. Use the independent schedule/job page controls or narrower filters; the UI
+explicitly marks partial views. Paused definitions produce no active forecast.
+`jobs.list` accepts resource, task type, states, schedule ID, job ID and date bounds,
+with a stable `{ at, id }` cursor across equal planned instants (50 scanned jobs per
+page). A page may be empty after authorization filtering and still have a cursor.
+Trusted repositories expose the equivalent `JobQuery.before` and
+`ScheduleQuery.type` filters. A job ID lookup ignores the other list filters.
+
+`schedules.save` takes an action (`publish`, `withdraw`, `backup`), trigger, optional
+timezone, timing and overlap; editorial actions take a target containing
+`contentType`, `documentId` and optional `routeKey`/`languageCodes`; backups take
+optional `contentTypes`. Replacement requires both `id` and `revision`. A new
+one-off publication can include `withdrawAt` to create a linked window. Independent
+withdrawal replacement captures current assignment identities again. Linked
+windows must be cancelled and recreated to change their dates; both schedules are
+visible and share a correlation ID. Cancelling one definition does not cancel its
+partner. Cancel both when abandoning the entire window.
+
+Custom tasks and their schedules are visible and their lifecycle is manageable,
+but their definitions/inputs remain server-configured. Manager responses never
+include arbitrary task inputs, captured withdrawal tokens, lease owners or event
+payloads. Custom task results must follow the existing safe JSON result contract.
+Every mutation retains automatic success audit and every API error retains
+persistent failure audit. Task/schedule transitions also retain the durable audit
+outbox; these are distinct from diagnostic logging.
+
+The content editor offers scheduling for saved content, prefilled with its current
+route and language. Actions always use saved content; creating a schedule does not
+save unsaved collaborative edits. Form dates represent the browser's local zone
+and are transmitted with an explicit UTC offset; the IANA field determines cron
+wall-clock recurrence. Calendar/agenda use the browser zone and details show the
+schedule zone. Backups still require a persistent worker. No scheduler is installed
+by opening the manager; configure an adapter trigger as in [execution.md](execution.md).
 
 ## Scheduled backups
 

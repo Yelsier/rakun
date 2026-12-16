@@ -328,7 +328,16 @@ Layout module labels follow `layoutModule.<layoutKey>`. For example, the
 `header` slot automatically resolves `layoutModule.header` in its tab and
 configuration panel.
 
-## Event Logs
+## Schedules
+
+The sidebar's **Schedules** screen includes a monthly calendar, agenda, future
+occurrences, real job details, resource/action/state/date filters and correlated
+audit links. Editors can schedule publication/withdrawal from saved content;
+saving scheduled changes asks whether to keep dates or cancel pending schedules.
+Built-in forms also manage recurring backups (which need a persistent worker).
+Assign `system.schedules.read/manage` and `system.jobs.read/manage` independently,
+in addition to resource permissions. See the [manager manual](docs/index.md) and
+the core [scheduling manual](../core/docs/schedules.md) for setup and limits.
 
 Settings → Logs displays the persistent Rakun event stream through the native
 `manager.logs.list` operation. The screen supports filters, cursor pagination,

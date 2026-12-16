@@ -93,6 +93,11 @@ const ManagerMediaLibraryScreen = lazy(() =>
     default: module.ManagerMediaLibraryScreen,
   })),
 );
+const ManagerSchedulesScreen = lazy(() =>
+  import('../dashboard/schedules').then((module) => ({
+    default: module.ManagerSchedulesScreen,
+  })),
+)
 const ManagerSeoScreen = lazy(() =>
   import('../dashboard/seo').then((module) => ({
     default: module.ManagerSeoScreen,
@@ -301,19 +306,38 @@ export const managerRouteDefinitions = [
     render: () => <ManagerApiRoutesScreen />,
   }),
   defineManagerRoute({
+    kind: 'schedules',
+    path: '/schedules',
+    layout: 'dashboard',
+    parse: ({ searchParams }) => ({
+      kind: 'schedules',
+      jobId: getSearchParam(searchParams, 'jobId'),
+      resourceType: getSearchParam(searchParams, 'resourceType'),
+      resourceId: getSearchParam(searchParams, 'resourceId'),
+    }),
+    render: (route) => (
+      <ManagerSchedulesScreen
+        key={`${route.jobId}-${route.resourceType}-${route.resourceId}`}
+        jobId={route.jobId}
+        resourceType={route.resourceType}
+        resourceId={route.resourceId}
+      />
+    ),
+  }),
+  defineManagerRoute({
     kind: "debugging-logs",
     path: "/debugging/logs",
     layout: "dashboard",
-    parse: () => ({ kind: "debugging-logs" }),
-    render: () => <ManagerSettingsLogsScreen />,
+    parse: ({ searchParams }) => ({ kind: "debugging-logs", correlationId: getSearchParam(searchParams, "correlationId") }),
+    render: (route) => <ManagerSettingsLogsScreen key={route.correlationId} correlationId={route.correlationId} />,
   }),
   // Legacy alias for bookmarks
   defineManagerRoute({
     kind: "debugging-logs",
     path: "/settings/logs",
     layout: "dashboard",
-    parse: () => ({ kind: "debugging-logs" }),
-    render: () => <ManagerSettingsLogsScreen />,
+    parse: ({ searchParams }) => ({ kind: "debugging-logs", correlationId: getSearchParam(searchParams, "correlationId") }),
+    render: (route) => <ManagerSettingsLogsScreen key={route.correlationId} correlationId={route.correlationId} />,
   }),
   defineManagerRoute({
     kind: "debugging-security",
@@ -544,6 +568,7 @@ const managerRoutePreloads: Partial<
   'debugging-logs': ManagerSettingsLogsScreen.preload,
   'debugging-security': ManagerSettingsSecurityScreen.preload,
   seo: ManagerSeoScreen.preload,
+  schedules: ManagerSchedulesScreen.preload,
   'media-library': ManagerMediaLibraryScreen.preload,
   users: ManagerUsersScreen.preload,
   'settings-home': ManagerSettingsHomeScreen.preload,

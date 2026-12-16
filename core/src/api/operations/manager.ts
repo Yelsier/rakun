@@ -1,3 +1,10 @@
+import {
+  listSchedulesHandler,
+  saveScheduleHandler,
+  changeScheduleHandler,
+  listJobsHandler,
+  changeJobHandler,
+} from "../routes/manager/schedules";
 import type { RakunOperationImplementationMap } from "./types";
 import { mergeOperationContracts } from "./types";
 import { traceOperationMap } from "./tracing";
@@ -295,6 +302,11 @@ export const createManagerOperationDefinitions = () => {
     "manager.permissions": {
       resolve: permissionsHandler,
     },
+    "manager.schedules.list": { resolve: listSchedulesHandler },
+    "manager.schedules.save": { resolve: saveScheduleHandler },
+    "manager.schedules.change": { resolve: changeScheduleHandler },
+    "manager.jobs.list": { resolve: listJobsHandler },
+    "manager.jobs.change": { resolve: changeJobHandler },
     "manager.logs.list": {
       resolve: listEventLogsHandler,
     },

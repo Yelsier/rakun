@@ -54,6 +54,7 @@ export type TaskJob = EventMetadata & {
   subscriberId?: string
   scheduleId?: string
   scheduleRevision?: number
+  timezone?: string
   group?: string
   overlap?: 'skip' | 'wait'
   persistent: boolean
@@ -135,6 +136,7 @@ export type EnqueueOptions = EventMetadata & {
 }
 
 export type JobQuery = {
+  before?: { at: Date; id: string }
   states?: TaskState[]
   type?: string
   eventId?: string

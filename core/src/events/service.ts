@@ -600,6 +600,7 @@ export const createEventService = (
         ...makeJob(task, input, options),
         scheduleId: schedule.id,
         scheduleRevision: schedule.revision,
+        timezone: schedule.timezone,
       }),
     wake,
     mode === 'durable'

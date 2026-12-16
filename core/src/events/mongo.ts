@@ -123,6 +123,7 @@ export const createMongoEventRepository = (
     async listSchedules(query) {
       const filter: Filter<Stored<TaskSchedule>> = {}
       if (query.afterId) filter._id = { $gt: query.afterId }
+      if (query.type) filter.type = query.type
       if (query.states) filter.state = { $in: query.states }
       if (query.dueAt) filter.nextAt = { $lte: query.dueAt }
       if (query.resource) {
@@ -279,6 +280,10 @@ export const createMongoEventRepository = (
       if (query.eventId) filter.eventId = query.eventId
       if (query.scheduleId) filter.scheduleId = query.scheduleId
       if (query.correlationId) filter.correlationId = query.correlationId
+      if (query.before) filter.$or = [
+        { scheduledAt: { $lt: query.before.at } },
+        { scheduledAt: query.before.at, _id: { $lt: query.before.id } },
+      ]
       if (query.resource) {
         filter['resource.type'] = query.resource.type
         if (query.resource.id) filter['resource.id'] = query.resource.id

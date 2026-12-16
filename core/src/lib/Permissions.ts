@@ -24,6 +24,10 @@ export const REVIEW_SELF_APPROVE_PERMISSION = "review.workflow.selfApprove";
 export const AUTH_IP_BLOCK_MANAGE_PERMISSION = 'auth.ipBlocks.manage'
 
 const builtInPermissions: Permission[] = [
+  'system.schedules.read',
+  'system.schedules.manage',
+  'system.jobs.read',
+  'system.jobs.manage',
   REVIEW_POLICY_CONFIGURE_PERMISSION,
   REVIEW_SELF_APPROVE_PERMISSION,
   EVENT_LOG_READ_PERMISSION,

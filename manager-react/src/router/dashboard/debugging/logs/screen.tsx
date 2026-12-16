@@ -105,13 +105,13 @@ const formatDateTime = (value: string) =>
 const outcomeVariant = (outcome: EventLogRecord['outcome']) =>
   outcome === 'failure' ? 'destructive' : outcome === 'success' ? 'secondary' : 'outline'
 
-export const ManagerSettingsLogsScreen = () => {
+export const ManagerSettingsLogsScreen = ({ correlationId = '' }: { correlationId?: string }) => {
   const t = useTranslations()
   const { hasPermissions } = useSession()
   const canReadLogs = hasPermissions(['system.eventLog.read'])
   const canManageLogs = hasPermissions(['system.eventLog.manage'])
-  const [draftFilters, setDraftFilters] = useState<LogFilters>(emptyFilters)
-  const [filters, setFilters] = useState<LogFilters>(emptyFilters)
+  const [draftFilters, setDraftFilters] = useState<LogFilters>({ ...emptyFilters, correlationId })
+  const [filters, setFilters] = useState<LogFilters>({ ...emptyFilters, correlationId })
   const [cursor, setCursor] = useState<string>()
   const [previousCursors, setPreviousCursors] = useState<Array<string | undefined>>([])
   const [selectedEvent, setSelectedEvent] = useState<EventLogRecord | null>(null)

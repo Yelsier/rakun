@@ -46,6 +46,44 @@ in both themes, and honors reduced motion. Hosts overriding CSS should preserve
 focus indicators, viewport insets, touch targets and internal workspace scrolling.
 Page recipes are internal and are not package exports.
 
+## Schedules and jobs
+
+The `/schedules` route provides monthly calendar and timeline/agenda views of future
+occurrences and real executions. Assign `system.schedules.read` and/or
+`system.jobs.read` to expose it in the sidebar. Managing schedules/jobs separately
+requires `system.schedules.manage` / `system.jobs.manage`, plus the affected
+resource's permissions. Backup access also requires the corresponding Backup
+permission. These are assignable through User Roles.
+
+Forms create/edit integrated publication, independent withdrawal and backup
+schedules, including cron, IANA timezone, execution windows and overlap policies.
+A new one-off publication can have a linked withdrawal; cancel both definitions
+and recreate the window to change its dates. Recurrences support pause/resume;
+pending work can be cancelled and failed jobs explicitly retried. Custom tasks are
+visible, but their inputs/creation stay server-configured. Job details include
+attempts, timestamps, delay, safe results and content/job/correlated-audit links.
+Health shows shared executor activation, oldest overdue work and failures.
+
+The calendar and agenda use the browser timezone, while details retain the
+schedule timezone. Forms convert local dates to UTC instants; cron uses the selected
+IANA zone. Views mark bounded/partial pages and offer independent definition/job
+pagination. Forecasts have explicit limits; narrow filters/date ranges for dense
+recurrences. See core's installed `dist/docs/schedules.md` for exact limits, contracts
+and guarantees. The UI refreshes definitions every 30 seconds and jobs every 10
+seconds while mounted, independently of realtime transport.
+
+Saved content's toolbar offers publication/withdrawal scheduling with the current
+route/language prefilled. Saving or restoring scheduled content opens a confirmation
+to keep dates including the changes or cancel pending schedules while saving;
+dismissing leaves content unsaved. Use a separate variant for independent content.
+This also applies to collaborative Save; unsaved Yjs sync does not schedule/save
+content. Scheduling requires durable events and transactional MongoDB. Configure
+worker/ticks through the adapter; backups need a persistent worker.
+
+Deep links accept `/schedules?jobId=...`,
+`/schedules?resourceType=...&resourceId=...` and
+`/debugging/logs?correlationId=...`. Navigation respects the host `basePath`.
+
 ## Visual page editor
 
 Content with a page route and configured `preview` opens a three-column workspace:

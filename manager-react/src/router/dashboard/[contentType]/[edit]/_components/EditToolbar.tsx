@@ -1,5 +1,7 @@
 'use client'
 
+import { EditorScheduling } from '../../../schedules/EditorScheduling'
+
 import { WorkspaceToolbar } from '@/components/manager-page'
 
 import {
@@ -266,6 +268,7 @@ export const EditToolbar = ({
             <TooltipContent>{t('contentEdit.viewPage')}</TooltipContent>
           </Tooltip>
         ) : null}
+        <EditorScheduling />
         {commentsEnabled ? (
           <ContentCommentsDrawer open={commentsOpen} onOpenChange={setCommentsOpen} />
         ) : null}

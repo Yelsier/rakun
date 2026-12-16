@@ -261,6 +261,16 @@ export const scheduleContentWithdrawal = async (options: {
   input: Target
   schedule: Omit<ScheduleOptions, 'actor' | 'resource'>
 }) => {
+  const input = await captureWithdrawalTarget(options.ctx, options.input)
+  return getEventService().schedules.create(WithdrawContentTask, input, {
+    ...options.schedule,
+    actor: { type: 'manager-user', id: options.ctx.getUser()._id },
+  })
+}
+
+/** Internal manager helper for creating or replacing independent withdrawals. */
+export const captureWithdrawalTarget = async (ctx: RakunRequestContext, input: Target) => {
+  const options = { ctx, input }
   const expected = await runDomainCommand(options.ctx, async (db) => {
     const ct = requireContentType(options.input.contentType)
     await checkOwnership({
@@ -293,14 +303,7 @@ export const scheduleContentWithdrawal = async (options: {
       revision: getDocumentRevisionToken(document),
     }
   })
-  return getEventService().schedules.create(
-    WithdrawContentTask,
-    { ...options.input, ...expected },
-    {
-      ...options.schedule,
-      actor: { type: 'manager-user', id: options.ctx.getUser()._id },
-    }
-  )
+  return { ...input, ...expected }
 }
 
 /** Trusted server helper; manager authorization/screens are provided separately. */
@@ -317,6 +320,7 @@ export const schedulePublicationWindow = async (options: {
   const service = getEventService()
   const id = crypto.randomUUID()
   const metadata = {
+    correlationId: crypto.randomUUID(),
     actor: { type: 'manager-user', id: options.ctx.getUser()._id },
     resource: { type: options.input.contentType, id: options.input.documentId },
     ...(options.timezone ? { timezone: options.timezone } : {}),

@@ -1,3 +1,14 @@
+import {
+  changeJobInput,
+  changeJobOutput,
+  changeScheduleInput,
+  listJobsInput,
+  listJobsOutput,
+  listSchedulesInput,
+  listSchedulesOutput,
+  saveScheduleInput,
+  saveScheduleOutput,
+} from "../../schemas/manager/schedules";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import z from "zod";
 
@@ -594,6 +605,41 @@ export const createManagerOperationContracts = () =>
       description: "Get the list of all permissions",
       output: z.array(z.string()),
       method: "get",
+    }),
+    "manager.schedules.list": defineOperationContract({
+      access: "auth",
+      kind: "query",
+      method: "post",
+      input: listSchedulesInput,
+      output: listSchedulesOutput,
+    }),
+    "manager.schedules.save": defineOperationContract({
+      access: "auth",
+      kind: "mutation",
+      method: "post",
+      input: saveScheduleInput,
+      output: saveScheduleOutput,
+    }),
+    "manager.schedules.change": defineOperationContract({
+      access: "auth",
+      kind: "mutation",
+      method: "post",
+      input: changeScheduleInput,
+      output: changeJobOutput,
+    }),
+    "manager.jobs.list": defineOperationContract({
+      access: "auth",
+      kind: "query",
+      method: "post",
+      input: listJobsInput,
+      output: listJobsOutput,
+    }),
+    "manager.jobs.change": defineOperationContract({
+      access: "auth",
+      kind: "mutation",
+      method: "post",
+      input: changeJobInput,
+      output: changeJobOutput,
     }),
     "manager.logs.list": defineOperationContract({
       access: "auth",

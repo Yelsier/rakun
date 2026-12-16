@@ -40,6 +40,7 @@ export type ScheduleOptions = EventMetadata & {
   overlap?: 'skip' | 'wait'
 }
 export type ScheduleQuery = {
+  type?: string
   afterId?: string
   states?: ScheduleState[]
   resource?: EventMetadata['resource']
