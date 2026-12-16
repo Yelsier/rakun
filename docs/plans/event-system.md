@@ -1,8 +1,8 @@
 # Rakun: transacciones, eventos, tareas y programaciones
 
-Plan acordado durante el grilling. La primera entrega son las transacciones del
-ORM; las demás entregas permanecen planificadas. Este documento describe el
-objetivo completo, no funcionalidades ya disponibles.
+Plan acordado durante el grilling. Las entregas 1, 2 y 3 están implementadas;
+las demás entregas permanecen planificadas. Este documento describe el objetivo
+completo, no solo las funcionalidades ya disponibles.
 
 ## Estado de implementación
 
@@ -15,8 +15,37 @@ objetivo completo, no funcionalidades ya disponibles.
   relaciones y un caso de permisos de idiomas). La ejecución sin aislamiento
   además arrastra mocks entre archivos; estos problemas quedan fuera de esta
   entrega.
-- Entregas 2 a 6 y webhooks: pendientes. No se ha migrado todavía ningún flujo de
-  negocio a eventos o tareas.
+- Entrega 2 completada: registros tipados/versionados de eventos, suscripciones y
+  tareas desde bootstrap y plugins; repositorio portable ligado a la transacción
+  ORM; suscriptores transaccionales y entregas durables independientes; ejecutor
+  con leases renovables, recuperación, confirmación por propietario, cinco
+  intentos, backoff con jitter y errores permanentes.
+- Incluye estados, resultados JSON explícitos, cancelación de pendientes,
+  reintento manual conservando identidad, control de solapamiento, límites por
+  invocación, clasificación de tareas persistentes y outbox de auditoría con
+  proyección deduplicada. Activación explícita mediante `eventSystem.enabled`;
+  exige Mongo transaccional. Inicialización, parada y rebootstrap gestionan el
+  ciclo de vida del ejecutor según el perfil de plataforma configurado.
+- Entrega 3 completada: comandos compartidos por APIs, aplicaciones y tareas;
+  contenido, operaciones masivas, restauraciones históricas, idiomas, plantillas
+  y layouts con preparación transaccional de rutas y redirects.
+- Revalidación, notificaciones deduplicadas, invalidaciones realtime y limpieza
+  de media y colaboración mediante consumidores durables independientes.
+  Migración explícita de identidad de notificaciones, incluidos backups antiguos.
+  Hechos seguros de inicio y resultado para backups, migraciones y seguridad.
+  Se mantiene el flujo síncrono sin `eventSystem.enabled`.
+- Uso de la entrega 3: `core/docs/commands.md`. Entregas 4 a 6 y webhooks pendientes.
+  Scheduling y calendario del manager no forman parte de esta entrega.
+- Uso y garantías de la entrega 2: `core/docs/events.md`.
+- Verificación de la entrega 2: 24 pruebas nuevas correctas (22 contra un replica
+  set temporal), pruebas de tipos y build completo del monorepo correctos. Suite
+  de core con aislamiento: 392 pruebas correctas y los mismos tres fallos previos,
+  reproducidos sobre `a8923ba` en un checkout separado sin estos cambios.
+
+- Verificación de la entrega 3: 22 pruebas nuevas correctas contra un replica
+  set temporal, pruebas de tipos y build completo del monorepo correctos.
+  Suite de core con aislamiento: 414 pruebas correctas y los mismos tres fallos
+  previos documentados (dos fixtures de relaciones y permisos de idioma).
 
 ## Resumen
 

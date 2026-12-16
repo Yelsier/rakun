@@ -1,3 +1,5 @@
+import { hasEventService } from "../../../../events";
+import { runDomainCommand } from "../../../../commands/run";
 import { Media } from "../../../../internal-content-types";
 import { setApiSuccessEventData } from "../../../operations/apiEventLog";
 import { throwAppError } from "../../../../lib/errors";
@@ -192,46 +194,55 @@ export const reimportMediaHandler = async ({
       key: optimized.key,
       access: existing.access,
     });
-    updated = await db.update(
-      Media,
-      input.id,
-      {
-        originalName: optimized.fileName,
-        key: optimized.key,
-        access: existing.access,
-        mime: optimized.mime,
-        extension: fileExtension(optimized.fileName) ?? null,
-        size: optimized.size,
-        etag: finalized.etag ?? null,
-        url: null,
-        previewKey: null,
-        previewUrl: optimized.preview?.dataUrl ?? null,
-        previewMime: optimized.preview?.mime ?? null,
-        sizes: sizes?.length ? sizes : null,
-        sources: sources?.length ? sources : null,
-        width: optimized.width ?? null,
-        height: optimized.height ?? null,
-        orientation: optimized.orientation ?? null,
-        optimized: optimized.optimized,
-        optimizedFormat: optimized.optimizedFormat ?? null,
-        optimizationQuality: optimized.optimizationQuality ?? null,
-        originalSize: optimized.originalSize,
-        uploadedAt: new Date(),
-        updatedBy: user._id,
-      },
-      {
-        actorId: user._id,
-        reason: "reimport media with current optimization settings",
-      },
-    );
+    updated = await runDomainCommand(ctx, async (db) => {
+      await checkOwnership({
+        ctx,
+        contentType: Media,
+        id: input.id,
+        permission: "updateAny",
+      });
+      return db.update(
+        Media,
+        input.id,
+        {
+          originalName: optimized.fileName,
+          key: optimized.key,
+          access: existing.access,
+          mime: optimized.mime,
+          extension: fileExtension(optimized.fileName) ?? null,
+          size: optimized.size,
+          etag: finalized.etag ?? null,
+          url: null,
+          previewKey: null,
+          previewUrl: optimized.preview?.dataUrl ?? null,
+          previewMime: optimized.preview?.mime ?? null,
+          sizes: sizes?.length ? sizes : null,
+          sources: sources?.length ? sources : null,
+          width: optimized.width ?? null,
+          height: optimized.height ?? null,
+          orientation: optimized.orientation ?? null,
+          optimized: optimized.optimized,
+          optimizedFormat: optimized.optimizedFormat ?? null,
+          optimizationQuality: optimized.optimizationQuality ?? null,
+          originalSize: optimized.originalSize,
+          uploadedAt: new Date(),
+          updatedBy: user._id,
+        },
+        {
+          actorId: user._id,
+          reason: "reimport media with current optimization settings",
+        },
+      );
+    });
   } catch (error) {
     await cleanupStoredMedia(newStorage);
     throw error;
   }
 
-  const previousStorageRemoved = await cleanupStoredMedia(existing);
+  const previousStorageRemoved =
+    !hasEventService() && (await cleanupStoredMedia(existing));
   let dependencyCount = 0;
-  let dependenciesRevalidated = true;
+  let dependenciesRevalidated = !hasEventService();
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => loadMediaRenderDependencies(db, existing._id),

@@ -1,8 +1,9 @@
+import { getCommandScope } from '../../commands/context'
 import {
   ManagerNotification,
   ManagerUser,
 } from '../../internal-content-types'
-import { getMongoService } from '../../orm'
+import { getCommandDatabase as getMongoService } from '../../commands/context'
 import { getPlatform, managerNotificationsRealtimeTopic } from '../../platform'
 import { relation } from './reviews'
 
@@ -35,6 +36,11 @@ export const createManagerNotification = async ({
 }) => {
   if (userId === authorId) return null
 
+  const scope = getCommandScope()
+  if (scope) {
+    scope.notifications.push({ userId, authorId, eventId, kind, ...(reviewId ? { reviewId } : {}), contentType, documentId, text })
+    return null
+  }
   const db = await getMongoService()
   const notification = await db.create(
     ManagerNotification,
@@ -43,7 +49,8 @@ export const createManagerNotification = async ({
       user: relation(ManagerUser.name, userId),
       author: relation(ManagerUser.name, authorId),
       commentId: eventId,
-      ...(kind === 'comment_mention' ? {} : { kind }),
+      sourceEventId: `legacy:${eventId}`,
+      kind,
       reviewId,
       contentType,
       documentId,

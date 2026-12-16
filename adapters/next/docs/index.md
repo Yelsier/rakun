@@ -377,3 +377,16 @@ Do not deep-import from `dist`. Do not import manager/browser code in the API
 route. Configure a narrow CSP `frame-ancestors` directive for known manager or
 preview origins. Redirect responses from Rakun are handled by the web renderer;
 do not render their page modules first.
+
+
+## Durable core reactions
+
+With `bootstrap.eventSystem: { enabled: true }`, routes and redirects commit
+before the content mutation returns. Revalidation, notifications and media
+cleanup run in independent durable jobs. Keep the existing authenticated
+revalidation handler: core's consumer sends the same `{ path }` POST after commit,
+so cache invalidation can arrive after the manager mutation completes.
+Serverless deployments must arrange periodic authenticated host calls to
+`getEventService().processPending(...)`; this delivery adds no scheduler endpoint.
+Polling and SSE retain their existing contracts. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` and `events.md` for limits.

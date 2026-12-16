@@ -322,3 +322,15 @@ asset; do not add a separate generated stylesheet or CSS watcher.
   caches, and calls core `shutdownRakun()`. `startRakunBun()` installs graceful
   `SIGTERM`/`SIGINT` handling, including MongoDB closure.
 - No `invalidateTag` support.
+
+
+## Durable core reactions
+
+Enable `bootstrap.eventSystem: { enabled: true }` to use core's shared domain
+commands and durable built-in reactions. Routes and redirects commit with content;
+cache revalidation, notifications and obsolete-media cleanup run after commit in
+independent jobs. Core starts its worker with the persistent platform and stops
+it with `shutdownRakun()`. Keep the existing `revalidation` configuration, or
+`bootstrap.revalidate` for an external web host. The same authenticated path POST
+is delivered by the worker and can be repeated after failure. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` for guarantees and retries.

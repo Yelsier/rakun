@@ -1,3 +1,5 @@
+import { hasEventService } from '../../../../events'
+import { runDomainCommand } from '../../../../commands/run'
 import { Media } from '../../../../internal-content-types'
 import { throwAppError } from '../../../../lib/errors'
 import { Logger } from '../../../../lib/Logger'
@@ -63,6 +65,8 @@ export const generatePosterHandler = async ({
       mime: 'image/jpeg',
       content: image,
     })
+    await runDomainCommand(ctx, async (db) => {
+    await checkOwnership({ ctx, contentType: Media, id: video._id, permission: "updateAny" });
     const poster = await db.create(Media, {
       _type: 'Media',
       name: `${video.name} (${input.second}s)`,
@@ -85,6 +89,7 @@ export const generatePosterHandler = async ({
       { posterMediaId, updatedBy: user._id },
       { actorId: user._id, reason: 'generate video poster from a selected frame' }
     )
+    })
   } catch (error) {
     if (posterMediaId) {
       await db.delete(Media, { _id: posterMediaId }).catch(() => undefined)
@@ -96,7 +101,7 @@ export const generatePosterHandler = async ({
   }
 
   let dependencyCount = 0
-  let dependenciesRevalidated = true
+  let dependenciesRevalidated = !hasEventService()
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => db.findDependencies(Media, video._id),
@@ -108,7 +113,7 @@ export const generatePosterHandler = async ({
 
   setApiSuccessEventData(ctx, {
     videoId: video._id,
-    posterMediaId,
+    posterMediaId: posterMediaId!,
     second: input.second,
     dependencyCount,
     dependenciesRevalidated,

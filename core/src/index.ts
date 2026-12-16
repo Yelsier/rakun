@@ -1,3 +1,5 @@
+import { builtinEvents } from './commands/events'
+import { builtinSubscriptions } from './commands/subscriptions'
 import {
   registerInternalContentType,
   registerContentType,
@@ -45,6 +47,15 @@ import {
 } from "./bootstrapState";
 import { setLiteralCatalog } from "./literals/definitions";
 import {
+  createEventService,
+  getEventService,
+  hasEventService,
+  setEventService,
+  validateEventRegistry,
+} from "./events";
+import { createEventIndexes } from "./events/mongo";
+import type { Db } from "mongodb";
+import {
   resolveRakunPluginContributions,
   runRakunPluginInitializers,
   assertRakunPluginFieldsDeclared,
@@ -52,6 +63,7 @@ import {
 
 let initPromise: Promise<void> | null = null;
 let initializedPluginIds = new Set<string>();
+let eventReset: Promise<void> = Promise.resolve();
 
 const releaseRuntimeServices = (): void => {
   closeCollaborationService();
@@ -143,6 +155,7 @@ export const ensureRakunInitialized = async () => {
   }
 
   initPromise = (async () => {
+    await eventReset;
     const bootstrapOptions = getRakunBootstrapOptions();
 
     ensureLogger();
@@ -154,6 +167,13 @@ export const ensureRakunInitialized = async () => {
     const db = await getMongoService();
     ensureEventLog(db);
     ensureMail();
+    if (bootstrapOptions?.eventSystem?.enabled) {
+      await createEventIndexes(db.rawDB as Db);
+      // Check transaction support before accepting work; never degrade to standalone writes.
+      await db.transaction(async () => undefined);
+      setEventService(createEventService(db, bootstrapOptions.eventSystem, getEventLogService()));
+    }
+
     await runMigrations(db);
     await syncAdminRole(db);
 
@@ -174,18 +194,24 @@ export const ensureRakunInitialized = async () => {
         media: bootstrapOptions.media ? getMediaService() : undefined,
         mail: bootstrapOptions.mail ? getMailService() : undefined,
         eventLog: getEventLogService(),
+        events: hasEventService() ? getEventService() : undefined,
         translation: hasTranslationService()
           ? getTranslationService()
           : undefined,
         options: bootstrapOptions,
       },
     });
+    if (hasEventService() && bootstrapOptions.platform.deployment === "persistent") {
+      getEventService().start();
+    }
   })();
 
   try {
     await initPromise;
   } catch (error) {
     initPromise = null;
+    if (hasEventService()) await getEventService().stop();
+    setEventService(undefined);
     releaseRuntimeServices();
     await closeDatabase();
     await closeLogger();
@@ -198,6 +224,9 @@ export const shutdownRakun = async (): Promise<void> => {
   const initialization = initPromise;
   initPromise = null;
   if (initialization) await initialization.catch(() => undefined);
+  await eventReset;
+  if (hasEventService()) await getEventService().stop();
+  setEventService(undefined);
 
   releaseRuntimeServices();
   initializedPluginIds = new Set();
@@ -295,9 +324,33 @@ export const rakunBootstrap = (options: RakunBootstrapOptions) => {
   }
 
   const contributions = resolveRakunPluginContributions(options);
+  const eventSystem = {
+    ...options.eventSystem,
+    events: [
+      ...builtinEvents,
+      ...(options.eventSystem?.events ?? []),
+      ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.events ?? []),
+    ],
+    subscriptions: [
+      ...builtinSubscriptions,
+      ...(options.eventSystem?.subscriptions ?? []),
+      ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.subscriptions ?? []),
+    ],
+    tasks: [
+      ...(options.eventSystem?.tasks ?? []),
+      ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.tasks ?? []),
+    ],
+  };
+  validateEventRegistry(eventSystem);
+  if (hasEventService()) {
+    const previousEvents = getEventService();
+    setEventService(undefined);
+    eventReset = previousEvents.stop();
+  }
   const resolvedOptions: ResolvedRakunBootstrapOptions = {
     ...options,
     ...contributions,
+    eventSystem,
     platform: resolvePlatform(options.platform),
   };
 
@@ -463,6 +516,7 @@ export {
 export * from "./lib/fields";
 export * from "./translation";
 export * from "./eventLog";
+export * from "./events";
 
 export {
   type AnyRakunOperation,
@@ -588,3 +642,5 @@ export * from "./mail";
 export * from "./contracts";
 export * from "./web";
 export * from "./platform";
+
+export * from './commands'

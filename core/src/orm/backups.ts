@@ -1,3 +1,4 @@
+import { observeOperation } from "../commands/lifecycle";
 import type { Db, Document } from "mongodb";
 
 import { Backup, BackupDocument } from "../internal-content-types";
@@ -105,15 +106,17 @@ export const createMongoBackupAdapter = (db: Db): BackupAdapter => {
 
         if (documents.length === 0) continue;
 
-        await db.collection<BackupSnapshotDocument>(BACKUP_DOCUMENTS).insertMany(
-          documents.map((document) => ({
-            backupId,
-            contentType,
-            documentId: String(document._id),
-            document,
-          })),
-          { ordered: false },
-        );
+        await db
+          .collection<BackupSnapshotDocument>(BACKUP_DOCUMENTS)
+          .insertMany(
+            documents.map((document) => ({
+              backupId,
+              contentType,
+              documentId: String(document._id),
+              document,
+            })),
+            { ordered: false },
+          );
       }
 
       await db
@@ -231,9 +234,19 @@ export const createMongoBackupAdapter = (db: Db): BackupAdapter => {
       });
 
       if (snapshots.length > 0) {
-        await db
-          .collection(contentType)
-          .insertMany(snapshots.map((snapshot) => snapshot.document));
+        await db.collection(contentType).insertMany(
+          snapshots.map((snapshot) => {
+            const document = snapshot.document;
+            return contentType === "ManagerNotification"
+              ? {
+                  ...document,
+                  sourceEventId:
+                    document.sourceEventId ?? `legacy:${document.commentId}`,
+                  kind: document.kind ?? "comment_mention",
+                }
+              : document;
+          }),
+        );
       }
       Logger.addTrace("backups.restore: content type restored", {
         backupId: backup._id,
@@ -253,5 +266,20 @@ export const createMongoBackupAdapter = (db: Db): BackupAdapter => {
     return { backup, safetyBackup, restoredCount };
   };
 
-  return { create, list, restore };
+  return {
+    create: (input = {}) =>
+      observeOperation("backups.create", () => create(input), {
+        actor: input.actorId
+          ? { type: "manager-user", id: input.actorId }
+          : { type: "system" },
+      }),
+    list,
+    restore: (input) =>
+      observeOperation("backups.restore", () => restore(input), {
+        actor: input.actorId
+          ? { type: "manager-user", id: input.actorId }
+          : { type: "system" },
+        resource: { type: "Backup", id: input.backupId },
+      }),
+  };
 };

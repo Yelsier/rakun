@@ -47,6 +47,23 @@ export async function createIndexes(db: Db): Promise<void> {
   const contentTypes = getContentTypes();
 
   await copyLegacyInternalCollections(db);
+  await db.collection(ManagerNotification.name).updateMany(
+    { sourceEventId: { $exists: false } },
+    [{ $set: {
+      sourceEventId: { $concat: ['legacy:', '$commentId'] },
+      kind: { $ifNull: ['$kind', 'comment_mention'] },
+    } }],
+  );
+  try {
+    await db.collection(ManagerNotification.name).dropIndex('unique_user_commentId');
+  } catch (error) {
+    if ((error as { code?: number }).code !== 27 && (error as { code?: number }).code !== 26) throw error;
+  }
+  // Deduplication is a delivery guarantee: never swallow an index failure.
+  await db.collection(ManagerNotification.name).createIndex(
+    { user: 1, sourceEventId: 1, kind: 1 },
+    { name: 'unique_user_sourceEventId_kind', unique: true },
+  );
 
   try {
     await db
@@ -55,6 +72,10 @@ export async function createIndexes(db: Db): Promise<void> {
   } catch {}
 
   await Promise.all([
+    db.collection(EVENT_LOG_COLLECTION).createIndex({ deduplicationKey: 1 }, {
+      unique: true,
+      partialFilterExpression: { deduplicationKey: { $type: "string" } },
+    }),
     db
       .collection(EVENT_LOG_COLLECTION)
       .createIndex({ occurredAt: -1, _id: -1 }),

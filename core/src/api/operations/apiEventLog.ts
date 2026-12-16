@@ -6,6 +6,11 @@ import type { RakunRequestContext } from '../context'
 
 import type { AnyRakunOperation } from './types'
 
+const apiCorrelationIds = new WeakMap<RakunRequestContext, string>()
+export const setApiCorrelationId = (ctx: RakunRequestContext, id: string) => {
+  apiCorrelationIds.set(ctx, id)
+}
+
 const loggedApiErrors = new WeakSet<object>()
 const apiErrorEventData = new WeakMap<
   RakunRequestContext,
@@ -41,7 +46,7 @@ const getHeaderValue = (
 const getCorrelationId = (ctx: RakunRequestContext | undefined) => {
   const headers = ctx?.req?.headers
 
-  return getHeaderValue(headers, 'x-correlation-id') ?? getHeaderValue(headers, 'x-request-id')
+  return (ctx ? apiCorrelationIds.get(ctx) : undefined) ?? getHeaderValue(headers, 'x-correlation-id') ?? getHeaderValue(headers, 'x-request-id')
 }
 
 const getErrorName = (error: unknown): string | undefined => {

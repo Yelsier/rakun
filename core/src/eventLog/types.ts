@@ -26,6 +26,8 @@ export type EventLogResource = {
 }
 
 export type EventLogInput = {
+  /** Stable identity for retryable audit projections. Adapters must deduplicate it. */
+  deduplicationKey?: string
   type: string
   category: string
   occurredAt?: Date

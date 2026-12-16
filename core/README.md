@@ -64,6 +64,12 @@ Options:
 - `mail`: outbound mail adapter and default sender configuration. Optional.
 - `collaboration`: storage adapter for unsaved Yjs content working documents.
   Optional; defaults to process memory.
+- `eventSystem`: opt-in durable domain events, transactional/durable subscriptions,
+  and typed tasks. Requires a transactional MongoDB deployment. See the
+  [events manual](docs/events.md) for registration, emission, workers and retries.
+  Built-in content, route, notification and media flows use shared
+  [domain commands](docs/commands.md) when enabled, with transactional route
+  preparation and independent durable reactions.
 - `accountRecovery`: password-reset URL builder, expiry, and optional custom
   mail template. Requires `mail`; core provides the default template.
 - `login`: manager password-login toggle and external login adapters.

@@ -160,8 +160,8 @@ const id = await db.transaction(async (tx) => {
   with `DbErrorTransaction` (`code: 'unsupported'`) before invoking the callback.
   Nontransactional operations continue to work on standalone deployments.
 
-This adds a transaction contract for future persistence implementations; it does
-not provide a SQL adapter or the planned durable event/task system. API error and
+This transaction contract also supports the opt-in durable event/task engine
+described below. A SQL adapter remains a future implementation. API error and
 mutation tracing retains its existing persistent audit coverage; transaction
 coordination does not create an additional business event by itself.
 
@@ -527,6 +527,46 @@ manager mutation changes a public path. Core sends an authenticated `POST`
 containing `{ path }`; the host adapter is responsible for invalidating its
 page and data caches.
 
+## Durable domain events and tasks
+
+Set `eventSystem: { enabled: true, events, subscriptions, tasks }` in bootstrap
+to enable the durable engine. Definitions use `defineEvent`, `defineSubscription`
+and `defineTask` from `@rakun-kit/core/events` (also exported by the main entry).
+Plugins contribute the same registries through `plugin.eventSystem`; initializers
+receive the service as `context.events`. Registration rejects duplicate identities
+and incompatible subscription definitions before initialization.
+
+Use `getEventService().transaction(async ({ db, emit, enqueue }) => ...)` to
+commit sequential business writes, domain events and pending deliveries together.
+Transactional subscribers share that database handle; durable subscribers receive
+independent persisted jobs after commit. `recordEvent()` remains the separate
+audit API. Domain payloads and task results must be explicit plain JSON; include
+identifiers and necessary facts rather than request contexts or whole documents.
+
+MongoDB must support transactions (replica set or compatible cluster). Enabling
+the engine fails initialization on standalone MongoDB. Ordinary bootstrap remains
+available without the opt-in. The executor starts automatically only with a
+`persistent` platform profile and stops with `shutdownRakun()`. Serverless hosts
+must arrange authenticated external calls to `processPending`; no scheduler
+endpoint is installed by this delivery. See [events.md](events.md) for the full
+contract, examples and execution limits.
+
+Built-in content commands emit versioned events, including bulk writes and
+historical restores. Transactional subscribers prepare routes and slug redirects;
+durable subscribers revalidate the web host, create deduplicated manager
+notifications, publish realtime invalidations and clean obsolete media storage.
+The existing synchronous behavior remains available with the engine disabled.
+Serverless deployments must process pending work for these effects to arrive.
+
+Import shared commands such as `createContent`, `updateContent`, `deleteContent`,
+`promoteContentVersion`, `restoreContentVersion`, `assignContentLocales`,
+`createComment` and `requestContentReview` from `@rakun-kit/core`. They accept the
+same `{ input, ctx }` contracts used by the manager API and retain permission,
+validation and editorial checks. `runDomainCommand(ctx, callback)` groups sequential
+commands and tracks bulk writes through its supplied database handle when the
+engine is enabled. See [commands.md](commands.md) for the full list and guarantees.
+Recurring schedules, scheduled tasks and the manager calendar remain planned.
+
 ## Custom operations
 
 Define public API behavior with the operation helpers and Zod input/output
@@ -629,6 +669,9 @@ The `manager.media.replace` mutation applies the same safe storage sequence to
 a newly uploaded image. It preserves the existing media ID, editorial details,
 folder and relations while replacing its file metadata and generated variants,
 then revalidates documents that reference it when route revalidation is configured.
+With `eventSystem.enabled`, old-object cleanup and dependent-page revalidation are
+independent durable deliveries after the media record commits; API success means
+the replacement is persisted and its reactions are queued.
 Videos can link a gallery image by its `posterMediaId`; web file output resolves
 that reference to `posterUrl`. Public videos require a public poster. The
 `manager.media.generatePoster` mutation accepts a video ID and a second, extracts
@@ -677,7 +720,7 @@ successful report creation is covered by the standard mutation event log.
 - `@rakun-kit/core/web`: web output types and utilities.
 - `@rakun-kit/core/types`: content-type-derived helpers.
 - `@rakun-kit/core/logger`, `/errors`, `/literals`, `/api-utils`, `/plugins`,
-  `/event-log` and `/internal-content-types`: focused public surfaces.
+  `/events`, `/event-log` and `/internal-content-types`: focused public surfaces.
 
 Import only declared package entrypoints. Do not reach into `dist/esm`,
 `dist/cjs` or source paths.

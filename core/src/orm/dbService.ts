@@ -11,6 +11,7 @@ import { Id } from "../lib/utils/id";
 import type { BackupAdapter } from "./backups";
 import type { MigrationAdapter } from "./migrations";
 import type { VersionAdapter } from "./versions";
+import type { EventRepository } from "../events/types";
 
 type DbErrorTag =
   | "DbError"
@@ -140,6 +141,7 @@ export interface DBService {
   backups: BackupAdapter;
   migrations: MigrationAdapter;
   versions: VersionAdapter;
+  events: EventRepository;
   get: <T extends ContentType>(
     contentType: T,
     id: Id,

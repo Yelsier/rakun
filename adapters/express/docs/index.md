@@ -126,3 +126,15 @@ Do not import this package from browser code. Let Rakun's operation wrapper and
 adapter error handling record API failures; do not swallow errors in custom
 integrations. Configure a narrow CSP `frame-ancestors` directive when the
 manager or preview is embedded across known origins.
+
+
+## Durable core reactions
+
+With core `eventSystem: { enabled: true }`, content commands prepare routes and
+redirects in the business transaction. Revalidation, notifications and media
+cleanup run as independent durable deliveries after commit. The persistent
+platform starts the core worker during initialization; await `shutdownRakun()`
+when closing the Express host. An explicitly serverless profile needs periodic,
+authenticated calls to `getEventService().processPending(...)` from the host.
+The existing revalidation POST and polling/SSE contracts are unchanged. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` for command guarantees.

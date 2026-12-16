@@ -1,3 +1,4 @@
+import { withOperationContext } from '../../../../commands/lifecycle'
 import { getMongoService } from "../../../../orm";
 import { RakunRequestContext } from "../../../context";
 import {
@@ -6,7 +7,7 @@ import {
 } from "../../../../schemas/manager/backups";
 import { checkPermissions } from "../../../utils/checkPermissions";
 
-export const createBackupHandler = async ({
+const createBackupHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -21,3 +22,6 @@ export const createBackupHandler = async ({
     actorId: user._id,
   });
 };
+
+export const createBackupHandler = (args: Parameters<typeof createBackupHandlerCommand>[0]) =>
+  withOperationContext(args.ctx, () => createBackupHandlerCommand(args))

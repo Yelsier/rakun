@@ -184,6 +184,11 @@ export const createEventLogServiceFromAdapter = (
     }
 
     const event = {
+      ...(input.deduplicationKey !== undefined
+        ? {
+            deduplicationKey: normalizeRequiredString(input.deduplicationKey, 'deduplicationKey'),
+          }
+        : {}),
       type: normalizeRequiredString(input.type, 'type'),
       category: normalizeRequiredString(input.category, 'category'),
       occurredAt,

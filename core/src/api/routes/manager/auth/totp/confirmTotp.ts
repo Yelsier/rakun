@@ -1,3 +1,4 @@
+import { observeSecurityCommand } from '../../../../../commands/lifecycle'
 import { UserMfa, ManagerUser } from "../../../../../internal-content-types";
 import { getMongoService } from "../../../../../orm";
 import { RakunRequestContext } from "../../../../context";
@@ -6,7 +7,7 @@ import * as OTPAuth from "otpauth";
 import { generateRecoveryCodes } from '../../../../utils/recoveryCodes'
 import { recordAuthEvent } from '../../../../utils/authEvents'
 
-export const confirmTotpHandler = async ({
+const confirmTotpHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -67,3 +68,5 @@ export const confirmTotpHandler = async ({
 
   return { ok: true as const, recoveryCodes: recovery.codes };
 };
+
+export const confirmTotpHandler = observeSecurityCommand('security.confirmTotp', confirmTotpHandlerCommand)

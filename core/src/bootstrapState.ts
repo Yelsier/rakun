@@ -18,6 +18,7 @@ import type { AccountRecoveryConfig } from "./auth/accountRecovery";
 import type { LoginConfig } from "./auth/loginAdapters";
 import type { Platform } from "./platform";
 import type { CollaborationServiceConfig } from "./collaboration";
+import type { EventSystemConfig } from "./events/types";
 
 export interface RakunBootstrapOptions {
   literals: LiteralCatalogInput;
@@ -48,6 +49,8 @@ export interface RakunBootstrapOptions {
    * Persistent business event log. Defaults to the built-in MongoDB adapter.
    */
   eventLog?: EventLogServiceConfig;
+  /** Durable domain events and tasks. Opt in; requires MongoDB transactions. */
+  eventSystem?: EventSystemConfig;
   translation?: TranslationServiceConfig;
   /** Runtime, framework, and deployment capabilities. Defaults are detected. */
   platform?: Platform;

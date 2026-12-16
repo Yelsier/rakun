@@ -1,3 +1,5 @@
+import { hasEventService } from "../../../../events";
+import { runDomainCommand } from "../../../../commands/run";
 import { Media } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
@@ -77,10 +79,12 @@ export const commitMediaReplacement = async <T>({
     throw error;
   }
 
-  const previousStorageRemoved = await removeStorageSafely(
-    existingStorage,
-    "manager.media.replace.previous-storage-cleanup",
-  );
+  const previousStorageRemoved =
+    !hasEventService() &&
+    (await removeStorageSafely(
+      existingStorage,
+      "manager.media.replace.previous-storage-cleanup",
+    ));
 
   return { updated, previousStorageRemoved };
 };
@@ -94,10 +98,12 @@ export const loadMediaRenderDependencies = async (
   const direct = await db.findDependencies(Media, mediaId);
   const videos = await db.list(Media, {
     filter: { posterMediaId: mediaId },
-    options: { limit: 'all', fields: ['_id'] },
+    options: { limit: "all", fields: ["_id"] },
   });
   const videoDependencies = (
-    await Promise.all(videos.items.map((video) => db.findDependencies(Media, video._id)))
+    await Promise.all(
+      videos.items.map((video) => db.findDependencies(Media, video._id)),
+    )
   ).flat();
   return Array.from(
     new Map(
@@ -117,6 +123,7 @@ export const revalidateMediaDependencies = async ({
   revalidate?: typeof checkRevalidatePath;
 }) => {
   const dependencies = await loadDependencies();
+  if (hasEventService()) return dependencies.length;
   await Promise.all(
     dependencies.map((dependency) =>
       revalidate({
@@ -232,38 +239,46 @@ export const replaceMediaHandler = async ({
           });
         }
 
-        return await db.update(
-          Media,
-          input.id,
-          {
-            originalName: resolvedFileName,
-            key: finalized.key,
-            access: existing.access,
-            mime: resolvedMime,
-            extension: fileExtension(resolvedFileName) ?? null,
-            size: input.size ?? finalized.size,
-            etag: finalized.etag ?? null,
-            url: null,
-            previewKey: input.previewKey ?? null,
-            previewUrl: input.previewUrl ?? null,
-            previewMime: input.previewMime ?? null,
-            sizes: sizes?.length ? sizes : null,
-            sources: sources?.length ? sources : null,
-            width: input.width ?? null,
-            height: input.height ?? null,
-            orientation: input.orientation ?? null,
-            optimized: input.optimized ?? false,
-            optimizedFormat: input.optimizedFormat ?? null,
-            optimizationQuality: input.optimizationQuality ?? null,
-            originalSize: input.originalSize ?? input.size ?? finalized.size,
-            uploadedAt: new Date(),
-            updatedBy: user._id,
-          },
-          {
-            actorId: user._id,
-            reason: "replace media file while preserving references",
-          },
-        );
+        return await runDomainCommand(ctx, async (db) => {
+          await checkOwnership({
+            ctx,
+            contentType: Media,
+            id: input.id,
+            permission: "updateAny",
+          });
+          return db.update(
+            Media,
+            input.id,
+            {
+              originalName: resolvedFileName,
+              key: finalized.key,
+              access: existing.access,
+              mime: resolvedMime,
+              extension: fileExtension(resolvedFileName) ?? null,
+              size: input.size ?? finalized.size,
+              etag: finalized.etag ?? null,
+              url: null,
+              previewKey: input.previewKey ?? null,
+              previewUrl: input.previewUrl ?? null,
+              previewMime: input.previewMime ?? null,
+              sizes: sizes?.length ? sizes : null,
+              sources: sources?.length ? sources : null,
+              width: input.width ?? null,
+              height: input.height ?? null,
+              orientation: input.orientation ?? null,
+              optimized: input.optimized ?? false,
+              optimizedFormat: input.optimizedFormat ?? null,
+              optimizationQuality: input.optimizationQuality ?? null,
+              originalSize: input.originalSize ?? input.size ?? finalized.size,
+              uploadedAt: new Date(),
+              updatedBy: user._id,
+            },
+            {
+              actorId: user._id,
+              reason: "replace media file while preserving references",
+            },
+          );
+        });
       },
     });
   } catch (error) {
@@ -272,7 +287,7 @@ export const replaceMediaHandler = async ({
   }
   const { updated, previousStorageRemoved } = replacement;
   let dependencyCount = 0;
-  let dependenciesRevalidated = true;
+  let dependenciesRevalidated = !hasEventService();
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => loadMediaRenderDependencies(db, existing._id),

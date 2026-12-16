@@ -128,6 +128,13 @@ create periodic refresh timers. SSE multiplexes all active topics onto one
 `EventSource`, so opening multiple editors does not exhaust the browser's
 per-origin connection pool.
 
+When core enables `eventSystem`, comment/review notifications are created by
+independent durable consumers and inbox/counter invalidations are published after
+the notification transaction commits. A successful content mutation can therefore
+precede its notifications. Existing polling and SSE clients require no contract
+changes; serverless hosts must keep processing pending work. Legacy notification
+IDs and read state survive the automatic source-identity migration.
+
 Custom compositions may pass a `RealtimeMetadata` or `RealtimeProvider` to
 `ManagerProvider` / `ManagerAppProvider`. The root package exports
 `pollingRealtime`, `sseRealtime`, `realtimeFromMetadata`, `useSync`, and

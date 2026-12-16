@@ -17,6 +17,7 @@ import { updateHandler } from './operations/update'
 import { updateManyHandler } from './operations/updateMany'
 import { upsertHandler } from './operations/upsert'
 import { createMongoVersionAdapter } from './versions'
+import { createMongoEventRepository } from '../events/mongo'
 
 type TransactionScope = {
   active: boolean
@@ -37,6 +38,7 @@ const operations = (
   context?: MongoOperationContext
 ): DBTransaction => ({
   versions: createMongoVersionAdapter(db, context),
+  events: createMongoEventRepository(db, context),
   get: getHandler(db, context),
   list: listhandler(db, context),
   create: createHandler(db, getService, context),
@@ -186,10 +188,11 @@ export const createMongoDBService = (db: Db, client: MongoClient): DBService => 
 
           let scoped: DBService
           const bound = operations(db, () => scoped, { session })
-          const { versions, ...crud } = bound
+          const { versions, events, ...crud } = bound
           scoped = {
             ...wrap(crud),
             versions: wrap(versions),
+            events: wrap(events),
             rawDB: unavailable,
             backups: unavailable as DBService['backups'],
             migrations: unavailable as DBService['migrations'],
@@ -223,10 +226,11 @@ export const createMongoDBService = (db: Db, client: MongoClient): DBService => 
 
   let service: DBService
   const root = operations(db, () => service)
-  const { versions, ...crud } = root
+  const { versions, events, ...crud } = root
   service = {
     ...guard(crud, assertRoot),
     versions: guard(versions, assertRoot),
+    events: guard(events, assertRoot),
     backups: guard(createMongoBackupAdapter(db), assertRoot),
     migrations: guard(createMongoMigrationAdapter(db), assertRoot),
     get rawDB() {

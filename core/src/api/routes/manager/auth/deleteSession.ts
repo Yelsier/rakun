@@ -1,10 +1,11 @@
+import { observeSecurityCommand } from '../../../../commands/lifecycle'
 import { Session } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { getMongoService } from "../../../../orm";
 import { RakunRequestContext } from "../../../context";
 import { DeleteSessionInput } from "../../../../schemas/manager/auth/deleteSession";
 
-export const deleteSessionHandler = async ({
+const deleteSessionHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -33,3 +34,5 @@ export const deleteSessionHandler = async ({
 
   return { ok: true };
 };
+
+export const deleteSessionHandler = observeSecurityCommand('security.deleteSession', deleteSessionHandlerCommand)

@@ -6,7 +6,7 @@ import {
 } from "../../../internal-content-types";
 import { getRakunBootstrapOptions } from "../../../bootstrapState";
 import { DBOutput, DataInput } from "../../../lib/types";
-import { getMongoService } from "../../../orm";
+import { getCommandDatabase as getMongoService } from '../../../commands/context'
 import { getLanguages } from "../getLanguages";
 import {
   createTranslatableBasePath,
