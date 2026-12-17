@@ -26,6 +26,7 @@ import {
   getReviewPolicyForRole,
 } from "../../api/utils/reviews";
 import { publishLocaleVariantChanges } from "../../api/utils/realtime";
+import { promoteContentVersionHandler } from './contentVersions'
 
 const updateHandlerCommand = async ({
   input,
@@ -212,7 +213,17 @@ const updateHandlerCommand = async ({
       publishLocaleVariantChanges(contentType.name);
     }
 
-    return sanitizeManagerOutput(updated, contentType);
+    const result = input.publish
+      ? (await promoteContentVersionHandler({
+          ctx,
+          input: {
+            ...input.publish,
+            contentType: contentType.name,
+            documentId: id,
+          },
+        })).document
+      : updated
+    return sanitizeManagerOutput(result, contentType);
   } catch (error) {
     if (error instanceof z.ZodError || error instanceof DbErrorInvalidData) {
       throwAppError("VALIDATION", {

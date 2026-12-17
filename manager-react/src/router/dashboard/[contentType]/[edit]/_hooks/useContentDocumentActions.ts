@@ -1,22 +1,19 @@
 import { withScheduleConfirmation } from '../../../schedules/saveConfirmation'
 import { useQueryClient } from '@tanstack/react-query'
-import type {
-  EncodedContentType,
-  EncodedFieldUnknown,
-} from '@rakun-kit/core/client'
+import type { EncodedContentType, EncodedFieldUnknown } from '@rakun-kit/core/client'
+import { contentVersionsRealtimeTopic } from '@rakun-kit/core/client'
+import type { ManagerOperationInput } from '@rakun-kit/core/manager'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import type {
-  DocumentVisibility,
-  EditableDocumentVisibility,
-} from '../edit.types'
+import type { DocumentVisibility, EditableDocumentVisibility } from '../edit.types'
 import type { FieldValue } from '../_fields/shared'
 
 import {
   createManagerQueryKey,
   useManagerMutation,
   useManagerQuery,
+  useManagerSyncQuery,
 } from '@/client/react'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import { useTranslations } from '@/i18n'
@@ -43,7 +40,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
 const isTranslatableRecord = (
-  value: unknown,
+  value: unknown
 ): value is Record<string, unknown> & { _tag: 'Translatable' } =>
   isRecord(value) && value._tag === 'Translatable'
 
@@ -60,7 +57,7 @@ const withDraftCopySuffix = (value: unknown): unknown => {
       Object.entries(value).map(([key, item]) => [
         key,
         key === '_tag' ? item : withDraftCopySuffix(item),
-      ]),
+      ])
     )
   }
 
@@ -79,16 +76,12 @@ const getDraftCopySuffixFieldNames = (contentType: EncodedContentType) => {
   return Object.entries(contentType.fields)
     .filter(
       ([fieldName, field]) =>
-        (uniqueFieldNames.has(fieldName) && isSlugField(field)) ||
-        isTitleField(fieldName, field),
+        (uniqueFieldNames.has(fieldName) && isSlugField(field)) || isTitleField(fieldName, field)
     )
     .map(([fieldName]) => fieldName)
 }
 
-const createDraftCopyData = (
-  contentType: EncodedContentType,
-  source: Record<string, unknown>,
-) => {
+const createDraftCopyData = (contentType: EncodedContentType, source: Record<string, unknown>) => {
   const data = cloneRecord(source)
 
   draftCopyMetadataKeys.forEach((fieldName) => {
@@ -141,9 +134,7 @@ export const useContentDocumentActions = ({
   const queryClient = useQueryClient()
   const createMutation = useManagerMutation('manager.create')
   const updateMutation = useManagerMutation('manager.update')
-  const collaborationSaveMutation = useManagerMutation(
-    'manager.contentCollaboration.save',
-  )
+  const collaborationSaveMutation = useManagerMutation('manager.contentCollaboration.save')
   const deleteMutation = useManagerMutation('manager.delete')
   const trashMutation = useManagerMutation('manager.trash')
   const translateDocumentMutation = useManagerMutation('manager.translateDocument')
@@ -155,6 +146,12 @@ export const useContentDocumentActions = ({
     reason: 'review' | 'saveAsVariant'
   } | null>(null)
   const routeableVersionRoute = contentType.routes?.find((route) => route.hasPage)
+  const liveDocumentQuery = useManagerQuery({
+    name: 'manager.get',
+    input: { contentType: contentTypeName, id: contentTypeId ?? '' },
+    enabled: Boolean(contentTypeId && contentType.documentVisibility && !routeableVersionRoute),
+    refetchInterval: 1500,
+  })
   const reviewStateQuery = useManagerQuery({
     name: 'manager.reviews.get',
     input: contentTypeId
@@ -162,7 +159,7 @@ export const useContentDocumentActions = ({
       : ({ contentType: contentTypeName, documentId: '' } as never),
     enabled: Boolean(contentTypeId),
   })
-  const contentVersionsQuery = useManagerQuery({
+  const contentVersionsQuery = useManagerSyncQuery({
     name: 'manager.contentVersions.list',
     input:
       contentTypeId && routeableVersionRoute
@@ -176,25 +173,26 @@ export const useContentDocumentActions = ({
             documentId: '',
           } as never),
     enabled: Boolean(contentTypeId && routeableVersionRoute),
+    topic: contentVersionsRealtimeTopic(contentTypeName),
+    syncIntervalMs: 1500,
   })
   const currentVersion = contentVersionsQuery.data?.documents.find(
-    (document) => document.documentId === contentTypeId,
+    (document) => document.documentId === contentTypeId
   )
-  const persistedVisibility = currentVersion?.visibility ?? defaultData?._visibility
+  const persistedVisibility =
+    currentVersion?.visibility ?? liveDocumentQuery.data?._visibility ?? defaultData?._visibility
   const hasPublishedSibling = Boolean(
     contentVersionsQuery.data?.documents.some(
-      (document) =>
-        document.documentId !== contentTypeId &&
-        document.visibility === 'published',
-    ),
+      (document) => document.documentId !== contentTypeId && document.visibility === 'published'
+    )
   )
   const canPublishApprovedDraft = Boolean(
     routeableVersionRoute &&
-      contentVersionsQuery.data &&
-      persistedVisibility === 'draft' &&
-      currentVersion?.visibility === 'draft' &&
-      reviewStateQuery.data?.review?.status === 'approved' &&
-      !hasPublishedSibling,
+    contentVersionsQuery.data &&
+    persistedVisibility === 'draft' &&
+    currentVersion?.visibility === 'draft' &&
+    reviewStateQuery.data?.review?.status === 'approved' &&
+    !hasPublishedSibling
   )
 
   const invalidateContentListQueries = async () => {
@@ -229,16 +227,9 @@ export const useContentDocumentActions = ({
   const invalidateLocaleVariantQueries = async () => {
     await queryClient.invalidateQueries({
       predicate: (query) => {
-        const [, name, input] = query.queryKey as [
-          string?,
-          string?,
-          { contentType?: string }?,
-        ]
+        const [, name, input] = query.queryKey as [string?, string?, { contentType?: string }?]
 
-        return (
-          name === 'manager.localeVariants.list' &&
-          input?.contentType === contentTypeName
-        )
+        return name === 'manager.localeVariants.list' && input?.contentType === contentTypeName
       },
     })
   }
@@ -253,10 +244,7 @@ export const useContentDocumentActions = ({
     await Promise.all([
       reviewStateQuery.refetch(),
       queryClient.invalidateQueries({
-        queryKey: createManagerQueryKey(
-          'manager.reviews.candidates',
-          reviewInput,
-        ),
+        queryKey: createManagerQueryKey('manager.reviews.candidates', reviewInput),
       }),
       queryClient.invalidateQueries({
         predicate: (query) => {
@@ -276,20 +264,14 @@ export const useContentDocumentActions = ({
   }
 
   const handlePublishApprovedDraft = async () => {
-    if (
-      !contentTypeId ||
-      !routeableVersionRoute ||
-      !canPublishApprovedDraft
-    ) {
+    if (!contentTypeId || !routeableVersionRoute || !canPublishApprovedDraft) {
       return
     }
 
     try {
       const assignedLanguageCodes =
         currentVersion?.assignedLanguages.map((language) => language.code) ?? []
-      const languageCodes = assignedLanguageCodes.length
-        ? assignedLanguageCodes
-        : [languageCode]
+      const languageCodes = assignedLanguageCodes.length ? assignedLanguageCodes : [languageCode]
 
       await promoteContentVersionMutation.mutateAsync({
         contentType: contentTypeName,
@@ -303,12 +285,50 @@ export const useContentDocumentActions = ({
         invalidateLocaleVariantQueries(),
         invalidateVersions(),
         contentVersionsQuery.refetch(),
-        onAfterRestore?.(),
       ])
       await refreshReviewState()
       toast.success(t('contentEdit.publishedIn', { language: languageCode }))
     } catch (error) {
       toast.error(getActionErrorMessage(error, t('contentEdit.couldNotPublishPage')))
+    }
+  }
+
+  const handleVisibilityChange = async (visibility: EditableDocumentVisibility) => {
+    if (!contentTypeId) return
+
+    try {
+      if (visibility === 'published') {
+        const assignedLanguages = currentVersion?.assignedLanguages.map((language) => language.code)
+        await promoteContentVersionMutation.mutateAsync({
+          contentType: contentTypeName,
+          documentId: contentTypeId,
+          ...(routeableVersionRoute
+            ? {
+                routeKey: routeableVersionRoute.key,
+                languageCodes: assignedLanguages?.length ? assignedLanguages : [languageCode],
+              }
+            : {}),
+        })
+      } else {
+        await updateMutation.mutateAsync({
+          contentType: contentTypeName,
+          id: contentTypeId,
+          data: { _visibility: visibility },
+        })
+      }
+      setVisibility(visibility)
+      await Promise.all([
+        invalidateContentListQueries(),
+        invalidateLocaleVariantQueries(),
+        invalidateVersions(),
+        routeableVersionRoute ? contentVersionsQuery.refetch() : liveDocumentQuery.refetch(),
+        refreshReviewState(),
+      ])
+      toast.success(t('contentEdit.publicationUpdated'))
+      return true
+    } catch (error) {
+      toast.error(getActionErrorMessage(error, t('contentEdit.couldNotUpdatePublication')))
+      return false
     }
   }
 
@@ -352,46 +372,22 @@ export const useContentDocumentActions = ({
           id: nextId,
         })
       }
-      await Promise.all([
-        invalidateContentListQueries(),
-        invalidateLocaleVariantQueries(),
-      ])
+      await Promise.all([invalidateContentListQueries(), invalidateLocaleVariantQueries()])
       toast.success(
         reason === 'review'
           ? t('contentEdit.draftVariantCreatedForReview')
-          : t('variants.draftVariantCreated'),
+          : t('variants.draftVariantCreated')
       )
     } catch (error) {
-      toast.error(
-        getActionErrorMessage(error, t('contentEdit.couldNotCreateDraftVariant')),
-      )
+      toast.error(getActionErrorMessage(error, t('contentEdit.couldNotCreateDraftVariant')))
     }
   }
 
-  const handleUpdate = async (data: Record<string, unknown>) => {
+  const handleUpdate = async (
+    data: Record<string, unknown>,
+    publish?: ManagerOperationInput<'manager.update'>['publish']
+  ) => {
     if (!contentTypeId) return
-
-    if (
-      persistedVisibility === 'draft' &&
-      data._visibility === 'published' &&
-      reviewStateQuery.data?.policy &&
-      reviewStateQuery.data.review?.status === 'approved'
-    ) {
-      if (routeableVersionRoute && canPublishApprovedDraft) {
-        await handlePublishApprovedDraft()
-        return
-      }
-      if (!routeableVersionRoute) {
-        await promoteContentVersionMutation.mutateAsync({
-          contentType: contentTypeName,
-          documentId: contentTypeId,
-        })
-        await invalidateContentListQueries()
-        await reviewStateQuery.refetch()
-        toast.success(t('contentEdit.publishedApprovedDraft'))
-        return
-      }
-    }
 
     if (
       persistedVisibility === 'published' &&
@@ -409,6 +405,7 @@ export const useContentDocumentActions = ({
               await collaboration.flush()
               const saved = await collaborationSaveMutation.mutateAsync({
                 scheduleDecision,
+                publish,
                 contentType: contentTypeName,
                 documentId: contentTypeId,
               })
@@ -425,6 +422,7 @@ export const useContentDocumentActions = ({
             })()
           : await updateMutation.mutateAsync({
               scheduleDecision,
+              publish,
               contentType: contentTypeName,
               id: contentTypeId,
               data,
@@ -433,6 +431,8 @@ export const useContentDocumentActions = ({
     )
     if (!confirmation.saved) return
     const result = confirmation.value
+
+    if (publish) setVisibility('published')
 
     if (result && typeof result === 'object' && '_id' in result) {
       navigation.push?.({
@@ -446,10 +446,12 @@ export const useContentDocumentActions = ({
     await invalidateContentListQueries()
     await invalidateLocaleVariantQueries()
     await refreshReviewState()
+    if (!routeableVersionRoute && contentType.documentVisibility) await liveDocumentQuery.refetch()
     toast.success(t('contentEdit.updatedSuccessfully'))
+    return true
   }
 
-  const saveDocument = async () => {
+  const saveDocument = async (publish?: ManagerOperationInput<'manager.update'>['publish']) => {
     const data = readFormData()
 
     if (!isRecord(data)) return
@@ -457,9 +459,10 @@ export const useContentDocumentActions = ({
 
     try {
       if (defaultData) {
-        await handleUpdate(data)
+        return await handleUpdate(data, publish)
       } else {
         await handleCreate(data)
+        return true
       }
     } catch (error) {
       toast.error(getActionErrorMessage(error, t('contentEdit.couldNotSaveDocument')))
@@ -467,6 +470,18 @@ export const useContentDocumentActions = ({
   }
 
   const handleSave = async () => saveDocument()
+
+  const handleSaveAndPublish = async () => {
+    const assignedLanguages = currentVersion?.assignedLanguages.map((language) => language.code)
+    await saveDocument(
+      routeableVersionRoute
+        ? {
+            routeKey: routeableVersionRoute.key,
+            languageCodes: assignedLanguages?.length ? assignedLanguages : [languageCode],
+          }
+        : {}
+    )
+  }
 
   const handleSaveAsDraft = async () => {
     const data = readFormData()
@@ -603,6 +618,18 @@ export const useContentDocumentActions = ({
   }
 
   return {
+    canSaveAndPublish:
+      !reviewStateQuery.isPending && !reviewStateQuery.isError && !reviewStateQuery.data?.policy,
+    persistedVisibility,
+    publicationLoading: Boolean(
+      routeableVersionRoute
+        ? contentVersionsQuery.isPending || contentVersionsQuery.isError
+        : contentTypeId &&
+            contentType.documentVisibility &&
+            (liveDocumentQuery.isPending || liveDocumentQuery.isError)
+    ),
+    handleVisibilityChange,
+    handleSaveAndPublish,
     canPublishApprovedDraft,
     handleMoveToTrash,
     handlePermanentDelete,

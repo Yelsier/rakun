@@ -186,6 +186,21 @@ commit returns the receipt rather than publishing/withdrawing again.
 
 ## Saving scheduled content
 
+Publication state is independent of working edits. Collaborative saves ignore
+`_visibility`, including values remaining in rooms created by older clients.
+Restoring content history preserves the current visibility of existing content;
+recreating a missing visibility-enabled document restores it as draft. Explicit
+publication/withdrawal changes take effect immediately without saving local edits
+and retain schedules. The manager refreshes the actual routed document state
+through the content-version realtime topic, with polling fallback.
+
+`manager.update` and `manager.contentCollaboration.save` accept
+`publish: { routeKey?, languageCodes? }` to save and publish together. Approval,
+permissions and locale route conflicts are checked by the existing promotion
+command; transactional deployments roll back the save if promotion fails. This
+uses the same schedule confirmation as an ordinary save. A workflow-only update
+does not require save confirmation and keeps schedules unchanged.
+
 Saving content with an active/paused schedule or materialized pending occurrence
 requires an explicit decision. Core rejects an unconfirmed save with HTTP 409,
 `CONFLICT` and `cause.key: 'SCHEDULE_CONFIRMATION_REQUIRED'`. The existing manager API
@@ -282,7 +297,12 @@ Every mutation retains automatic success audit and every API error retains
 persistent failure audit. Task/schedule transitions also retain the durable audit
 outbox; these are distinct from diagnostic logging.
 
-The content editor offers one-off publication/withdrawal for saved content with
+The content editor keeps Schedule visible in its header alongside a compact count
+and next-date summary. Its floating panel lists the document's active and paused
+publication/withdrawal definitions with planned dates, schedule timezones and
+languages, including dates outside the current month. Details support confirmed cancellation without leaving the editor;
+the filtered calendar retains history and further definition pages. Definition
+state does not represent execution success. The editor offers one-off publication/withdrawal for saved content with
 its current document, route and language already selected. Publication can include
 an optional linked withdrawal date. Backups are scheduled from Settings → System
 for all content, once, daily, weekly or with custom cron. Both forms use default

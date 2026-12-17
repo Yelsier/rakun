@@ -26,8 +26,8 @@ export function ScheduleDetails({
   entry: CalendarEntry | null
   onClose: () => void
   onCancelSchedule: (id: string, revision: number) => void
-  onDeleteSchedule: (id: string, revision: number) => void
-  onReactivateSchedule: (id: string, revision: number, at?: string) => Promise<boolean>
+  onDeleteSchedule?: (id: string, revision: number) => void
+  onReactivateSchedule?: (id: string, revision: number, at?: string) => Promise<boolean>
   pending: boolean
 }) {
   const t = useTranslations()
@@ -98,25 +98,27 @@ export function ScheduleDetails({
             schedule.state === 'cancelled' &&
             hasPermissions(['system.schedules.manage']) && (
               <>
-                {schedule.reactivatable ? (
+                {schedule.reactivatable && onReactivateSchedule ? (
                   <ReactivateScheduleDialog
                     schedule={schedule}
                     pending={pending}
                     onReactivate={(at) => onReactivateSchedule(schedule.id, schedule.revision, at)}
                   />
-                ) : (
+                ) : !schedule.reactivatable ? (
                   <p className="text-sm text-muted-foreground">
                     {t('schedules.reactivateLinkedHint')}
                   </p>
-                )}
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={pending}
-                  onClick={() => onDeleteSchedule(schedule.id, schedule.revision)}
-                >
-                  {t('schedules.delete')}
-                </Button>
+                ) : null}
+                {onDeleteSchedule ? (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={pending}
+                    onClick={() => onDeleteSchedule(schedule.id, schedule.revision)}
+                  >
+                    {t('schedules.delete')}
+                  </Button>
+                ) : null}
               </>
             )}
         </div>

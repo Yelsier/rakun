@@ -748,6 +748,18 @@ successful report creation is covered by the standard mutation event log.
 
 ## Public entrypoints
 
+Document publication status is live workflow metadata. Collaborative saves and
+history restoration preserve the current `_visibility`; they never restore a local
+or historical publication state. To change it explicitly, use a workflow-only
+`manager.update` / `updateContent` with `data: { _visibility }`, or publish via
+`manager.contentVersions.promote` / `promoteContentVersion` to enforce approval
+and route assignments. `manager.update` / `updateContent` and
+`manager.contentCollaboration.save` accept optional
+`publish: { routeKey?, languageCodes? }` to save and promote in the same domain
+command; publication failure rolls back the content save in transactional mode.
+Scheduled publication still uses the latest saved content. See
+[schedules.md](schedules.md) for confirmation and execution behavior.
+
 - `@rakun-kit/core`: bootstrap and the main domain/runtime API.
 - The main server entry also exports `getRakunWebPage`,
   `getRakunWebPreviewPage`, and `getRakunWebStaticPaths` for server adapters

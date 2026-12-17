@@ -40,7 +40,9 @@ on demand.
 
 Built-in screens use a shared page header, separate filter toolbar and page footer.
 Resource Save actions stay in the resource header; Profile, Home page and literal
-forms keep independent save scopes. The editor puts Save after its utility actions.
+forms keep independent save scopes. Built-in content editors place their actions
+in the dashboard header, leaving the workspace height for fields and preview.
+Custom dashboard layouts keep the local editor toolbar without extra host setup.
 The manager uses bundled Inter, accessible action colors and semantic status tokens
 in both themes, and honors reduced motion. Hosts overriding CSS should preserve
 focus indicators, viewport insets, touch targets and internal workspace scrolling.
@@ -49,6 +51,28 @@ then Reset with a counterclockwise arrow. Reset clears draft/applied filters and
 pagination. Page and filter recipes are internal and are not package exports.
 
 ## Schedules and events
+
+The editor groups the live publication status, immediate publication actions and
+scheduling beside Save. Status comes from the server independently of working
+edits; saving or discarding edits never restores an old publication state. For
+saved drafts without an approval policy, Save and publish is the primary action,
+with ordinary Save in its menu. Save and publish saves and promotes through one
+domain command, retaining schedule confirmation and rolling back publication
+failures in transactional mode. Review-controlled drafts retain the existing
+approval workflow. The Publication menu can publish only the saved content,
+unpublish across all languages or hide published content. Schedule remains visible
+in the same header row. Its adjacent summary shows the count and, when space
+allows, the next planned date. A floating panel lists this document's active and
+paused publication/withdrawal definitions, dates, timezones and targeted
+languages, including dates outside the displayed calendar month. Open details to
+cancel a definition with confirmation without leaving the editor. The summary
+refreshes every 30 seconds and after schedule creation/cancellation; the calendar
+link opens this content's full history and any further definition pages. These
+actions use saved content without saving pending edits. Collaboration presence
+remains visible to the left of Editor options, separated from its button. Editor
+options retain variants, language, comments, discard and secondary actions.
+Hidden content remains
+accessible by URL. New content is first saved as draft.
 
 The `/schedules` route offers Calendar, Agenda and Definitions views. The definition
 table appears only in its own view; filters and pagination are shared across views.

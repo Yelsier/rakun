@@ -2,6 +2,14 @@ import type { ManagerLocalePack } from '@rakun-kit/manager-react/i18n'
 
 /** Spanish manager UI messages. */
 export const esManagerMessages: ManagerLocalePack['messages'] = {
+  'contentEdit.editorOptions': 'Opciones del editor',
+  'contentEdit.publishAction': 'Publicar',
+  'schedules.editorTitle': 'Programación de publicación',
+  'schedules.editorEmpty': 'Sin publicaciones ni retiradas programadas activas.',
+  'schedules.editorViewAll': 'Ver calendario',
+  'schedules.editorPublish': 'Publicación programada',
+  'schedules.editorWithdraw': 'Despublicación programada',
+  'schedules.editorPartial': 'Puede haber más programaciones. Abre el calendario para ver todas las definiciones.',
   'schedules.delete': 'Borrar programación',
   'schedules.deleteHint':
     'Quita esta definición cancelada del calendario y de la lista de definiciones. Se conservará el historial de ejecuciones y auditoría.',
@@ -640,6 +648,16 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'dataTable.noResults': 'Sin resultados.',
   'dataTable.resizeColumn': 'Redimensionar columna',
   'visibility.draft': 'Borrador',
+  'contentEdit.publication': 'Publicación',
+  'contentEdit.publicationHint': 'Este es el estado real del servidor. Estas acciones usan el contenido guardado y conservan tus cambios sin guardar.',
+  'contentEdit.publishSaved': 'Publicar solo lo guardado',
+  'contentEdit.saveAndPublish': 'Guardar y publicar',
+  'contentEdit.unpublish': 'Despublicar',
+  'contentEdit.unpublishHint': '¿Retirar este contenido de sus rutas públicas en todos los idiomas? Se conservan los cambios sin guardar y las acciones programadas.',
+  'contentEdit.hideContent': 'Ocultar contenido',
+  'contentEdit.hiddenHint': 'El contenido oculto sigue accesible por su URL. Despublica para retirar el acceso público.',
+  'contentEdit.publicationUpdated': 'Publicación actualizada',
+  'contentEdit.couldNotUpdatePublication': 'No se pudo actualizar la publicación',
   'visibility.hidden': 'Oculto',
   'visibility.published': 'Publicado',
   'visibility.trash': 'Papelera',

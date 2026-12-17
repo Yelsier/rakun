@@ -5,9 +5,17 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 17
+export const MANAGER_CATALOG_VERSION = 20
 
 export const managerMessages = {
+  'contentEdit.editorOptions': { defaultMessage: 'Editor options' },
+  'contentEdit.publishAction': { defaultMessage: 'Publish' },
+  'schedules.editorTitle': { defaultMessage: 'Publication schedule' },
+  'schedules.editorEmpty': { defaultMessage: 'No active publication or withdrawal schedules.' },
+  'schedules.editorViewAll': { defaultMessage: 'View calendar' },
+  'schedules.editorPublish': { defaultMessage: 'Scheduled publication' },
+  'schedules.editorWithdraw': { defaultMessage: 'Scheduled unpublication' },
+  'schedules.editorPartial': { defaultMessage: 'More schedules may be available. Open the calendar to see all definitions.' },
   'schedules.delete': { defaultMessage: 'Delete schedule' },
   'schedules.deleteHint': {
     defaultMessage:
@@ -909,6 +917,16 @@ export const managerMessages = {
   'dataTable.resizeColumn': { defaultMessage: 'Resize column' },
 
   'visibility.draft': { defaultMessage: 'Draft' },
+  'contentEdit.publication': { defaultMessage: 'Publication' },
+  'contentEdit.publicationHint': { defaultMessage: 'This is the live server status. These actions use saved content and keep your unsaved edits.' },
+  'contentEdit.publishSaved': { defaultMessage: 'Publish saved content only' },
+  'contentEdit.saveAndPublish': { defaultMessage: 'Save and publish' },
+  'contentEdit.unpublish': { defaultMessage: 'Unpublish' },
+  'contentEdit.unpublishHint': { defaultMessage: 'Remove this content from its public routes in all languages? Unsaved edits and scheduled actions are kept.' },
+  'contentEdit.hideContent': { defaultMessage: 'Hide content' },
+  'contentEdit.hiddenHint': { defaultMessage: 'Hidden content remains accessible by its URL. Unpublish to remove public access.' },
+  'contentEdit.publicationUpdated': { defaultMessage: 'Publication updated' },
+  'contentEdit.couldNotUpdatePublication': { defaultMessage: 'Could not update publication' },
   'visibility.hidden': { defaultMessage: 'Hidden' },
   'visibility.published': { defaultMessage: 'Published' },
   'visibility.trash': { defaultMessage: 'Trash' },

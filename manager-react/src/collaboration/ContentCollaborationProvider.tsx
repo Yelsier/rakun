@@ -28,6 +28,7 @@ const LOCAL_METADATA_PREFIX = 'rakun:collaboration:'
 const DOCUMENT_METADATA_FIELDS = new Set([
   '_id',
   '_revision',
+  '_visibility',
   '_schemaVersion',
   '_trashed',
   '_visibilityBeforeTrash',
@@ -207,7 +208,7 @@ const CollaborationProvider = ({
         )
       : {}
   const withMetadata = useCallback(
-    (snapshot: Record<string, unknown>) => ({ ...metadataRef.current, ...snapshot }),
+    (snapshot: Record<string, unknown>) => ({ ...snapshot, ...metadataRef.current }),
     []
   )
   const [data, setData] = useState<Record<string, unknown>>(initialData)
@@ -570,14 +571,14 @@ const CollaborationProvider = ({
       const prefix = `${fieldRootId}.`
       if (!fieldId.startsWith(prefix)) return
       const field = fieldId.slice(prefix.length)
-      if (!field || field.includes('.')) return
+      if (!field || field.includes('.') || (resource === 'content' && DOCUMENT_METADATA_FIELDS.has(field))) return
 
       const current = doc.getMap<unknown>(CONTENT_ROOT_NAME).get(field)
       const currentJson = current instanceof Y.AbstractType ? current.toJSON() : current
       if (deepEqual(currentJson, value)) return
       setContentField(doc, field, value, LOCAL_ORIGIN)
     },
-    [doc, fieldRootId]
+    [doc, fieldRootId, resource]
   )
 
   const setSavedStateVector = useCallback(

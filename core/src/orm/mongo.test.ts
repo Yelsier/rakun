@@ -60,6 +60,7 @@ const BackupCT = new ContentType({
 
 const VersionedCT = new ContentType({
   name: "VersionedTest",
+  documentVisibility: true,
   fields: {
     title: Fields.string().required(),
   },
@@ -408,7 +409,7 @@ describe.serial("MongoDB Service", () => {
     await dbService.update(
       VersionedCT,
       created._id,
-      { title: "Version 2" },
+      { title: "Version 2", _visibility: 'published' },
       { actorId: "actor-1" },
     );
 
@@ -433,6 +434,7 @@ describe.serial("MongoDB Service", () => {
     });
 
     expect(restored.title).toBe("Version 1");
+    expect(restored._visibility).toBe('published');
     expect(restoredVersions[0]?.operation).toBe("restore");
   });
 

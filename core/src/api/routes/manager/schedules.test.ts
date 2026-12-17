@@ -22,6 +22,9 @@ import {
   RouteMap,
 } from '../../../internal-content-types'
 import { createContent } from '../../../commands'
+import { getCollaborationService, getContentCollaborationRoomId } from '../../../collaboration'
+import { saveContentCollaborationHandler } from './contentCollaboration'
+import { updateHandler } from './update'
 import { getPage, NotFoundResponse } from '../web/page'
 import type { ManagerUserSchema } from '../../../internal-content-types'
 import type { RakunRequestContext } from '../../context'
@@ -178,6 +181,75 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
       })
     const list = (ctx = admin) => listSchedulesHandler({ ctx, input: range })
     const resource = () => ({ type: Article.name, id: documentId })
+
+    it.each(['draft', 'published', 'hidden'] as const)(
+      'saving an old collaborative snapshot preserves live visibility %s',
+      async (visibility) => {
+        await getCollaborationService().sync({
+          roomId: getContentCollaborationRoomId(Article.name, documentId),
+          initialSnapshot: { title: 'Local edits', _visibility: 'published' },
+        })
+        await db.update(Article, documentId, { _visibility: visibility })
+        await saveContentCollaborationHandler({
+          ctx: admin,
+          input: { contentType: Article.name, documentId },
+        })
+        expect(await db.get(Article, documentId)).toMatchObject({
+          title: 'Local edits', _visibility: visibility,
+        })
+      }
+    )
+
+    it('saves and publishes collaboratively in one command', async () => {
+      await getCollaborationService().sync({
+        roomId: getContentCollaborationRoomId(Article.name, documentId),
+        initialSnapshot: { title: 'Ready to publish', _visibility: 'draft' },
+      })
+      await saveContentCollaborationHandler({
+        ctx: admin,
+        input: { contentType: Article.name, documentId, publish: {} },
+      })
+      expect(await db.get(Article, documentId)).toMatchObject({
+        title: 'Ready to publish', _visibility: 'published',
+      })
+    })
+
+    it('rolls back edits when publication fails', async () => {
+      await expect(updateHandler({
+        ctx: admin,
+        input: {
+          contentType: Article.name, id: documentId,
+          data: { title: 'Should not be saved' },
+          publish: { routeKey: 'missing' },
+        },
+      })).rejects.toMatchObject({ appError: { key: 'VALIDATION' } })
+      expect(await db.get(Article, documentId)).toMatchObject({
+        title: 'Scheduled', _visibility: 'draft',
+      })
+    })
+
+    it('requires schedule confirmation for saving and publishing, without changing dates', async () => {
+      const { ids: [scheduleId] } = await create()
+      await getCollaborationService().sync({
+        roomId: getContentCollaborationRoomId(Article.name, documentId),
+        initialSnapshot: { title: 'Confirmed edits' },
+      })
+      const input = { contentType: Article.name, documentId, publish: {} }
+      await expect(saveContentCollaborationHandler({ ctx: admin, input }))
+        .rejects.toMatchObject({
+          appError: { key: 'CONFLICT', cause: { key: 'SCHEDULE_CONFIRMATION_REQUIRED' } },
+        })
+      expect((await db.get(Article, documentId)).title).toBe('Scheduled')
+      await saveContentCollaborationHandler({
+        ctx: admin, input: { ...input, scheduleDecision: 'keep' },
+      })
+      expect(await db.get(Article, documentId)).toMatchObject({
+        title: 'Confirmed edits', _visibility: 'published',
+      })
+      expect(await getEventService().schedules.get(scheduleId)).toMatchObject({
+        state: 'active', trigger: { at },
+      })
+    })
 
     it('requires specific permissions on every read and mutation', async () => {
       const ctx = context([`content.${Article.name}.updateAny`, `content.${Article.name}.readAny`])

@@ -443,6 +443,10 @@ export const createMongoVersionAdapter = (
 
     const restored = {
       ...version.snapshot,
+      // Publication is live workflow state, independent of historical edits.
+      ...(getContentTypeByName(version.contentType)?.documentVisibility
+        ? { _visibility: before?._visibility ?? 'draft' }
+        : {}),
       _id: version.documentId,
       _revision: nextRevision,
       _schemaVersion: contentType.schemaVersion ?? version.schemaVersion,
