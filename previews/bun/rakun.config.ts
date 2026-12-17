@@ -4,37 +4,66 @@ import { createLocalMediaServiceConfig } from '@rakun-kit/bun/media'
 import tailwindcss from '@tailwindcss/postcss'
 
 import {
+  Carousel,
+  CarouselSlide,
   Counter,
+  Hero,
   LinkSection,
   Page,
   PageSection,
   RichSection,
+  Service,
+  ServiceCategory,
+  ServiceGrid,
   TemplateSection,
   previewManagerLanguages,
 } from './src/rakun'
 
 export const bootstrap: RakunBootstrapOptions = {
   literals: {
-    'previewBun.templateHeaderTitle': {
-      description: 'Heading of the shared Bun preview template header',
-      defaultMessage: 'Shared template header',
+    'previewBun.brand': {
+      defaultMessage: 'Forma Studio',
+      description: 'Demo studio name',
       usedBy: ['TemplateSection'],
     },
-    'previewBun.templateHeaderBody': {
-      description: 'Instructions in the shared Bun preview template header',
-      defaultMessage:
-        'Edit this module in Template. In Content, add page modules before or after it.',
+    'previewBun.servicesLink': {
+      defaultMessage: 'Services',
+      description: 'Services navigation link',
       usedBy: ['TemplateSection'],
+    },
+    'previewBun.aboutLink': {
+      defaultMessage: 'Studio',
+      description: 'Studio navigation link',
+      usedBy: ['TemplateSection'],
+    },
+    'previewBun.contactLink': {
+      defaultMessage: 'Let’s talk',
+      description: 'Contact navigation link',
+      usedBy: ['TemplateSection'],
+    },
+    'previewBun.carouselRole': {
+      defaultMessage: 'carousel',
+      description: 'Accessible carousel role description',
+      usedBy: ['Carousel'],
+    },
+    'previewBun.previousSlide': {
+      defaultMessage: 'Previous project',
+      description: 'Previous carousel slide button',
+      usedBy: ['Carousel'],
+    },
+    'previewBun.nextSlide': {
+      defaultMessage: 'Next project',
+      description: 'Next carousel slide button',
+      usedBy: ['Carousel'],
     },
     'previewBun.templateFooterTitle': {
       description: 'Heading of the shared Bun preview template footer',
-      defaultMessage: 'Shared template footer',
+      defaultMessage: 'Good things start with a conversation.',
       usedBy: ['TemplateSection'],
     },
     'previewBun.templateFooterBody': {
-      description: 'Instructions in the shared Bun preview template footer',
-      defaultMessage:
-        'Each page has its own modules between the locked template modules. Try adding or moving one in Content.',
+      description: 'Studio description in the shared footer',
+      defaultMessage: 'Design, development and a little clarity. Working everywhere, from Madrid.',
       usedBy: ['TemplateSection'],
     },
     'previewBun.counterLabel': {
@@ -43,19 +72,19 @@ export const bootstrap: RakunBootstrapOptions = {
       usedBy: ['Counter'],
     },
     'previewBun.homeLink': {
-      defaultMessage: 'Home page',
+      defaultMessage: 'Home',
       description: 'Link from the Bun preview page to its home route',
-      usedBy: ['NotFound', 'PageSection'],
+      usedBy: ['NotFound'],
     },
     'previewBun.managerLink': {
       defaultMessage: 'Manager',
       description: 'Link from the Bun preview page to the Rakun manager',
-      usedBy: ['PageSection'],
+      usedBy: ['TemplateSection'],
     },
     'previewBun.navigationLabel': {
-      defaultMessage: 'Preview routes',
+      defaultMessage: 'Main navigation',
       description: 'Accessible label for the Bun preview route links',
-      usedBy: ['PageSection'],
+      usedBy: ['TemplateSection'],
     },
     'previewBun.notFoundTitle': {
       defaultMessage: 'Page not found',
@@ -66,7 +95,19 @@ export const bootstrap: RakunBootstrapOptions = {
   internalContentTypes: {
     Page,
   },
-  contentTypes: [PageSection, Counter, LinkSection, RichSection, TemplateSection],
+  contentTypes: [
+    PageSection,
+    Counter,
+    LinkSection,
+    RichSection,
+    TemplateSection,
+    Hero,
+    ServiceCategory,
+    Service,
+    ServiceGrid,
+    CarouselSlide,
+    Carousel,
+  ],
   managerLanguages: previewManagerLanguages,
   eventSystem: {
     enabled: process.env.RAKUN_EVENT_SYSTEM_ENABLED === 'true',

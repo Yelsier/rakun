@@ -52,6 +52,100 @@ export const TemplateSection = new ContentType({
   listFields: ['placement'],
 })
 
+export const Hero = new ContentType({
+  name: 'Hero',
+  modulePicker: {
+    title: 'previewBun.modules.hero.title',
+    description: 'previewBun.modules.hero.description',
+    icon: 'PanelTop',
+  },
+  fields: {
+    eyebrow: f.string().optional(),
+    title: f.string(),
+    body: f.string().type('Textarea').optional(),
+    link: f.link().optional(),
+  },
+  listFields: ['title'],
+})
+
+export const ServiceCategory = new ContentType({
+  name: 'ServiceCategory',
+  menu: {
+    title: 'previewBun.contentTypes.serviceCategory.menu',
+    icon: 'Tags',
+    category: 'previewBun.contentTypes.category',
+  },
+  fields: {
+    title: f.string(),
+    slug: f.string().type('Slug'),
+    description: f.string().type('Textarea').optional(),
+  },
+  listFields: ['title', 'slug'],
+  uniques: [['slug']],
+})
+
+export const Service = new ContentType({
+  name: 'Service',
+  dynamicDataSource: true,
+  menu: {
+    title: 'previewBun.contentTypes.service.menu',
+    icon: 'BriefcaseBusiness',
+    category: 'previewBun.contentTypes.category',
+  },
+  fields: {
+    title: f.string(),
+    slug: f.string().type('Slug'),
+    summary: f.string().type('Textarea'),
+    category: f.relation(ServiceCategory, 'existing'),
+    duration: f.string().optional(),
+    featured: f.boolean().optional(),
+    deliverables: f.array(f.string()).optional(),
+    link: f.link().optional(),
+  },
+  listFields: ['title', 'category.title', 'featured'],
+  uniques: [['slug']],
+})
+
+export const ServiceGrid = new ContentType({
+  name: 'ServiceGrid',
+  modulePicker: {
+    title: 'previewBun.modules.serviceGrid.title',
+    description: 'previewBun.modules.serviceGrid.description',
+    icon: 'LayoutGrid',
+  },
+  fields: {
+    title: f.string(),
+    body: f.string().type('Textarea').optional(),
+    services: f.relation(Service, 'existing').multiple(),
+  },
+  listFields: ['title'],
+})
+
+export const CarouselSlide = new ContentType({
+  name: 'CarouselSlide',
+  fields: {
+    eyebrow: f.string().optional(),
+    title: f.string(),
+    body: f.string().type('Textarea').optional(),
+    tone: f.select(['sage', 'sand', 'lavender']),
+    link: f.link().optional(),
+  },
+}).hideFromManager()
+
+export const Carousel = new ContentType({
+  name: 'Carousel',
+  modulePicker: {
+    title: 'previewBun.modules.carousel.title',
+    description: 'previewBun.modules.carousel.description',
+    icon: 'GalleryHorizontalEnd',
+  },
+  fields: {
+    title: f.string(),
+    slides: f.relation(CarouselSlide, 'new').multiple().min(1),
+  },
+  listFields: ['title'],
+})
+
 export const Page = new ContentType({
   name: 'Page',
   permissions: 'Page',
@@ -65,6 +159,9 @@ export const Page = new ContentType({
     slug: f.string().type('Slug').translatable().required(),
   },
   iterator: [
+    { contentType: Hero, type: 'new' },
+    { contentType: ServiceGrid, type: 'new' },
+    { contentType: Carousel, type: 'new' },
     { contentType: PageSection, type: 'existing' },
     { contentType: Counter, type: 'new' },
     { contentType: LinkSection, type: 'new' },
@@ -76,11 +173,17 @@ export const Page = new ContentType({
 })
 
 export const keyedContentTypes = {
+  Carousel,
+  CarouselSlide,
   Counter,
+  Hero,
   LinkSection,
   Page,
   PageSection,
   RichSection,
+  Service,
+  ServiceCategory,
+  ServiceGrid,
   TemplateSection,
 }
 

@@ -13,10 +13,38 @@ bun preview:bun:seed
 bun preview:bun
 ```
 
-Open `http://localhost:4200/`, `http://localhost:4200/about`, or
-`http://localhost:4200/manager`. The seeded manager login is
+The demo is a minimal website for the fictional **Forma Studio**. Open
+`http://localhost:4200/`, `/services`, `/about`, `/contact`, or `/manager`.
+The seeded manager login is
 `admin@example.com` / `admin123`. MongoDB defaults to
 `mongodb://127.0.0.1:27017/rakun_preview_bun`.
+
+### Demo content
+
+- Four published static pages: Home, Services, Studio and Contact.
+- Three service categories: Strategy, Design and Development.
+- Six services with a category relation, summary, duration, featured flag,
+  deliverables and a contact link. Services and categories are reusable content
+  records; they do not have individual public routes.
+- **Hero**: eyebrow, heading, introduction and an optional link.
+- **Service grid**: an ordered selection of existing services. Editing a service
+  or category updates the related cards wherever they appear.
+- **Project carousel**: three fictional projects with inline slides, editable
+  text, a color selector, optional links and previous/next buttons. Its artwork
+  uses CSS, so the seed needs no downloads or external image services.
+- The existing page section, rich text, link and counter modules remain
+  available. The Studio page includes the rich text editor and client counter.
+
+In the manager, try editing **Services** and **Service categories**, reordering
+services inside a page's grid, or adding a Hero or Carousel under **Pages →
+Home → Content**. Page sections can be shared; carousel slides are inline.
+The contact address uses the reserved `.example` domain and does not receive mail.
+
+Running `bun preview:bun:seed` again updates the demo pages, services and
+categories in place, including their module content. It preserves unrelated
+records and an existing manager password. Seed outcomes are recorded in the
+persistent event log. Use `seed:template` below when you only want the shared
+template without resetting page content.
 
 The media library uses Bun local storage in `.rakun/media` (outside the build
 output). Override the directory with `RAKUN_MEDIA_DIR` and the private URL signing
@@ -24,10 +52,8 @@ secret with `RAKUN_MEDIA_TOKEN_SECRET`. The preview supplies a development secre
 by default. Files upload through `/api/media/upload`; public and signed private
 URLs are served by the same Bun application.
 
-To try the rich text editor, open **Pages → Home → Content** in the manager
-and edit **Rich text demo**. The Home page renders the saved module.
-
-The shared Template contains a header and footer. Open **Pages → Home → Content**
+The shared Template contains the navigation header and studio footer.
+Open **Pages → Home → Content**
 to see them as locked, collapsed cards. Add modules with the single button at
 the end, then drag any card (including the locked ones) to reorder this page. Edit the shared modules in **Template**; the About page uses the
 same template.

@@ -1,0 +1,38 @@
+import { Link } from '@rakun-kit/bun'
+
+import type { Props } from '../rakun'
+
+export default function ServiceGrid({ title, body, services }: Props<'ServiceGrid'>) {
+  return (
+    <section className="preview-section">
+      <div className="preview-section-heading">
+        <h2>{title}</h2>
+        {body ? <p>{body}</p> : null}
+      </div>
+      <div className="preview-service-grid">
+        {services.map((service) => (
+          <article className="preview-service" key={service._id}>
+            <p className="preview-eyebrow">{service.category.title}</p>
+            <h3>{service.title}</h3>
+            <p>{service.summary}</p>
+            {service.deliverables?.length ? (
+              <ul>
+                {service.deliverables.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="preview-service-meta">
+              {service.duration ? <span>{service.duration}</span> : null}
+              {service.link ? (
+                <Link href={service.link.href}>
+                  {service.link.title} <span aria-hidden="true">↗</span>
+                </Link>
+              ) : null}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}

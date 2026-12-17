@@ -64,6 +64,16 @@ Main packages:
 - If a change touches media, review `core/src/media`, `manager-react/src/components/media`, `adapters/express/src/media.ts`, `adapters/next/src/media.ts`, and `adapters/s3/src`.
 - Run the smallest test/build that covers the change; expand to `bun run build` when exports, shared types, or contracts change.
 
+### Browser Testing
+
+- Use Vercel's `agent-browser` CLI for browser automation and UI/end-to-end checks instead of Playwright scripts or Playwright MCP.
+- Install globally with `npm install -g agent-browser`, then run `agent-browser install` to download the browser.
+- Before the first use, run `agent-browser skills get core` and follow the guide for the installed version.
+- Get a dedicated session with `agent-browser session id --scope worktree --prefix rakun` and pass the returned name with `--session <name>` on every browser command.
+- Start the relevant preview, run `agent-browser --session <name> open <local-url>`, inspect it with `snapshot -i`, and interact using the returned refs. In PowerShell, quote refs such as `'@e1'`.
+- After navigation, take a fresh snapshot. Wait for the expected text, element, or URL before checking the result.
+- Close the task's browser with `agent-browser --session <name> close` when finished. Keep using the existing Bun test commands for unit and API tests.
+
 ### Thematic Stack Validation
 
 - When using `$thematic-stacked-prs` to split an original/global feature branch into `feature-*` branches, run the relevant tests once on the original source tip that contains the complete cumulative change before extracting the thematic branches.
