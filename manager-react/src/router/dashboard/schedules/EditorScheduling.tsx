@@ -39,13 +39,15 @@ export function EditorScheduling() {
     <div className="flex flex-wrap gap-2">
       {hasPermissions(['system.schedules.manage']) && (
         <ScheduleDialog
+          key={`${contentTypeName}:${contentTypeId}:${localeVariantRoute?.key}:${languageCode}`}
+          kind="content"
           target={{
             contentType: contentTypeName,
             documentId: contentTypeId,
             routeKey: localeVariantRoute?.key,
             languageCodes: localeVariantRoute ? [languageCode] : undefined,
+            withdrawalScope: 'document',
           }}
-          timezone={query.data.timezone}
           trigger={
             <Button size="sm" variant="outline">
               <CalendarClock />

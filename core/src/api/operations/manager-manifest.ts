@@ -11,6 +11,11 @@ export const managerOperationManifest = {
     method: "post",
     path: "/manager/schedules/list",
   },
+  "manager.events.list": {
+    kind: "query",
+    method: "post",
+    path: "/manager/events/list",
+  },
   "manager.schedules.save": {
     kind: "mutation",
     method: "post",

@@ -2,16 +2,67 @@ import type { ManagerLocalePack } from '@rakun-kit/manager-react/i18n'
 
 /** Spanish manager UI messages. */
 export const esManagerMessages: ManagerLocalePack['messages'] = {
+  'schedules.delete': 'Borrar programación',
+  'schedules.deleteHint':
+    'Quita esta definición cancelada del calendario y de la lista de definiciones. Se conservará el historial de ejecuciones y auditoría.',
+  'schedules.reactivate': 'Reactivar programación',
+  'schedules.reactivateOnceHint':
+    'Elige una fecha futura para ejecutar de nuevo esta acción con su configuración guardada.',
+  'schedules.reactivateCronHint':
+    'Continúa desde la próxima fecha futura en la zona horaria original. No se repetirán las fechas transcurridas mientras estuvo cancelada.',
+  'schedules.reactivateLinkedHint':
+    'Para volver a programar esta ventana de publicación vinculada, crea una nueva ventana desde el editor del contenido.',
+  'filters.apply': 'Aplicar filtros',
+  'events.title': 'Eventos',
+  'events.description': 'Consulta los eventos de dominio y las ejecuciones de tareas.',
+  'events.domain': 'Eventos de dominio',
+  'events.executions': 'Ejecuciones',
+  'events.view': 'Vista de eventos',
+  'events.type': 'Tipo de evento / tarea',
+  'events.occurredAt': 'Emitido el',
+  'events.version': 'Versión',
+  'events.actor': 'Actor',
+  'events.correlationId': 'ID de correlación',
+  'events.causationId': 'ID del evento causante',
+  'events.deliveries': 'Ejecuciones de suscriptores durables',
+  'events.noExecutions':
+    'No hay ejecuciones de tareas. Los suscriptores transaccionales se completan al confirmar el evento y no crean trabajos separados.',
+  'events.jobsPermission':
+    'Consultar las ejecuciones de suscriptores requiere permiso para leer trabajos.',
+  'events.empty': 'No hay eventos de dominio con estos filtros.',
+  'events.disabled': 'El historial de eventos está disponible al activar los eventos durables.',
+  'events.loadError': 'No se pudieron cargar los eventos o las ejecuciones.',
+  'events.rangeError': 'La fecha final debe ser posterior a la inicial.',
+  'events.firstPage': 'Primera página de eventos',
+  'events.nextPage': 'Siguiente página de eventos',
+  'schedules.schedule': 'Programar',
+  'schedules.scheduleBackup': 'Programar backup',
+  'schedules.backupHint':
+    'Crea un backup de todo el contenido una vez o de forma recurrente. Requiere un worker persistente.',
+  'schedules.contentHint':
+    'Elige cuándo publicar o despublicar este contenido. Despublicar pasa el documento o variante completo a borrador. Guarda antes tus cambios.',
+  'schedules.optionalWithdrawal': 'Despublicar el (opcional)',
+  'schedules.repeat': 'Repetir',
+  'schedules.daily': 'Cada día',
+  'schedules.weekly': 'Cada semana',
+  'schedules.customRecurrence': 'Personalizada (cron)',
+  'schedules.firstRun': 'A partir del',
+  'schedules.localTimezone': 'Las fechas y la recurrencia usan tu zona horaria ({timezone}).',
+  'schedules.dateError':
+    'Elige una fecha futura. La fecha de despublicación debe ser posterior a la publicación.',
   'schedules.filters': 'Filtros',
+  'schedules.clearFilters': 'Limpiar filtros',
   'schedules.view': 'Vista de programaciones',
   'schedules.calendarView': 'Calendario',
   'schedules.agendaView': 'Agenda',
+  'schedules.definitionsView': 'Definiciones',
+  'schedules.emptyDefinitions': 'No hay definiciones de programación con estos filtros.',
   'schedules.executorStatus': 'Estado del ejecutor',
   'schedules.failureCount': '{count} fallidos',
   'schedules.disabledTitle': 'Las programaciones no están activadas',
   'schedules.title': 'Programaciones',
   'schedules.description':
-    'Planifica acciones y consulta sus previsiones e historial de ejecución.',
+    'Consulta y gestiona las definiciones de programación. Las ejecuciones internas de eventos están en Debug → Eventos.',
   'schedules.active': 'Activa',
   'schedules.paused': 'Pausada',
   'schedules.completed': 'Completada',
@@ -22,11 +73,11 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'schedules.skipped': 'Omitida',
   'schedules.forecast': 'Prevista',
   'schedules.publish': 'Publicar contenido',
-  'schedules.withdraw': 'Retirar contenido',
+  'schedules.withdraw': 'Despublicar contenido',
   'schedules.backup': 'Crear backup',
   'schedules.edit': 'Editar programación',
   'schedules.create': 'Crear programación',
-  'schedules.action': 'Acción / tipo de tarea',
+  'schedules.action': 'Acción',
   'schedules.contentType': 'Tipo de contenido',
   'schedules.documentId': 'ID del documento',
   'schedules.routeKey': 'Clave de ruta (contenido por idioma)',
@@ -94,11 +145,11 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'schedules.calendar': 'Calendario mensual',
   'schedules.agenda': 'Timeline / agenda',
   'schedules.calendarHint':
-    'El calendario y la agenda usan {timezone}. El detalle conserva la zona de la programación. Las previsiones no son trabajos completados.',
-  'schedules.loadError': 'No se pudieron cargar las programaciones o los trabajos.',
+    'El calendario y la agenda usan {timezone}. El detalle conserva la zona de la programación. Las fechas representan definiciones; los resultados están en Debug → Eventos.',
+  'schedules.loadError': 'No se pudieron cargar las definiciones de programación.',
   'schedules.partial':
-    'Esta vista es una página limitada. Usa los controles de páginas de programaciones y trabajos o reduce las fechas y filtros para consultar más trabajo.',
-  'schedules.empty': 'No hay ocurrencias ni trabajos en este rango.',
+    'Esta vista es una página limitada. Usa los controles de páginas de programaciones o reduce las fechas y filtros para consultar más definiciones.',
+  'schedules.empty': 'No hay fechas programadas en este rango.',
   'schedules.firstJobs': 'Primera página de trabajos',
   'schedules.moreJobs': 'Siguiente página de trabajos',
   'schedules.definitions': 'Definiciones de programación',
@@ -114,7 +165,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
     'Mantén las fechas para incluir los cambios guardados o cancela las programaciones pendientes al guardar. Cierra el diálogo para dejar el contenido sin guardar. Usa otra variante para preparar contenido independiente.',
   'schedules.keepAndSave': 'Mantener fechas y guardar',
   'schedules.cancelAndSave': 'Cancelar programaciones y guardar',
-  'schedules.scheduleContent': 'Programar publicación / retirada',
+  'schedules.scheduleContent': 'Programar contenido',
   'schedules.scheduledContent': 'Acciones programadas',
   'contentEdit.previewWidth': '{width} px',
   'contentEdit.pageStructure': 'Estructura',
@@ -127,21 +178,23 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.templateSourceAbbreviation': 'T',
   'contentEdit.moduleTreeLabel': '{title} {source}',
   'contentEdit.addTemplateModule': 'Añadir módulo de plantilla',
-  'modules.sharedTemplateDescription': 'Este módulo se compartirá con todas las páginas de este tipo de contenido.',
+  'modules.sharedTemplateDescription':
+    'Este módulo se compartirá con todas las páginas de este tipo de contenido.',
   'contentEdit.emptyStructure': 'Esta página no tiene módulos.',
   'contentEdit.moveModuleUp': 'Subir módulo',
   'contentEdit.moveModuleDown': 'Bajar módulo',
   'contentEdit.moveModuleToTemplate': 'Mover a plantilla',
   'contentEdit.removeModuleTitle': 'Eliminar módulo',
-  'contentEdit.removeModuleDescription': '¿Eliminar este módulo de la página? El cambio se aplica al guardar la página. Los documentos compartidos referenciados se conservan.',
-  'contentEdit.removeTemplateModuleDescription': '¿Eliminar este módulo de la plantilla compartida? Guardar la plantilla afecta a todas las páginas que la utilizan. Los documentos compartidos referenciados se conservan.',
+  'contentEdit.removeModuleDescription':
+    '¿Eliminar este módulo de la página? El cambio se aplica al guardar la página. Los documentos compartidos referenciados se conservan.',
+  'contentEdit.removeTemplateModuleDescription':
+    '¿Eliminar este módulo de la plantilla compartida? Guardar la plantilla afecta a todas las páginas que la utilizan. Los documentos compartidos referenciados se conservan.',
   'contentEdit.backToModule': 'Volver al módulo seleccionado',
   'contentEdit.sharedLayoutWarning':
     'Documento compartido. Guardar este módulo afecta a todas las páginas que lo utilizan. Guardar la página no guarda este documento.',
   'contentEdit.sharedLayoutSaved': 'Módulo compartido guardado',
   'contentEdit.sharedLayoutPending': 'Módulo compartido: cambios o sincronización pendientes',
   'contentEdit.saveSharedModule': 'Guardar módulo compartido',
-
 
   'settings.redirects.keepQuery': 'Mantener los parámetros originales',
   'settings.redirects.dropQuery': 'Eliminar los parámetros de consulta',
@@ -200,8 +253,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
     'Abre un informe guardado para revisar cómo ha evolucionado esta página.',
   'contentEdit.seoHistoryCurrent': 'Volver al informe actual',
   'contentEdit.seoHistoryLoading': 'Cargando informes anteriores…',
-  'contentEdit.seoHistoryLoadError':
-    'No se pudieron cargar los informes SEO anteriores.',
+  'contentEdit.seoHistoryLoadError': 'No se pudieron cargar los informes SEO anteriores.',
   'contentEdit.seoHistoryEmpty':
     'Todavía no hay informes guardados para esta página y este idioma.',
   'contentEdit.seoHistoryScore': '{score}/100',
@@ -227,28 +279,23 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'seoAudit.historyTitle': 'Evolución',
   'seoAudit.historyDescription':
     'Cada auditoría del sitio se guarda con su fecha para poder seguir los cambios.',
-  'seoAudit.historySummary':
-    '{documents} páginas · {errors} errores · {warnings} avisos',
+  'seoAudit.historySummary': '{documents} páginas · {errors} errores · {warnings} avisos',
   'seoAudit.noHistory': 'No hay auditorías del sitio guardadas.',
   'seoAudit.pageHistoryTitle': 'Informes recientes de páginas',
   'seoAudit.pageHistoryDescription':
     'Informes generados desde la pestaña SEO de documentos individuales.',
   'seoAudit.finding.missingTitle': 'La página no tiene título SEO.',
-  'seoAudit.finding.defaultTitle':
-    'La página usa el título SEO global predeterminado.',
+  'seoAudit.finding.defaultTitle': 'La página usa el título SEO global predeterminado.',
   'seoAudit.finding.titleLength': 'El título está fuera de la longitud recomendada.',
   'seoAudit.finding.missingDescription': 'La página no tiene meta description.',
-  'seoAudit.finding.defaultDescription':
-    'La página usa la meta description global predeterminada.',
-  'seoAudit.finding.descriptionLength':
-    'La descripción está fuera de la longitud recomendada.',
+  'seoAudit.finding.defaultDescription': 'La página usa la meta description global predeterminada.',
+  'seoAudit.finding.descriptionLength': 'La descripción está fuera de la longitud recomendada.',
   'seoAudit.finding.noIndex': 'La página declara noindex.',
   'seoAudit.finding.missingCanonicalBase':
     'No hay URL canónica ni está configurada la URL del sitio.',
   'seoAudit.finding.incompleteOpenGraph': 'Faltan campos Open Graph personalizados: {fields}.',
   'seoAudit.finding.duplicateTitle': 'Otra página utiliza el mismo título SEO.',
-  'seoAudit.finding.duplicateDescription':
-    'Otra página utiliza la misma meta description.',
+  'seoAudit.finding.duplicateDescription': 'Otra página utiliza la misma meta description.',
   'login.brand': 'Rakun Manager',
   'login.welcome': 'Bienvenido a Rakun Manager',
   'login.email': 'Email',
@@ -530,8 +577,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
     'Se volverán a procesar {count} archivos multimedia seleccionados con los ajustes de optimización de la barra de medios. Se conservarán sus referencias y detalles.',
   'media.bulkReimported':
     'Se reimportaron {count} {count, plural, one {archivo multimedia} other {archivos multimedia}}',
-  'media.bulkReimportNoImages':
-    'Selecciona al menos una imagen para reimportar',
+  'media.bulkReimportNoImages': 'Selecciona al menos una imagen para reimportar',
   'media.bulkReimportNoMedia': 'Selecciona al menos una imagen o un vídeo para reimportar',
   'media.reimportSelectedCount': 'Reimportar',
   'media.saveEditedImageError': 'No se pudo guardar la imagen editada',
@@ -701,8 +747,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.collaboration.connecting': 'Conectando',
   'contentEdit.collaboration.synced': 'Cambios compartidos guardados',
   'contentEdit.collaboration.unsaved': 'Cambios compartidos sin guardar',
-  'contentEdit.collaboration.offline':
-    'Sin conexión · cambios guardados localmente',
+  'contentEdit.collaboration.offline': 'Sin conexión · cambios guardados localmente',
   'contentEdit.collaboration.error': 'SincronizaciÃ³n interrumpida',
   'contentEdit.presence.viewers':
     '{count, plural, one {# persona viendo} other {# personas viendo}}',
@@ -710,8 +755,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.presence.more': '+{count}',
   'contentEdit.presence.viewing': 'Viendo este documento',
   'contentEdit.presence.editingField': 'Editando {field}',
-  'contentEdit.collaborationUnavailable':
-    'No se pudo cargar el documento colaborativo.',
+  'contentEdit.collaborationUnavailable': 'No se pudo cargar el documento colaborativo.',
   'contentEdit.requiredField': 'Campo obligatorio',
   'contentEdit.fieldHelp': 'Ayuda del campo',
   'contentEdit.translatableField': 'Campo traducible',
@@ -815,8 +859,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.seoCheckSocial': 'Metadatos sociales',
   'contentEdit.seoSocialGood':
     'El título, la descripción y la imagen de Open Graph están presentes.',
-  'contentEdit.seoSocialMissing':
-    'Campos de Open Graph ausentes: {fields}.',
+  'contentEdit.seoSocialMissing': 'Campos de Open Graph ausentes: {fields}.',
   'contentEdit.seoSocialFieldTitle': 'título',
   'contentEdit.seoSocialFieldDescription': 'descripción',
   'contentEdit.seoSocialFieldImage': 'imagen',
@@ -895,8 +938,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'linkPicker.loadError': 'No se pudieron cargar los destinos del enlace.',
   'linkPicker.routeRequired': 'Elige un tipo de página.',
   'linkPicker.itemRequired': 'Elige un elemento.',
-  'linkPicker.publishedRequired':
-    'Solo las páginas publicadas se incluyen en Contenido para IA.',
+  'linkPicker.publishedRequired': 'Solo las páginas publicadas se incluyen en Contenido para IA.',
   'menuField.addItem': 'Añadir elemento',
   'menuField.empty': 'Añade el primer elemento para construir este menú.',
   'menuField.instructions':
@@ -1051,7 +1093,8 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'dynamicData.directField': 'Campo directo',
   'dynamicData.relatedCollection': 'Colección relacionada',
   'dynamicData.nestedList': 'Lista anidada',
-  'dynamicData.nestedListHelp': 'Elige un campo directo o mapea cada elemento de una lista anidada.',
+  'dynamicData.nestedListHelp':
+    'Elige un campo directo o mapea cada elemento de una lista anidada.',
   'dynamicData.fieldOn': 'Campo en',
   'dynamicData.collectionToQuery': 'Colección a consultar',
   'dynamicData.relationTo': 'Relación con',

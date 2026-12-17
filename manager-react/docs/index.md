@@ -44,45 +44,72 @@ forms keep independent save scopes. The editor puts Save after its utility actio
 The manager uses bundled Inter, accessible action colors and semantic status tokens
 in both themes, and honors reduced motion. Hosts overriding CSS should preserve
 focus indicators, viewport insets, touch targets and internal workspace scrolling.
-Page recipes are internal and are not package exports.
+Filter forms share an inline-end action row (right in LTR): Apply filters with a filter icon,
+then Reset with a counterclockwise arrow. Reset clears draft/applied filters and
+pagination. Page and filter recipes are internal and are not package exports.
 
-## Schedules and jobs
+## Schedules and events
 
-The `/schedules` route provides monthly calendar and timeline/agenda views of future
-occurrences and real executions. Assign `system.schedules.read` and/or
-`system.jobs.read` to expose it in the sidebar. Managing schedules/jobs separately
-requires `system.schedules.manage` / `system.jobs.manage`, plus the affected
-resource's permissions. Backup access also requires the corresponding Backup
-permission. These are assignable through User Roles.
+The `/schedules` route offers Calendar, Agenda and Definitions views. The definition
+table appears only in its own view; filters and pagination are shared across views.
+Calendar and agenda display only schedule definitions and their
+planned occurrences. They never list subscriber jobs or other internal side
+effects. Occurrences are calculated from each definition, including past dates and
+completed, paused or cancelled definitions; the displayed status belongs to the
+definition, not to an execution. A completed definition has no further occurrences
+and does not imply its job succeeded. Definitions refresh on every page entry,
+even when cached, and every 30 seconds while open.
 
-Forms create/edit integrated publication, independent withdrawal and backup
-schedules, including cron, IANA timezone, execution windows and overlap policies.
-A new one-off publication can have a linked withdrawal; cancel both definitions
-and recreate the window to change its dates. Recurrences support pause/resume;
-pending work can be cancelled and failed jobs explicitly retried. Custom tasks are
-visible, but their inputs/creation stay server-configured. Job details include
-attempts, timestamps, delay, safe results and content/job/correlated-audit links.
-Health shows shared executor activation, oldest overdue work and failures.
+Assign `system.schedules.read` to expose the calendar and
+`system.schedules.manage` plus resource permissions to cancel definitions from
+their details, with confirmation. Cancelled definitions offer confirmed deletion
+and reactivation. Deletion removes their calendar dates and definition rows while
+preserving Debug history. Reactivation asks for a future date for one-off actions;
+cron starts at the next future occurrence without replaying cancelled dates. Linked
+publication windows must be recreated together in the editor. Reset removes resource/action/state restrictions, resets
+pagination and restores the displayed month's date range. Views mark bounded or
+partial pages and offer definition pagination. Dates use the browser timezone;
+details retain the schedule timezone.
 
-The calendar and agenda use the browser timezone, while details retain the
-schedule timezone. Forms convert local dates to UTC instants; cron uses the selected
-IANA zone. Views mark bounded/partial pages and offer independent definition/job
-pagination. Forecasts have explicit limits; narrow filters/date ranges for dense
-recurrences. See core's installed `dist/docs/schedules.md` for exact limits, contracts
-and guarantees. The UI refreshes definitions every 30 seconds and jobs every 10
-seconds while mounted, independently of realtime transport.
+Saved content's toolbar schedules publication/withdrawal for the current document,
+route and language without resource identifiers. Publication can include a linked
+withdrawal. Editor withdrawals use `withdrawalScope: 'document'`: the whole document
+or variant moves to draft, removing its public routes across languages. Other
+variants remain untouched. Assignment identity guards prevent withdrawing a newer
+publication. Cancel both definitions and recreate a linked window to retime it.
+Settings → System schedules all-content backups once, daily, weekly or with custom
+cron, no earlier than the selected local date/time. Forms use the browser's IANA
+zone and default execution/overlap policies; advanced targeting and lifecycle
+controls remain available through manager operations and server APIs.
 
-Saved content's toolbar offers publication/withdrawal scheduling with the current
-route/language prefilled. Saving or restoring scheduled content opens a confirmation
-to keep dates including the changes or cancel pending schedules while saving;
-dismissing leaves content unsaved. Use a separate variant for independent content.
-This also applies to collaborative Save; unsaved Yjs sync does not schedule/save
-content. Scheduling requires durable events and transactional MongoDB. Configure
-worker/ticks through the adapter; backups need a persistent worker.
+Saving or restoring scheduled content asks whether to keep dates including the
+changes or cancel schedules while saving; dismissing leaves content unsaved. This
+also applies to collaborative Save. Unsaved Yjs sync does not schedule/save content.
+Durable scheduling requires transactional MongoDB and an adapter worker/tick;
+backups require a persistent worker. See core's installed `dist/docs/schedules.md`.
 
-Deep links accept `/schedules?jobId=...`,
-`/schedules?resourceType=...&resourceId=...` and
-`/debugging/logs?correlationId=...`. Navigation respects the host `basePath`.
+### Debug → Events
+
+`/debugging/events` has two views, refreshed every 10 seconds:
+
+- Domain events: `manager.events.list` returns safe event metadata (type, version,
+  emission time, actor, resource, correlation and causation), without event payloads.
+  Requires `system.eventLog.read` plus resource read/ownership permissions.
+- Executions: `manager.jobs.list` shows task/subscriber states, attempts, timestamps,
+  delay, safe results and errors, plus shared executor health. Requires
+  `system.jobs.read` plus resource permissions. It includes internal side effects
+  and scheduled jobs. Opening a domain event filters deliveries by `eventId`.
+
+Both views support type, resource, correlation and date filters, clear/reset,
+refresh and bounded cursor pagination. Transactional subscribers commit with the
+event and do not have durable job rows. Event history requires durable events;
+audit logs remain available independently at `/debugging/logs`. No private event or
+task inputs are returned. The Debug card/sidebar respect each view's permissions.
+
+Deep links support `/debugging/events?correlationId=...`,
+`/debugging/events?jobId=...`, `/schedules?resourceType=...&resourceId=...` and
+`/debugging/logs?correlationId=...`. Legacy `/schedules?jobId=...` opens execution
+diagnostics. Navigation respects the host `basePath`.
 
 ## Visual page editor
 

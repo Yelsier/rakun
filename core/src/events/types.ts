@@ -148,6 +148,16 @@ export type JobQuery = {
   limit?: number
 }
 
+export type DomainEventQuery = {
+  before?: { at: Date; id: string }
+  type?: string
+  correlationId?: string
+  resource?: EventLogResource
+  from?: Date
+  to?: Date
+  limit?: number
+}
+
 export type ExecutorHealth = {
   lastActivatedAt?: Date
   lastFailureAt?: Date
@@ -166,6 +176,7 @@ export interface EventRepository {
   saveTaskEffect(id: string, result: JsonValue): Promise<void>
   append(event: DomainEvent<JsonValue>): Promise<void>
   getEvent(id: string): Promise<DomainEvent<JsonValue> | null>
+  listEvents(query: DomainEventQuery): Promise<Array<DomainEvent<JsonValue>>>
   enqueue(job: TaskJob): Promise<TaskJob>
   getJob(id: string): Promise<TaskJob | null>
   listJobs(query: JobQuery): Promise<TaskJob[]>

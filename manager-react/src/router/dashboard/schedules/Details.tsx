@@ -13,24 +13,31 @@ import { useSession } from '@/state/session'
 import { useManagerNavigation } from '@/state/navigation'
 import { type CalendarEntry } from './Calendar'
 import { actionKey, formatInstant, stateKeys } from './shared'
+import { ReactivateScheduleDialog } from './ReactivateScheduleDialog'
 
 export function ScheduleDetails({
   entry,
   onClose,
-  onJobAction,
+  onCancelSchedule,
+  onDeleteSchedule,
+  onReactivateSchedule,
+  pending,
 }: {
   entry: CalendarEntry | null
   onClose: () => void
-  onJobAction: (id: string, action: 'cancel' | 'retry') => void
+  onCancelSchedule: (id: string, revision: number) => void
+  onDeleteSchedule: (id: string, revision: number) => void
+  onReactivateSchedule: (id: string, revision: number, at?: string) => Promise<boolean>
+  pending: boolean
 }) {
   const t = useTranslations()
   const { hasPermissions } = useSession()
   const navigation = useManagerNavigation()
   if (!entry) return null
-  const { schedule, job } = entry
-  const resource = job?.resource ?? schedule?.resource
-  const correlationId = job?.correlationId ?? schedule?.correlationId
-  const timezone = job?.timezone ?? schedule?.timezone ?? 'UTC'
+  const { schedule } = entry
+  const resource = schedule.resource
+  const correlationId = schedule.correlationId
+  const timezone = schedule.timezone
   return (
     <Dialog
       open
@@ -51,44 +58,7 @@ export function ScheduleDetails({
           <dd>{formatInstant(entry.at, timezone)}</dd>
           <dt>{t('schedules.timezone')}</dt>
           <dd>{timezone}</dd>
-          {job && (
-            <>
-              <dt>{t('schedules.startedAt')}</dt>
-              <dd>{formatInstant(job.startedAt, timezone)}</dd>
-              <dt>{t('schedules.finishedAt')}</dt>
-              <dd>{formatInstant(job.finishedAt, timezone)}</dd>
-              <dt>{t('schedules.delay')}</dt>
-              <dd>{t('schedules.seconds', { count: Math.round(job.delayMs / 1000) })}</dd>
-              <dt>{t('schedules.result')}</dt>
-              <dd className="min-w-0 break-words">{job.errorCode ?? t(stateKeys[job.state])}</dd>
-            </>
-          )}
         </dl>
-        {job?.persistent && (
-          <p className="text-sm text-muted-foreground">{t('schedules.persistentHint')}</p>
-        )}
-        {job?.result !== undefined && (
-          <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs">
-            {JSON.stringify(job.result, null, 2)}
-          </pre>
-        )}
-        {job && (
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold">{t('schedules.attempts')}</h2>
-            <ol className="space-y-2 text-xs">
-              {job.attempts.map((attempt) => (
-                <li key={attempt.number}>
-                  {attempt.number} · {formatInstant(attempt.startedAt)} →{' '}
-                  {formatInstant(attempt.finishedAt)} ·{' '}
-                  {attempt.outcome
-                    ? t(stateKeys[attempt.outcome === 'expired' ? 'failed' : attempt.outcome])
-                    : t('schedules.running')}{' '}
-                  {attempt.code}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
         <div className="flex flex-wrap gap-2">
           {resource?.id && (
             <Button asChild size="sm" variant="outline">
@@ -103,40 +73,52 @@ export function ScheduleDetails({
               </ManagerLink>
             </Button>
           )}
-          {job && (
-            <Button asChild size="sm" variant="outline">
-              <ManagerLink href={`/schedules?jobId=${encodeURIComponent(job.id)}`}>
-                {t('schedules.job')}
-              </ManagerLink>
-            </Button>
-          )}
           {correlationId && hasPermissions(['system.eventLog.read']) && (
             <Button asChild size="sm" variant="outline">
               <ManagerLink
-                href={`/debugging/logs?correlationId=${encodeURIComponent(correlationId)}`}
+                href={`/debugging/events?correlationId=${encodeURIComponent(correlationId)}`}
               >
-                {t('schedules.audit')}
+                {t('events.title')}
               </ManagerLink>
             </Button>
           )}
-          {job?.manageable && hasPermissions(['system.jobs.manage']) && (
-            <>
-              {job.state === 'pending' && (
+          {schedule?.manageable &&
+            schedule.state !== 'cancelled' &&
+            hasPermissions(['system.schedules.manage']) && (
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={pending}
+                onClick={() => onCancelSchedule(schedule.id, schedule.revision)}
+              >
+                {t('schedules.cancelSchedule')}
+              </Button>
+            )}
+          {schedule.manageable &&
+            schedule.state === 'cancelled' &&
+            hasPermissions(['system.schedules.manage']) && (
+              <>
+                {schedule.reactivatable ? (
+                  <ReactivateScheduleDialog
+                    schedule={schedule}
+                    pending={pending}
+                    onReactivate={(at) => onReactivateSchedule(schedule.id, schedule.revision, at)}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {t('schedules.reactivateLinkedHint')}
+                  </p>
+                )}
                 <Button
                   size="sm"
                   variant="destructive"
-                  onClick={() => onJobAction(job.id, 'cancel')}
+                  disabled={pending}
+                  onClick={() => onDeleteSchedule(schedule.id, schedule.revision)}
                 >
-                  {t('schedules.cancelJob')}
+                  {t('schedules.delete')}
                 </Button>
-              )}
-              {job.state === 'failed' && (
-                <Button size="sm" onClick={() => onJobAction(job.id, 'retry')}>
-                  {t('schedules.retry')}
-                </Button>
-              )}
-            </>
-          )}
+              </>
+            )}
         </div>
       </DialogContent>
     </Dialog>

@@ -26,6 +26,7 @@ const clean = <T>(value: Stored<T> | null): T | null => {
 export const createEventIndexes = async (db: Db): Promise<void> => {
   await Promise.all([
     db.collection(DOMAIN_EVENTS_COLLECTION).createIndex({ type: 1, version: 1, occurredAt: -1 }),
+    db.collection(DOMAIN_EVENTS_COLLECTION).createIndex({ occurredAt: -1, _id: -1 }),
     db.collection(DOMAIN_EVENTS_COLLECTION).createIndex({ correlationId: 1 }),
     db.collection(TASK_JOBS_COLLECTION).createIndex({ state: 1, availableAt: 1, leaseUntil: 1 }),
     db.collection(TASK_JOBS_COLLECTION).createIndex({ eventId: 1, subscriberId: 1 }),
@@ -57,7 +58,7 @@ export const createMongoEventRepository = (
   }
   const scheduleAudit = (schedule: TaskSchedule): AuditEntry => ({
     deduplicationKey: `schedule:${schedule.id}:${schedule.revision}`,
-    type: `schedule.${schedule.state === 'active' ? 'saved' : schedule.state}`,
+    type: `schedule.${schedule.deletedAt ? 'deleted' : schedule.state === 'active' ? 'saved' : schedule.state}`,
     category: 'tasks',
     source: '@rakun-kit/core/events',
     outcome: 'success',
@@ -118,10 +119,11 @@ export const createMongoEventRepository = (
         )
     },
     async getSchedule(id) {
-      return clean(await schedules().findOne({ _id: id }, opts))
+      return clean(await schedules().findOne({ _id: id, deletedAt: { $exists: false } }, opts))
     },
     async listSchedules(query) {
       const filter: Filter<Stored<TaskSchedule>> = {}
+      if (!query.includeDeleted) filter.deletedAt = { $exists: false }
       if (query.afterId) filter._id = { $gt: query.afterId }
       if (query.type) filter.type = query.type
       if (query.states) filter.state = { $in: query.states }
@@ -212,6 +214,32 @@ export const createMongoEventRepository = (
     async getEvent(id) {
       return clean(await events().findOne({ _id: id }, opts))
     },
+    async listEvents(query) {
+      const filter: Filter<Stored<DomainEvent<JsonValue>>> = {}
+      if (query.type) filter.type = query.type
+      if (query.correlationId) filter.correlationId = query.correlationId
+      if (query.resource) {
+        filter['resource.type'] = query.resource.type
+        if (query.resource.id) filter['resource.id'] = query.resource.id
+      }
+      if (query.from || query.to)
+        filter.occurredAt = {
+          ...(query.from ? { $gte: query.from } : {}),
+          ...(query.to ? { $lte: query.to } : {}),
+        }
+      if (query.before)
+        filter.$or = [
+          { occurredAt: { $lt: query.before.at } },
+          { occurredAt: query.before.at, _id: { $lt: query.before.id } },
+        ]
+      return (
+        await events()
+          .find(filter, opts)
+          .sort({ occurredAt: -1, _id: -1 })
+          .limit(Math.min(200, Math.max(1, query.limit ?? 50)))
+          .toArray()
+      ).map((value) => clean(value)!)
+    },
     async enqueue(job) {
       if (!context?.session)
         throw new DbErrorTransaction(
@@ -280,10 +308,11 @@ export const createMongoEventRepository = (
       if (query.eventId) filter.eventId = query.eventId
       if (query.scheduleId) filter.scheduleId = query.scheduleId
       if (query.correlationId) filter.correlationId = query.correlationId
-      if (query.before) filter.$or = [
-        { scheduledAt: { $lt: query.before.at } },
-        { scheduledAt: query.before.at, _id: { $lt: query.before.id } },
-      ]
+      if (query.before)
+        filter.$or = [
+          { scheduledAt: { $lt: query.before.at } },
+          { scheduledAt: query.before.at, _id: { $lt: query.before.id } },
+        ]
       if (query.resource) {
         filter['resource.type'] = query.resource.type
         if (query.resource.id) filter['resource.id'] = query.resource.id

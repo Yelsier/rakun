@@ -580,6 +580,9 @@ engine is enabled. See [commands.md](commands.md) for the full list and guarante
 With durable events, `getEventService().schedules` supports one-off dates, cron
 recurrences, IANA timezones (`eventSystem.timezone`, default UTC), execution windows,
 overlap groups, revision-checked edits, pause/resume and pending cancellation.
+Cancelled definitions can be deleted from listings while retaining history, or
+reactivated for future occurrences without catching up cancelled dates. Manager
+details expose both actions; linked publication windows must be recreated together.
 The same bounded/persistent ticks materialize deduplicated occurrences and execute
 them. Built-in `PublishContentTask`, `WithdrawContentTask` and `CreateBackupTask`
 are registered by bootstrap; import them and the linked-publication-window and
@@ -588,10 +591,19 @@ and approval, use saved content and guard withdrawal against reassigned variants
 Saving scheduled content requires `scheduleDecision: 'keep' | 'cancel'`; backups
 deduplicate by job and require a persistent worker. See [schedules.md](schedules.md)
 for contracts, examples, recovery and manager operations. The manager's
-`/schedules` calendar/agenda includes forecasts, real jobs, resource filters,
-integrated-action forms and save confirmation. Assign the independent
+`/schedules` calendar/agenda displays only schedule definitions and their planned
+occurrences, including past dates; internal jobs never appear there. Create schedules
+in the content editor or beside backups. Editor withdrawals set the whole document
+or variant to draft (`withdrawalScope: 'document'`), with publication-identity guards.
+Debug → Events (`/debugging/events`) lists safe domain-event metadata through
+`manager.events.list`, with task/subscriber executions in a separate view. Event
+payloads and private task inputs are not exposed. The event view uses
+`system.eventLog.read`; executions use `system.jobs.read`, with resource permissions.
+Trusted repositories also provide `db.events.listEvents(DomainEventQuery)`.
+Assign the independent
 `system.schedules.read/manage` and `system.jobs.read/manage` permissions in addition
-to resource permissions. Configure adapter execution with [execution.md](execution.md).
+to resource permissions. See [events.md](events.md) for event queries and diagnostics.
+Configure adapter execution with [execution.md](execution.md).
 
 ## Custom operations
 

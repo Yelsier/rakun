@@ -58,6 +58,11 @@ const ManagerSettingsLogsScreen = lazy(() =>
     default: module.ManagerSettingsLogsScreen,
   })),
 );
+const ManagerEventsScreen = lazy(() =>
+  import("../dashboard/debugging/events").then((module) => ({
+    default: module.ManagerEventsScreen,
+  })),
+);
 const ManagerContentTypeListScreen = lazy(() =>
   import("../dashboard/[contentType]/(list)").then((module) => ({
     default: module.ManagerContentTypeListScreen,
@@ -315,10 +320,11 @@ export const managerRouteDefinitions = [
       resourceType: getSearchParam(searchParams, 'resourceType'),
       resourceId: getSearchParam(searchParams, 'resourceId'),
     }),
-    render: (route) => (
+    render: (route) => route.jobId ? (
+      <ManagerEventsScreen key={route.jobId} jobId={route.jobId} />
+    ) : (
       <ManagerSchedulesScreen
         key={`${route.jobId}-${route.resourceType}-${route.resourceId}`}
-        jobId={route.jobId}
         resourceType={route.resourceType}
         resourceId={route.resourceId}
       />
@@ -330,6 +336,17 @@ export const managerRouteDefinitions = [
     layout: "dashboard",
     parse: ({ searchParams }) => ({ kind: "debugging-logs", correlationId: getSearchParam(searchParams, "correlationId") }),
     render: (route) => <ManagerSettingsLogsScreen key={route.correlationId} correlationId={route.correlationId} />,
+  }),
+  defineManagerRoute({
+    kind: "debugging-events",
+    path: "/debugging/events",
+    layout: "dashboard",
+    parse: ({ searchParams }) => ({
+      kind: "debugging-events",
+      correlationId: getSearchParam(searchParams, "correlationId"),
+      jobId: getSearchParam(searchParams, "jobId"),
+    }),
+    render: (route) => <ManagerEventsScreen key={`${route.correlationId}:${route.jobId}`} correlationId={route.correlationId} jobId={route.jobId} />,
   }),
   // Legacy alias for bookmarks
   defineManagerRoute({
@@ -566,6 +583,7 @@ const managerRoutePreloads: Partial<
   'debugging-home': ManagerDebuggingHomeScreen.preload,
   'api-routes': ManagerApiRoutesScreen.preload,
   'debugging-logs': ManagerSettingsLogsScreen.preload,
+  'debugging-events': ManagerEventsScreen.preload,
   'debugging-security': ManagerSettingsSecurityScreen.preload,
   seo: ManagerSeoScreen.preload,
   schedules: ManagerSchedulesScreen.preload,

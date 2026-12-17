@@ -280,6 +280,39 @@ and safe results server-side. Filters include type, states, event ID, resource,
 correlation and time range; at most 200 jobs are returned. This repository is a
 trusted server API, not an authorized manager operation.
 
+## Event history and execution diagnostics
+
+The manager's Debug → Events route (`/debugging/events`) lists durable domain
+events and task executions in separate views. These are operational records;
+`/debugging/logs` remains the persistent audit stream. The scheduling calendar only
+shows schedule definitions and their planned dates, never internal subscriber jobs.
+
+`manager.events.list` requires `system.eventLog.read` plus resource read/ownership
+permissions. It returns `enabled`, safe metadata-only `items` and an optional
+`nextCursor: { at, id }`. Metadata includes type/version, UTC emission time, actor,
+resource, correlation and causation. Event data is deliberately omitted, including
+for custom events; private authentication resources are excluded. Inline mode
+returns `enabled: false` and an empty list because there is no durable history.
+
+Filters are `type`, `resource: { type, id? }`, `correlationId`, UTC `from`/`to`, and
+`cursor`. Pagination scans at most 50 events in descending emission-time/ID order;
+an empty authorized page can still have a cursor. Tied timestamps do not duplicate
+or omit events across pages. No successful read is added to audit; API errors keep
+the normal persistent failure audit.
+
+With `system.jobs.read`, event details query `manager.jobs.list` using `eventId`.
+The operations also accept `correlationId` to inspect a complete execution chain.
+Jobs retain separate resource authorization and expose safe outcomes/attempts,
+not inputs. Transactional subscribers complete with the event's commit and do not
+create durable delivery jobs. Event emission does not imply every durable consumer
+has completed. The execution view also includes scheduled and directly enqueued
+jobs, so failed/skipped actions can be diagnosed even when they emit no new event.
+
+Trusted server code can call `db.events.listEvents({ type, resource, correlationId,
+from, to, before: { at: Date, id }, limit })`. It returns full domain events, including
+data, with a default limit of 50 and maximum 200. This repository does not perform
+manager authorization; custom `EventRepository` implementations must provide it.
+
 ## Audit and retention
 
 Attempted, completed, failed, expired, skipped, cancelled and manually retried

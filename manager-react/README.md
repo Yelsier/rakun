@@ -331,10 +331,16 @@ configuration panel.
 ## Schedules
 
 The sidebar's **Schedules** screen includes a monthly calendar, agenda, future
-occurrences, real job details, resource/action/state/date filters and correlated
-audit links. Editors can schedule publication/withdrawal from saved content;
+occurrences calculated from schedule definitions and resource/action/state/date
+filters, plus a Definitions tab. Details allow cancellation, deletion of cancelled
+definitions and reactivation for future occurrences, preserving history. Linked
+publication windows must be recreated together from the editor. Internal jobs appear
+in **Debug → Events**, alongside domain-event metadata and subscriber execution details.
+Editors schedule publication/withdrawal from saved content with an optional end date;
+withdrawal moves the whole document or variant to draft across all languages.
 saving scheduled changes asks whether to keep dates or cancel pending schedules.
-Built-in forms also manage recurring backups (which need a persistent worker).
+Settings → System offers one-off, daily, weekly or custom-cron backups beside the
+backup list (a persistent worker is required). Forms use the browser's timezone.
 Assign `system.schedules.read/manage` and `system.jobs.read/manage` independently,
 in addition to resource permissions. See the [manager manual](docs/index.md) and
 the core [scheduling manual](../core/docs/schedules.md) for setup and limits.

@@ -3,12 +3,14 @@
 import { ManagerPage, PageHeader } from '@/components/manager-page'
 
 import type { ManagerOperationOutput } from '@rakun-kit/core/manager'
-import { Eye, Filter, RotateCcw, Trash2, XIcon } from 'lucide-react'
+import { Trash2, XIcon } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 import { useManagerMutation, useManagerQuery } from '@/client/react'
 import Loading from '@/components/loading'
+import { FilterActions } from '@/components/filter-actions'
+import { DetailsButton } from '@/components/details-button'
 import UnauthorizedMessage from '@/components/unauthorized'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -212,7 +214,11 @@ export const ManagerSettingsLogsScreen = ({ correlationId = '' }: { correlationI
 
       <Card>
         <CardContent>
-          <form className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" onSubmit={applyFilters}>
+          <form
+            className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+            onSubmit={applyFilters}
+            onReset={resetFilters}
+          >
             <label className="grid gap-1 text-sm">
               <span>{t('settings.logs.type')}</span>
               <Input
@@ -346,15 +352,8 @@ export const ManagerSettingsLogsScreen = ({ correlationId = '' }: { correlationI
                 />
               </label>
             </div>
-            <div className="flex gap-2 md:col-span-2 xl:col-span-4">
-              <Button type="submit">
-                <Filter />
-                {t('settings.logs.applyFilters')}
-              </Button>
-              <Button type="button" variant="outline" onClick={resetFilters}>
-                <RotateCcw />
-                {t('common.reset')}
-              </Button>
+            <div className="md:col-span-2 xl:col-span-4">
+              <FilterActions />
             </div>
           </form>
         </CardContent>
@@ -405,15 +404,10 @@ export const ManagerSettingsLogsScreen = ({ correlationId = '' }: { correlationI
                     </TableCell>
                     <TableCell>{event.source ?? '—'}</TableCell>
                     <TableCell>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
+                      <DetailsButton
+                        label={t('settings.logs.details')}
                         onClick={() => setSelectedEvent(event)}
-                      >
-                        <Eye />
-                        <span className="sr-only">{t('settings.logs.details')}</span>
-                      </Button>
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

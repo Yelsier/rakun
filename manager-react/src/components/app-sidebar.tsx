@@ -77,7 +77,7 @@ const getDefaultSecondaryNavItems = (
     title: t('schedules.title'),
     url: getManagerPathHref('/schedules', { basePath }),
     icon: CalendarClock,
-    permissions: ['system.schedules.read', 'system.jobs.read'],
+    permissions: ['system.schedules.read'],
     permissionMode: 'any',
   },
   {
@@ -110,6 +110,7 @@ const getDefaultSecondaryNavItems = (
     permissions: [
       'content.ApiOperation.readAny',
       'system.eventLog.read',
+      'system.jobs.read',
       'auth.ipBlocks.manage',
     ],
     permissionMode: 'any',

@@ -28,6 +28,7 @@ export type ManagerResolvedRoute =
   | { kind: "users" }
   | { kind: "debugging-home" }
   | { kind: "debugging-logs"; correlationId?: string }
+  | { kind: "debugging-events"; correlationId?: string; jobId?: string }
   | { kind: "debugging-security" }
   | { kind: "settings-home" }
   | { kind: "settings-system" }

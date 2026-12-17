@@ -65,7 +65,7 @@ const authorizeResource = async (
     if (permission) checkPermissions(ctx.getUser(), [permission])
   }
 }
-const readable = async (
+export const readableExecutionResource = async (
   ctx: RakunRequestContext,
   item: Pick<TaskJob, 'type' | 'resource'>,
   manage = false
@@ -93,6 +93,7 @@ const linked = async (schedule: TaskSchedule) => {
       type: WithdrawContentTask.type,
       afterId,
       limit: 200,
+      includeDeleted: true,
     })
     if (
       rows.some(
@@ -109,6 +110,7 @@ const scheduleRecord = async (
 ): Promise<ListSchedulesOutput['items'][number]> => {
   const target = managerScheduleTarget.safeParse(schedule.input)
   const backup = CreateBackupTask.schema.safeParse(schedule.input)
+  const isLinked = await linked(schedule)
   return {
     id: schedule.id,
     revision: schedule.revision,
@@ -132,11 +134,12 @@ const scheduleRecord = async (
             endAt: schedule.trigger.endAt?.toISOString(),
           },
     editable:
-      !(await linked(schedule)) &&
+      !isLinked &&
       [PublishContentTask.type, WithdrawContentTask.type, CreateBackupTask.type].includes(
         schedule.type
       ),
     manageable: false,
+    reactivatable: !isLinked,
     ...(target.success &&
     [PublishContentTask.type, WithdrawContentTask.type].includes(schedule.type)
       ? { target: target.data }
@@ -170,22 +173,20 @@ export const listSchedulesHandler = async ({
   })
   if (rows.length === 50) result.nextCursor = rows[rows.length - 1].id
   for (const schedule of rows) {
-    if (!(await readable(ctx, schedule))) continue
+    if (!(await readableExecutionResource(ctx, schedule))) continue
     result.items.push({
       ...(await scheduleRecord(schedule)),
-      manageable: await readable(ctx, schedule, true),
+      manageable: await readableExecutionResource(ctx, schedule, true),
     })
-    if (schedule.state !== 'active' || !schedule.nextAt) continue
-    let at = schedule.nextAt
     const from = new Date(input.from)
     const to = new Date(input.to)
-    if (at < from)
-      at = nextScheduleInstant(
-        schedule.trigger,
-        schedule.timezone,
-        new Date(from.getTime() - 1),
-        schedule.id
-      )!
+    // Calendar entries come from definitions, independently of executor progress.
+    let at = nextScheduleInstant(
+      schedule.trigger,
+      schedule.timezone,
+      new Date(from.getTime() - 1),
+      schedule.id
+    )!
     let count = 0
     while (at && at <= to) {
       if (count++ >= 100 || result.occurrences.length >= 500) {
@@ -215,9 +216,21 @@ const safeChange = async <T>(run: () => Promise<T>) => {
         'Only active schedules can be paused',
         'Only paused schedules can be resumed',
         'Cancelled schedules cannot be edited',
+        'Only cancelled schedules can be deleted',
+        'Only cancelled schedules can be reactivated',
       ].includes(error.message)
     )
       conflict()
+    if (
+      error instanceof Error &&
+      [
+        'Reactivation requires a future schedule date',
+        'Reactivation has no future occurrences',
+      ].includes(error.message)
+    )
+      throwAppError('VALIDATION', { errors: [] })
+    if (error instanceof Error && error.message === 'Schedule task unavailable')
+      throwAppError('FEATURE_UNSUPPORTED', { feature: 'schedule.task' })
     throw error
   }
 }
@@ -237,14 +250,7 @@ export const saveScheduleHandler = async ({ ctx, input }: Args<SaveScheduleInput
   if (current && current.type !== taskType)
     throwAppError('FEATURE_UNSUPPORTED', { feature: 'schedule.taskTypeChange' })
   if (input.action !== 'backup' && !input.target) throwAppError('VALIDATION', { errors: [] })
-  const target = input.target
-    ? {
-        contentType: input.target.contentType,
-        documentId: input.target.documentId,
-        ...(input.target.routeKey ? { routeKey: input.target.routeKey } : {}),
-        ...(input.target.languageCodes ? { languageCodes: input.target.languageCodes } : {}),
-      }
-    : undefined
+  const target = input.target ? managerScheduleTarget.parse(input.target) : undefined
   if (input.target && input.action !== 'backup') {
     const ct = requireContentType(input.target.contentType)
     if (!ct.documentVisibility)
@@ -349,8 +355,28 @@ export const changeScheduleHandler = async ({
   const current = await service.schedules.get(input.id)
   if (!current) throwAppError('NOT_FOUND', { resource: 'schedule', id: input.id })
   await authorizeResource(ctx, current, true)
+  if (current.revision !== input.revision) conflict()
+  if (['reactivate', 'delete'].includes(input.action) && current.state !== 'cancelled') conflict()
   if (current.correlationId) setApiCorrelationId(ctx, current.correlationId)
   setApiSuccessEventData(ctx, { scheduleId: current.id, action: input.action })
+  if (input.action === 'reactivate') {
+    if (await linked(current))
+      throwAppError('FEATURE_UNSUPPORTED', { feature: 'schedule.linkedWindow' })
+    const refreshedInput =
+      current.type === WithdrawContentTask.type
+        ? await (
+            await import('../../../events/builtinTasks')
+          ).captureWithdrawalTarget(ctx, managerScheduleTarget.parse(current.input))
+        : current.input
+    await safeChange(() =>
+      service.schedules.reactivate(input.id, input.revision, {
+        at: input.at ? new Date(input.at) : undefined,
+        input: refreshedInput,
+        actor: { type: 'manager-user', id: ctx.getUser()._id },
+      })
+    )
+    return { changed: true }
+  }
   await safeChange(() => service.schedules[input.action](input.id, input.revision))
   return { changed: true }
 }
@@ -367,6 +393,8 @@ export const listJobsHandler = async ({
         type: input.type,
         states: input.states,
         scheduleId: input.scheduleId,
+        eventId: input.eventId,
+        correlationId: input.correlationId,
         from: input.from ? new Date(input.from) : undefined,
         to: input.to ? new Date(input.to) : undefined,
         before: input.cursor ? { at: new Date(input.cursor.at), id: input.cursor.id } : undefined,
@@ -389,7 +417,7 @@ export const listJobsHandler = async ({
       id: rows[rows.length - 1].id,
     }
   for (const job of rows) {
-    if (!(await readable(ctx, job))) continue
+    if (!(await readableExecutionResource(ctx, job))) continue
     result.items.push({
       timezone:
         job.timezone ??
@@ -400,7 +428,7 @@ export const listJobsHandler = async ({
       state: job.state,
       resource: job.resource,
       correlationId: job.correlationId,
-      manageable: await readable(ctx, job, true),
+      manageable: await readableExecutionResource(ctx, job, true),
       scheduleId: job.scheduleId,
       persistent: job.persistent,
       errorCode: job.errorCode,

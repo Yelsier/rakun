@@ -98,6 +98,14 @@ documento describe el objetivo completo, no solo las funcionalidades ya disponib
   vinculadas con correlación común; los cambios de sus fechas requieren cancelar
   ambas acciones y crear una nueva pareja. Inglés y español actualizados.
 - Uso de la entrega 6: `core/docs/schedules.md` y `manager-react/docs/index.md`.
+- Ajuste posterior de UX: el calendario queda para consulta y cancelación. La
+  creación se realiza con formularios contextuales en el editor de contenido y
+  junto a los backups en Sistema; las operaciones conservan su gestión avanzada.
+- Corrección posterior: el calendario muestra exclusivamente definiciones y sus
+  fechas, sin jobs de suscriptores ni efectos secundarios. Debug → Eventos separa
+  los eventos de dominio de sus ejecuciones, con estados, intentos y resultados
+  seguros. La despublicación del editor pasa el documento/variante completo a
+  borrador, con protección frente a publicaciones reasignadas posteriores.
 - Verificación de la entrega 6: 20 pruebas nuevas correctas (18 contra un replica
   set temporal), 95 casos distintos de eventos/comandos/scheduling/manager
   verificados entre las ejecuciones, pruebas de tipos y build completo correctos.
@@ -292,8 +300,12 @@ reacciones dejarán de invocarse manualmente desde cada endpoint.
   zona, inicio, final, retraso, omisión y resultado.
 - Añadir filtros por recurso, acción, estado y rango temporal, con navegación a
   contenido, tarea y auditoría correlacionada.
-- Permitir crear y editar programaciones integradas, pausar recurrencias,
-  cancelar pendientes y reintentar fallos.
+- El calendario y la agenda sirven para consultar o cancelar programaciones y
+  trabajos pendientes, sin creación, edición, pausa/reanudación ni reintentos.
+- Crear las programaciones desde su recurso: backups en Sistema, junto a los
+  backups; publicar/despublicar en el editor del propio contenido. Formularios
+  contextuales sencillos, sin introducir IDs ni políticas técnicas. Las APIs
+  conservan las opciones avanzadas de gestión.
 - Ofrecer publicación y retirada programadas desde el editor, incluyendo los
   avisos al modificar contenido programado.
 - Mostrar las tareas personalizadas aunque su creación se configure desde el

@@ -2,15 +2,14 @@ import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { dayKey, monthDays, actionKey, stateKeys, type Job, type Schedule } from './shared'
+import { dayKey, monthDays, actionKey, stateKeys, type Schedule } from './shared'
 
 export type CalendarEntry = {
   id: string
   at: string
   type: string
-  state: Job['state'] | Schedule['state'] | 'forecast'
-  schedule?: Schedule
-  job?: Job
+  state: Schedule['state']
+  schedule: Schedule
 }
 export function ScheduleCalendar({
   month,
@@ -73,8 +72,7 @@ export function ScheduleCalendar({
                           variant="ghost"
                           className={cn(
                             'h-auto min-h-8 w-full justify-start whitespace-normal rounded-sm border bg-muted/30 px-1.5 py-1 text-start text-xs',
-                            entry.state === 'forecast' && 'border-dashed',
-                            entry.state === 'failed' && 'manager-status manager-status-error'
+                            entry.state === 'active' && 'border-dashed'
                           )}
                           onClick={() => onSelect(entry)}
                         >
@@ -85,12 +83,7 @@ export function ScheduleCalendar({
                               )}
                             </time>{' '}
                             {actionKey(entry.type) ? t(actionKey(entry.type)!) : entry.type}
-                            <span
-                              className={cn(
-                                'block text-[11px] font-normal text-muted-foreground',
-                                entry.state === 'failed' && 'text-[var(--status-error-foreground)]'
-                              )}
-                            >
+                            <span className="block text-[11px] font-normal text-muted-foreground">
                               {t(stateKeys[entry.state])}
                             </span>
                           </span>

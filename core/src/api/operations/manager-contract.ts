@@ -1,3 +1,4 @@
+import { listDomainEventsInput, listDomainEventsOutput } from "../../schemas/manager/domainEvents";
 import {
   changeJobInput,
   changeJobOutput,
@@ -612,6 +613,13 @@ export const createManagerOperationContracts = () =>
       method: "post",
       input: listSchedulesInput,
       output: listSchedulesOutput,
+    }),
+    "manager.events.list": defineOperationContract({
+      access: "auth",
+      kind: "query",
+      method: "post",
+      input: listDomainEventsInput,
+      output: listDomainEventsOutput,
     }),
     "manager.schedules.save": defineOperationContract({
       access: "auth",

@@ -30,6 +30,7 @@ export type TaskSchedule = EventMetadata & {
   nextAt?: Date
   createdAt: Date
   updatedAt: Date
+  deletedAt?: Date
 }
 export type ScheduleOptions = EventMetadata & {
   id?: string
@@ -46,6 +47,8 @@ export type ScheduleQuery = {
   resource?: EventMetadata['resource']
   dueAt?: Date
   limit?: number
+  /** Trusted history queries; removed definitions stay hidden by default. */
+  includeDeleted?: boolean
 }
 
 export const scheduleInstant = (value: Date): Date => {
@@ -254,6 +257,37 @@ export const createScheduleService = (
       }),
     cancel: (id: string, revision: number) =>
       change(id, revision, (current) => ({ ...current, state: 'cancelled' })),
+    delete: (id: string, revision: number) =>
+      change(id, revision, (current) => {
+        if (current.state !== 'cancelled')
+          throw new Error('Only cancelled schedules can be deleted')
+        return { ...current, deletedAt: new Date() }
+      }),
+    reactivate(
+      id: string,
+      revision: number,
+      options: { at?: Date; input?: JsonValue; actor?: ScheduleOptions['actor'] } = {}
+    ) {
+      return change(id, revision, (current) => {
+        if (current.state !== 'cancelled')
+          throw new Error('Only cancelled schedules can be reactivated')
+        const task = tasks.get(`${current.type}@${current.version}`)
+        if (!task) throw new Error('Schedule task unavailable')
+        const trigger =
+          'at' in current.trigger ? { at: options.at ?? current.trigger.at } : current.trigger
+        if (('at' in trigger && trigger.at <= new Date()) || (!('at' in trigger) && options.at))
+          throw new Error('Reactivation requires a future schedule date')
+        if ('cron' in trigger && trigger.endAt && trigger.endAt <= new Date())
+          throw new Error('Reactivation has no future occurrences')
+        const next = build(task, options.input === undefined ? current.input : options.input, {
+          ...current,
+          trigger,
+          actor: options.actor ?? current.actor,
+        })
+        if (!next.nextAt) throw new Error('Reactivation has no future occurrences')
+        return { ...next, createdAt: current.createdAt }
+      })
+    },
     async get(id: string) {
       requireDurable()
       return db.events.getSchedule(id)

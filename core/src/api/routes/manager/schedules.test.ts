@@ -9,8 +9,20 @@ import { getPermissionList } from '../../../lib/Permissions'
 import { getMongoService } from '../../../orm'
 import type { DBService } from '../../../orm/dbService'
 import { getEventService, defineTask } from '../../../events'
+import { DOMAIN_EVENTS_COLLECTION, TASK_JOBS_COLLECTION } from '../../../events/mongo'
+import { listDomainEventsHandler } from './events'
+import { listDomainEventsOutput } from '../../../schemas/manager/domainEvents'
 import { CreateBackupTask, PublishContentTask } from '../../../events/builtinTasks'
-import { ManagerRole, ManagerUser } from '../../../internal-content-types'
+import {
+  Language,
+  ManagerRole,
+  ManagerUser,
+  Page,
+  RouteLocaleVariant,
+  RouteMap,
+} from '../../../internal-content-types'
+import { createContent } from '../../../commands'
+import { getPage, NotFoundResponse } from '../web/page'
 import type { ManagerUserSchema } from '../../../internal-content-types'
 import type { RakunRequestContext } from '../../context'
 import { mongoTestUri } from '../../../../test-utils/mongo'
@@ -20,6 +32,7 @@ import {
   saveScheduleInput,
   listSchedulesOutput,
   listJobsOutput,
+  changeScheduleInput,
 } from '../../../schemas/manager/schedules'
 import {
   listSchedulesHandler,
@@ -55,6 +68,14 @@ describe('manager schedule contracts', () => {
     )
   })
   it('rejects ambiguous triggers, unbounded ranges and missing edit revisions', () => {
+    expect(
+      changeScheduleInput.safeParse({
+        id: 'existing',
+        revision: 1,
+        action: 'delete',
+        at: at.toISOString(),
+      }).success
+    ).toBe(false)
     expect(
       listSchedulesInput.safeParse({ from: '2027-01-01T00:00:00Z', to: '2028-01-01T00:00:00Z' })
         .success
@@ -98,6 +119,16 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
       rakunBootstrap({
         literals: {},
         contentTypes: [Article],
+        routes: [
+          {
+            key: 'pages',
+            contentType: Page.name,
+            field: 'slug',
+            hasPage: true,
+            dynamic: false,
+            defaultBasePath: 'pages',
+          },
+        ],
         mongo: { MONGO_URI: uri, ENVIRONMENT: 'test' },
         logger: { level: 'fatal' },
         platform: createPlatform({ deployment: 'serverless' }),
@@ -214,6 +245,104 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
         changeScheduleHandler({ ctx: admin, input: { id, revision: 1, action: 'cancel' } })
       ).rejects.toMatchObject({ appError: { key: 'CONFLICT' } })
     })
+    it.each([false, true])(
+      'unpublishes Page through the manager API with missing assignments: %s',
+      async (missingAssignments) => {
+        await db.create(Language, {
+          _type: Language.name,
+          code: 'en',
+          name: 'English',
+          default: true,
+        })
+        const page = (await createContent({
+          ctx: admin,
+          input: {
+            contentType: Page.name,
+            data: {
+              _type: Page.name,
+              title: { _tag: 'Translatable', en: 'API withdrawal' },
+              slug: { _tag: 'Translatable', en: 'api-withdrawal' },
+              _visibility: 'published',
+            },
+          },
+        })) as { _id: string }
+        const route = await db.find(RouteMap, { contentTypeId: page._id })
+        expect(route).not.toBeNull()
+        if (missingAssignments) await db.delete(RouteLocaleVariant, { documentId: page._id })
+        const operations = createManagerOperationDefinitions()
+        const {
+          ids: [id],
+        } = await operations['manager.schedules.save'].resolve({
+          ctx: admin,
+          input: saveScheduleInput.parse({
+            action: 'withdraw',
+            target: {
+              contentType: Page.name,
+              documentId: page._id,
+              routeKey: 'pages',
+              languageCodes: ['en'],
+              withdrawalScope: 'document',
+            },
+            trigger: { at: new Date(Date.now() - 1000).toISOString() },
+          }),
+        })
+        expect((await getEventService().schedules.get(id))?.input).toHaveProperty(
+          'withdrawalScope',
+          'document'
+        )
+        for (let attempt = 0; attempt < 10; attempt++)
+          if (!(await getEventService().processPending({ limit: 200 })).processed) break
+        const jobs = await db.events.listJobs({ scheduleId: id })
+        expect(jobs[0]).toMatchObject({
+          state: 'completed',
+          input: { withdrawalScope: 'document' },
+          result: { withdrawn: true },
+        })
+        expect((await db.get(Page, page._id))._visibility).toBe('draft')
+        expect(await db.find(RouteMap, { contentTypeId: page._id })).toBeNull()
+        expect(await getPage({ path: route!.path })).toEqual(NotFoundResponse)
+      }
+    )
+    it('preserves document withdrawal scope on API edits and both linked-window definitions', async () => {
+      await db.update(Article, documentId, { _visibility: 'published' })
+      const target = {
+        contentType: Article.name,
+        documentId,
+        languageCodes: ['en'],
+        withdrawalScope: 'document' as const,
+      }
+      const operations = createManagerOperationDefinitions()
+      const save = operations['manager.schedules.save'].resolve
+      const {
+        ids: [id],
+      } = await save({
+        ctx: admin,
+        input: { action: 'withdraw', target, trigger: { at: at.toISOString() } },
+      })
+      await save({
+        ctx: admin,
+        input: { id, revision: 1, action: 'withdraw', target, trigger: { at: at.toISOString() } },
+      })
+      expect((await getEventService().schedules.get(id))?.input).toHaveProperty(
+        'withdrawalScope',
+        'document'
+      )
+      const pair = await save({
+        ctx: admin,
+        input: {
+          action: 'publish',
+          target,
+          trigger: { at: at.toISOString() },
+          withdrawAt: new Date(at.getTime() + 60_000).toISOString(),
+        },
+      })
+      expect(pair.ids).toHaveLength(2)
+      for (const pairId of pair.ids)
+        expect((await getEventService().schedules.get(pairId))?.input).toHaveProperty(
+          'withdrawalScope',
+          'document'
+        )
+    })
     it('pauses and resumes custom recurrences without exposing their input', async () => {
       const schedule = await getEventService().schedules.create(
         Custom,
@@ -227,12 +356,105 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
         ctx: admin,
         input: { id: schedule.id, revision: 1, action: 'pause' },
       })
-      expect((await list()).occurrences).toHaveLength(0)
+      expect((await list()).items[0].state).toBe('paused')
+      expect((await list()).occurrences.length).toBeGreaterThan(0)
       await changeScheduleHandler({
         ctx: admin,
         input: { id: schedule.id, revision: 2, action: 'resume' },
       })
       expect((await list()).occurrences.length).toBeGreaterThan(0)
+    })
+    it('keeps completed schedule definitions on the calendar without including subscription jobs', async () => {
+      const scheduledAt = new Date(Date.now() - 60_000)
+      const schedule = await getEventService().schedules.create(
+        Custom,
+        { secret: 'private' },
+        { trigger: { at: scheduledAt } }
+      )
+      await getEventService().processPending({ limit: 200 })
+      const input = {
+        from: new Date(Date.now() - 86_400_000).toISOString(),
+        to: new Date(Date.now() + 86_400_000).toISOString(),
+      }
+      const page = await listSchedulesHandler({ ctx: admin, input })
+      expect(page.items[0].state).toBe('completed')
+      expect(page.occurrences).toEqual([
+        {
+          id: `schedule:${schedule.id}:${scheduledAt.getTime()}`,
+          scheduleId: schedule.id,
+          scheduledAt: scheduledAt.toISOString(),
+        },
+      ])
+    })
+    it('lists only authorized domain event metadata with stable pagination across equal timestamps', async () => {
+      const occurredAt = new Date('2027-03-01T10:00:00Z')
+      await raw.collection(DOMAIN_EVENTS_COLLECTION).insertMany(
+        Array.from({ length: 52 }, (_, index) => ({
+          _id: `event-${String(index).padStart(3, '0')}`,
+          id: `event-${String(index).padStart(3, '0')}`,
+          type: 'content.changed',
+          version: 1,
+          occurredAt,
+          resource: { type: Article.name, id: documentId },
+          correlationId: 'event-test',
+          data: { privateValue: 'never-expose' },
+        }))
+      )
+      await expect(listDomainEventsHandler({ ctx: context([]), input: {} })).rejects.toMatchObject({
+        statusCode: 403,
+      })
+      const first = await listDomainEventsHandler({
+        ctx: admin,
+        input: { correlationId: 'event-test' },
+      })
+      expect(first.items).toHaveLength(50)
+      expect(first.items[0].id).toBe('event-051')
+      expect(listDomainEventsOutput.safeParse(first).success).toBe(true)
+      expect(JSON.stringify(first)).not.toContain('never-expose')
+      expect(first.items[0]).not.toHaveProperty('data')
+      const second = await listDomainEventsHandler({
+        ctx: admin,
+        input: { cursor: first.nextCursor },
+      })
+      expect(second.items.map((event) => event.id)).toEqual(['event-001', 'event-000'])
+      const forbidden = await listDomainEventsHandler({
+        ctx: context(['system.eventLog.read']),
+        input: {},
+      })
+      expect(forbidden.items).toHaveLength(0)
+      expect(forbidden.nextCursor).toBeDefined()
+      expect(
+        (await listDomainEventsHandler({ ctx: admin, input: { type: 'different.event' } })).items
+      ).toHaveLength(0)
+    })
+    it('filters executions by event and correlation without exposing private task input', async () => {
+      const job = await getEventService().enqueue(
+        Custom,
+        { secret: 'delivery-secret' },
+        { resource: resource(), correlationId: 'trace-one' }
+      )
+      await getEventService().enqueue(
+        Custom,
+        { secret: 'other' },
+        { resource: resource(), correlationId: 'trace-two' }
+      )
+      await raw
+        .collection(TASK_JOBS_COLLECTION)
+        .updateOne({ _id: job.id }, { $set: { eventId: 'domain-one' } })
+      const result = await listJobsHandler({
+        ctx: admin,
+        input: { eventId: 'domain-one', correlationId: 'trace-one' },
+      })
+      expect(result.items.map((item) => item.id)).toEqual([job.id])
+      expect(JSON.stringify(result)).not.toContain('delivery-secret')
+      expect(
+        (
+          await listJobsHandler({
+            ctx: admin,
+            input: { eventId: 'domain-one', correlationId: 'trace-two' },
+          })
+        ).items
+      ).toHaveLength(0)
     })
     it('creates linked windows with shared audit identity and disallows independent edits', async () => {
       const result = await saveScheduleHandler({
@@ -375,6 +597,10 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
         },
       })
       await operations['manager.schedules.save'].onSuccess?.({ ctx: admin, result: saved })
+      await operations['manager.events.list'].resolve({ ctx: admin, input: {} })
+      await expect(
+        operations['manager.events.list'].resolve({ ctx: context([]), input: {} })
+      ).rejects.toMatchObject({ statusCode: 403 })
       await expect(
         operations['manager.jobs.change'].resolve({
           ctx: context([]),
@@ -384,6 +610,13 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
       const logs = await raw.collection('RakunEventLog').find({}).toArray()
       expect(logs.some((event) => event.type === 'manager.schedules.save.succeeded')).toBe(true)
       expect(logs.some((event) => event.type === 'api.operation.failed')).toBe(true)
+      expect(
+        logs.some(
+          (event) =>
+            event.type === 'api.operation.failed' && event.data?.operation === 'manager.events.list'
+        )
+      ).toBe(true)
+      expect(logs.some((event) => event.type === 'manager.events.list.succeeded')).toBe(false)
       expect(saved.ids).toHaveLength(1)
     })
     it('does not retry occurrences invalidated by a later schedule revision', async () => {
@@ -461,6 +694,174 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
             action: 'backup',
             trigger: { at: at.toISOString() },
           },
+        })
+      ).rejects.toMatchObject({ appError: { key: 'FEATURE_UNSUPPORTED' } })
+    })
+    it('deletes only cancelled definitions, hides their dates and retains execution history and audit', async () => {
+      const schedule = await getEventService().schedules.create(
+        Custom,
+        { secret: 'private-input' },
+        {
+          trigger: { at: new Date(Date.now() - 1000) },
+          resource: resource(),
+        }
+      )
+      await expect(
+        changeScheduleHandler({
+          ctx: admin,
+          input: { id: schedule.id, revision: 1, action: 'delete' },
+        })
+      ).rejects.toMatchObject({ appError: { key: 'CONFLICT' } })
+      await getEventService().processPending({ limit: 200 })
+      await changeScheduleHandler({
+        ctx: admin,
+        input: { id: schedule.id, revision: 1, action: 'cancel' },
+      })
+      for (const ctx of [context([]), context(['system.schedules.manage'])])
+        await expect(
+          changeScheduleHandler({ ctx, input: { id: schedule.id, revision: 2, action: 'delete' } })
+        ).rejects.toMatchObject({ appError: { key: 'FORBIDDEN' } })
+      await expect(
+        changeScheduleHandler({
+          ctx: admin,
+          input: { id: schedule.id, revision: 1, action: 'delete' },
+        })
+      ).rejects.toMatchObject({ appError: { key: 'CONFLICT' } })
+      const operation = createManagerOperationDefinitions()['manager.schedules.change']
+      const result = await operation.resolve({
+        ctx: admin,
+        input: { id: schedule.id, revision: 2, action: 'delete' },
+      })
+      await operation.onSuccess?.({ ctx: admin, result })
+      expect(await list()).toMatchObject({ items: [], occurrences: [] })
+      expect(
+        (await listJobsHandler({ ctx: admin, input: { scheduleId: schedule.id } })).items[0].state
+      ).toBe('completed')
+      await getEventService().processPending({ limit: 200 })
+      const logs = await raw
+        .collection('RakunEventLog')
+        .find({ type: { $in: ['schedule.deleted', 'manager.schedules.change.succeeded'] } })
+        .toArray()
+      expect(logs.map((event) => event.type)).toEqual(
+        expect.arrayContaining(['schedule.deleted', 'manager.schedules.change.succeeded'])
+      )
+      expect(JSON.stringify(logs)).not.toContain('private-input')
+      await expect(
+        changeScheduleHandler({
+          ctx: admin,
+          input: { id: schedule.id, revision: 3, action: 'reactivate', at: at.toISOString() },
+        })
+      ).rejects.toMatchObject({ appError: { key: 'NOT_FOUND' } })
+    })
+    it('reactivates custom definitions with revision and permission checks, keeping their input private', async () => {
+      const schedule = await getEventService().schedules.create(
+        Custom,
+        { secret: 'private-input' },
+        { trigger: { at }, resource: resource() }
+      )
+      await expect(
+        changeScheduleHandler({
+          ctx: admin,
+          input: { id: schedule.id, revision: 1, action: 'reactivate' },
+        })
+      ).rejects.toMatchObject({ appError: { key: 'CONFLICT' } })
+      await changeScheduleHandler({
+        ctx: admin,
+        input: { id: schedule.id, revision: 1, action: 'cancel' },
+      })
+      for (const ctx of [context([]), context(['system.schedules.manage'])])
+        await expect(
+          changeScheduleHandler({
+            ctx,
+            input: { id: schedule.id, revision: 2, action: 'reactivate' },
+          })
+        ).rejects.toMatchObject({ appError: { key: 'FORBIDDEN' } })
+      await expect(
+        changeScheduleHandler({
+          ctx: admin,
+          input: {
+            id: schedule.id,
+            revision: 2,
+            action: 'reactivate',
+            at: new Date(Date.now() - 1000).toISOString(),
+          },
+        })
+      ).rejects.toMatchObject({ appError: { key: 'VALIDATION' } })
+      await changeScheduleHandler({
+        ctx: admin,
+        input: { id: schedule.id, revision: 2, action: 'reactivate' },
+      })
+      expect((await list()).items[0]).toMatchObject({
+        id: schedule.id,
+        revision: 3,
+        state: 'active',
+        reactivatable: true,
+      })
+      expect(JSON.stringify(await list())).not.toContain('private-input')
+      expect((await getEventService().schedules.get(schedule.id))?.actor).toEqual({
+        type: 'manager-user',
+        id: userId,
+      })
+    })
+    it('refreshes independent withdrawal guards when reactivated and still withdraws the whole document', async () => {
+      await db.update(Article, documentId, { _visibility: 'published' })
+      const {
+        ids: [id],
+      } = await saveScheduleHandler({
+        ctx: admin,
+        input: {
+          action: 'withdraw',
+          target: { contentType: Article.name, documentId, withdrawalScope: 'document' },
+          trigger: { at: at.toISOString() },
+        },
+      })
+      const original = (await getEventService().schedules.get(id))!
+      await changeScheduleHandler({ ctx: admin, input: { id, revision: 1, action: 'cancel' } })
+      await db.update(Article, documentId, { title: 'Updated publication' })
+      await expect(
+        changeScheduleHandler({ ctx: admin, input: { id, revision: 1, action: 'reactivate' } })
+      ).rejects.toMatchObject({ appError: { key: 'CONFLICT' } })
+      const nextAt = new Date(Date.now() + 500)
+      await changeScheduleHandler({
+        ctx: admin,
+        input: { id, revision: 2, action: 'reactivate', at: nextAt.toISOString() },
+      })
+      const reactivated = (await getEventService().schedules.get(id))!
+      expect(reactivated.input).toHaveProperty('withdrawalScope', 'document')
+      expect((reactivated.input as Record<string, unknown>).revision).not.toEqual(
+        (original.input as Record<string, unknown>).revision
+      )
+      await Bun.sleep(550)
+      for (let attempt = 0; attempt < 10; attempt++)
+        if (!(await getEventService().processPending({ limit: 200 })).processed) break
+      expect((await db.events.listJobs({ scheduleId: id }))[0]).toMatchObject({
+        state: 'completed',
+        result: { withdrawn: true },
+      })
+      expect((await db.get(Article, documentId))._visibility).toBe('draft')
+    })
+    it('keeps linked windows protected after their cancelled partner is deleted', async () => {
+      const pair = await saveScheduleHandler({
+        ctx: admin,
+        input: {
+          action: 'publish',
+          target: { contentType: Article.name, documentId },
+          trigger: { at: at.toISOString() },
+          withdrawAt: new Date(at.getTime() + 60_000).toISOString(),
+        },
+      })
+      for (const id of pair.ids)
+        await changeScheduleHandler({ ctx: admin, input: { id, revision: 1, action: 'cancel' } })
+      expect((await list()).items.every((item) => !item.reactivatable)).toBe(true)
+      await changeScheduleHandler({
+        ctx: admin,
+        input: { id: pair.ids[1], revision: 2, action: 'delete' },
+      })
+      expect((await list()).items[0].reactivatable).toBe(false)
+      await expect(
+        changeScheduleHandler({
+          ctx: admin,
+          input: { id: pair.ids[0], revision: 2, action: 'reactivate' },
         })
       ).rejects.toMatchObject({ appError: { key: 'FEATURE_UNSUPPORTED' } })
     })

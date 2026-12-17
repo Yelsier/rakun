@@ -29,7 +29,9 @@ import {
   RouteMap,
   BackupDocument,
   ContentReviewPolicy,
+  Page,
 } from '../internal-content-types'
+import { getPage, NotFoundResponse } from '../api/routes/web/page'
 import {
   createContent,
   updateContent,
@@ -107,6 +109,14 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
         literals: {},
         contentTypes: [Article],
         routes: [
+          {
+            key: 'pages',
+            contentType: Page.name,
+            field: 'slug',
+            hasPage: true,
+            dynamic: false,
+            defaultBasePath: 'pages',
+          },
           {
             key: 'articles',
             contentType: Article.name,
@@ -269,6 +279,126 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
       await service().schedules.cancel(schedule.id, resumed.revision)
       await flush()
       expect(executed).toEqual([])
+    })
+    it('removes cancelled definitions while retaining jobs and recoverable audit history', async () => {
+      const schedule = await service().schedules.create(
+        Custom,
+        { id: 'history' },
+        {
+          trigger: { at: past() },
+        }
+      )
+      await flush()
+      const cancelled = await service().schedules.cancel(schedule.id, schedule.revision)
+      await expect(service().schedules.delete(schedule.id, schedule.revision)).rejects.toThrow(
+        'revision conflict'
+      )
+      const deleted = await service().schedules.delete(schedule.id, cancelled.revision)
+      expect(deleted.deletedAt).toBeInstanceOf(Date)
+      expect(await service().schedules.get(schedule.id)).toBeNull()
+      expect(await service().schedules.list()).toEqual([])
+      expect(await service().schedules.list({ includeDeleted: true })).toHaveLength(1)
+      expect((await db.events.listJobs({ scheduleId: schedule.id }))[0].state).toBe('completed')
+      expect(
+        (await db.events.pendingAudit(200)).some(({ event }) => event.type === 'schedule.deleted')
+      ).toBe(true)
+      await flush()
+      await flush()
+      expect(
+        await raw.collection('RakunEventLog').countDocuments({ type: 'schedule.deleted' })
+      ).toBe(1)
+      expect(executed).toEqual(['history'])
+      await expect(
+        service().schedules.reactivate(schedule.id, deleted.revision, { at: future() })
+      ).rejects.toThrow('revision conflict')
+    })
+    it('reactivates a cancelled one-off with a future date without replaying its old job', async () => {
+      const schedule = await service().schedules.create(
+        Custom,
+        { id: 'once' },
+        {
+          trigger: { at: past() },
+        }
+      )
+      await expect(service().schedules.delete(schedule.id, 1)).rejects.toThrow('Only cancelled')
+      await expect(service().schedules.reactivate(schedule.id, 1)).rejects.toThrow('Only cancelled')
+      await flush()
+      const cancelled = await service().schedules.cancel(schedule.id, 1)
+      await expect(service().schedules.reactivate(schedule.id, cancelled.revision)).rejects.toThrow(
+        'future schedule date'
+      )
+      const at = new Date(Date.now() + 500)
+      const reactivated = await service().schedules.reactivate(schedule.id, cancelled.revision, {
+        at,
+      })
+      expect(reactivated).toMatchObject({
+        id: schedule.id,
+        revision: 3,
+        state: 'active',
+        nextAt: at,
+        createdAt: schedule.createdAt,
+      })
+      await Bun.sleep(550)
+      await flush()
+      expect(executed).toEqual(['once', 'once'])
+      expect(await db.events.listJobs({ scheduleId: schedule.id })).toHaveLength(2)
+      await flush()
+      expect(executed).toHaveLength(2)
+    })
+    it('reactivates cron from the future instead of catching up cancelled dates', async () => {
+      const schedule = await service().schedules.create(
+        Custom,
+        { id: 'cron' },
+        {
+          trigger: { cron: '* * * * *' },
+        }
+      )
+      await raw
+        .collection(SCHEDULES_COLLECTION)
+        .updateOne({ _id: schedule.id }, { $set: { nextAt: past() } })
+      const cancelled = await service().schedules.cancel(schedule.id, 1)
+      await expect(
+        service().schedules.reactivate(schedule.id, cancelled.revision, { at: future() })
+      ).rejects.toThrow('future schedule date')
+      const reactivated = await service().schedules.reactivate(schedule.id, cancelled.revision)
+      expect(reactivated.nextAt! > new Date()).toBe(true)
+      await flush()
+      expect(await db.events.listJobs({ scheduleId: schedule.id })).toEqual([])
+      expect(executed).toEqual([])
+    })
+    it('fences competing delete and reactivation requests', async () => {
+      const schedule = await service().schedules.create(
+        Custom,
+        { id: 'race' },
+        { trigger: { at: future() } }
+      )
+      const cancelled = await service().schedules.cancel(schedule.id, 1)
+      const results = await Promise.allSettled([
+        service().schedules.delete(schedule.id, cancelled.revision),
+        service().schedules.reactivate(schedule.id, cancelled.revision),
+      ])
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+      expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
+    })
+    it('rejects reactivating a recurrence whose end has elapsed', async () => {
+      const schedule = await service().schedules.create(
+        Custom,
+        { id: 'expired-cron' },
+        {
+          trigger: { cron: '* * * * *', endAt: future() },
+        }
+      )
+      await raw.collection(SCHEDULES_COLLECTION).updateOne(
+        { _id: schedule.id },
+        {
+          $set: { 'trigger.endAt': past() },
+        }
+      )
+      const cancelled = await service().schedules.cancel(schedule.id, 1)
+      await expect(service().schedules.reactivate(schedule.id, cancelled.revision)).rejects.toThrow(
+        'no future occurrences'
+      )
+      expect((await service().schedules.get(schedule.id))?.state).toBe('cancelled')
     })
     it('cancels materialized pending jobs but never reports a running job as cancelled', async () => {
       const schedule = await service().schedules.create(
@@ -585,6 +715,136 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
       expect(assignments).toHaveLength(1)
       const spanish = await db.find(Language, { code: 'es' })
       expect(assignments[0].languageId).toBe(spanish?._id)
+      expect((await db.get(Article, article._id))._visibility).toBe('published')
+    })
+    it('moves a whole scheduled document to draft across all languages after a confirmed content edit', async () => {
+      await db.create(Language, {
+        _type: Language.name,
+        code: 'es',
+        name: 'Spanish',
+        default: false,
+      })
+      const article = await create()
+      await publish(article._id)
+      const schedule = await scheduleContentWithdrawal({
+        ctx,
+        input: { ...target(article._id), withdrawalScope: 'document' },
+        schedule: { trigger: { at: past() } },
+      })
+      await updateContent({
+        ctx,
+        input: {
+          contentType: Article.name,
+          id: article._id,
+          data: { title: 'Confirmed latest content' },
+          scheduleDecision: 'keep',
+        },
+      })
+      await flush()
+      expect((await db.events.listJobs({ scheduleId: schedule.id }))[0]).toMatchObject({
+        state: 'completed',
+        result: { withdrawn: true },
+      })
+      expect(await db.get(Article, article._id)).toMatchObject({
+        _visibility: 'draft',
+        title: 'Confirmed latest content',
+      })
+      expect(await db.find(RouteMap, { contentTypeId: article._id })).toBeNull()
+      expect(
+        (
+          await db.list(RouteLocaleVariant, {
+            filter: { documentId: article._id },
+            options: { limit: 'all' },
+          })
+        ).items
+      ).toHaveLength(2)
+    })
+    it('unpublishes the built-in Page and stops serving its public URL', async () => {
+      const page = (await createContent({
+        ctx,
+        input: {
+          contentType: Page.name,
+          data: {
+            _type: Page.name,
+            title: { _tag: 'Translatable', en: 'Scheduled page' },
+            slug: { _tag: 'Translatable', en: 'scheduled-page' },
+            _visibility: 'draft',
+          },
+        },
+      })) as { _id: string }
+      const input = {
+        contentType: Page.name,
+        documentId: page._id,
+        routeKey: 'pages',
+        languageCodes: ['en'],
+        withdrawalScope: 'document' as const,
+      }
+      await service().schedules.create(PublishContentTask, input, {
+        actor: actor(),
+        trigger: { at: past() },
+      })
+      await flush()
+      const route = await db.find(RouteMap, { contentTypeId: page._id })
+      expect(route).not.toBeNull()
+      expect((await db.get(Page, page._id))._visibility).toBe('published')
+      const schedule = await scheduleContentWithdrawal({
+        ctx,
+        input,
+        schedule: { trigger: { at: past() } },
+      })
+      await flush()
+      expect((await db.events.listJobs({ scheduleId: schedule.id }))[0].state).toBe('completed')
+      expect((await db.get(Page, page._id))._visibility).toBe('draft')
+      expect(await getPage({ path: route!.path })).toEqual(NotFoundResponse)
+    })
+    it('does not withdraw a newer publication when withdrawing a whole document', async () => {
+      const article = await create()
+      await publish(article._id)
+      const schedule = await scheduleContentWithdrawal({
+        ctx,
+        input: { ...target(article._id), withdrawalScope: 'document' },
+        schedule: { trigger: { at: past() } },
+      })
+      await assignContentLocales({ ctx, input: target(article._id) })
+      await flush()
+      expect((await db.events.listJobs({ scheduleId: schedule.id }))[0]).toMatchObject({
+        state: 'skipped',
+        errorCode: 'content.replaced',
+      })
+      expect((await db.get(Article, article._id))._visibility).toBe('published')
+      expect(await db.find(RouteMap, { contentTypeId: article._id })).not.toBeNull()
+    })
+    it('uses the publication receipt to move a whole linked-window document to draft', async () => {
+      const article = await create()
+      const input = { ...target(article._id), withdrawalScope: 'document' as const }
+      const publication = await service().schedules.create(PublishContentTask, input, {
+        actor: actor(),
+        trigger: { at: past() },
+      })
+      await flush()
+      const job = (await db.events.listJobs({ scheduleId: publication.id }))[0]
+      const withdrawal = await service().enqueue(
+        WithdrawContentTask,
+        { ...input, publicationJobId: job.id },
+        { actor: actor() }
+      )
+      await flush()
+      expect((await db.events.getJob(withdrawal.id))?.state).toBe('completed')
+      expect((await db.get(Article, article._id))._visibility).toBe('draft')
+      expect(await db.find(RouteMap, { contentTypeId: article._id })).toBeNull()
+    })
+    it('makes a withdrawal without language codes nonpublic rather than hidden-but-routable', async () => {
+      const article = await create()
+      await publish(article._id)
+      const schedule = await scheduleContentWithdrawal({
+        ctx,
+        input: { contentType: Article.name, documentId: article._id },
+        schedule: { trigger: { at: past() } },
+      })
+      await flush()
+      expect((await db.events.listJobs({ scheduleId: schedule.id }))[0].state).toBe('completed')
+      expect((await db.get(Article, article._id))._visibility).toBe('draft')
+      expect(await db.find(RouteMap, { contentTypeId: article._id })).toBeNull()
     })
     it('keeps schedule cancellation and content edits atomic when validation fails', async () => {
       const article = await create()
@@ -625,6 +885,7 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)(
       await flush()
       expect((await db.events.getJob(withdraw.id))?.state).toBe('completed')
       expect(await db.find(RouteLocaleVariant, { documentId: article._id })).toBeNull()
+      expect((await db.get(Article, article._id))._visibility).toBe('draft')
       expect(await db.find(RouteMap, { contentTypeId: article._id })).toBeNull()
     })
     it('executes backups only in persistent workers and deduplicates by job across retries', async () => {

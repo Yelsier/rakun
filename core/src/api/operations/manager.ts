@@ -1,3 +1,4 @@
+import { listDomainEventsHandler } from "../routes/manager/events";
 import {
   listSchedulesHandler,
   saveScheduleHandler,
@@ -303,6 +304,7 @@ export const createManagerOperationDefinitions = () => {
       resolve: permissionsHandler,
     },
     "manager.schedules.list": { resolve: listSchedulesHandler },
+    "manager.events.list": { resolve: listDomainEventsHandler },
     "manager.schedules.save": { resolve: saveScheduleHandler },
     "manager.schedules.change": { resolve: changeScheduleHandler },
     "manager.jobs.list": { resolve: listJobsHandler },

@@ -9,6 +9,9 @@ source for current values and behavior. Routine UI changes do not need an entry.
 
 - Keep page composition in the internal page recipes and visual values in shared
   CSS tokens. Screen components retain their queries, permissions and operations.
+- Filter forms reuse `FilterActions` for the Apply/Reset pair. Forms own native
+  submit/reset handlers; the shared recipe owns labels, icons, order and alignment.
+  Follow the filter form actions section in `DESIGN_SYSTEM.md`.
 - Associate form metadata with the actual focusable control, including custom
   inputs and composite controls. Visual wrappers must not break those associations.
 - Preserve each resource's save scope, confirmation behavior and pending state.

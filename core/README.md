@@ -76,6 +76,9 @@ Options:
   Durable scheduling adds one-off dates, cron, IANA timezones, execution windows and
   integrated publication, withdrawal and idempotent backup tasks. See the
   [scheduling manual](docs/schedules.md) for configuration and save confirmation.
+  Editor withdrawals move the whole document/variant to draft. The manager calendar
+  shows only schedule definitions; Debug → Events lists domain-event metadata and
+  task executions through `manager.events.list` and `manager.jobs.list`.
   Built-in content, route, notification and media flows use shared
   [domain commands](docs/commands.md) and subscribers in both modes. Durable mode
   prepares routes transactionally and persists independent reactions for the worker.

@@ -18,6 +18,7 @@ export const managerScheduleTarget = z.object({
   documentId: id,
   routeKey: id.optional(),
   languageCodes: z.array(id).min(1).max(100).optional(),
+  withdrawalScope: z.literal('document').optional(),
 })
 export const managerScheduleTrigger = z.union([
   z.object({ at: instant }).strict(),
@@ -92,6 +93,7 @@ export const managerScheduleRecord = z.object({
   target: managerScheduleTarget.optional(),
   contentTypes: z.array(z.string()).optional(),
   manageable: z.boolean(),
+  reactivatable: z.boolean(),
 })
 export const listSchedulesOutput = z.object({
   enabled: z.boolean(),
@@ -102,11 +104,14 @@ export const listSchedulesOutput = z.object({
   forecastTruncated: z.boolean(),
 })
 export const saveScheduleOutput = z.object({ ids: z.array(id) })
-export const changeScheduleInput = z.object({
-  id,
-  revision: z.number().int().positive(),
-  action: z.enum(['pause', 'resume', 'cancel']),
-})
+export const changeScheduleInput = z
+  .object({
+    id,
+    revision: z.number().int().positive(),
+    action: z.enum(['pause', 'resume', 'cancel', 'delete', 'reactivate']),
+    at: instant.optional(),
+  })
+  .refine((value) => value.at === undefined || value.action === 'reactivate', { path: ['at'] })
 export const jobCursor = z.object({ at: instant, id })
 export const listJobsInput = z.object({
   cursor: jobCursor.optional(),
@@ -114,6 +119,8 @@ export const listJobsInput = z.object({
   type: id.optional(),
   states: z.array(managerJobState).max(6).optional(),
   scheduleId: id.optional(),
+  eventId: id.optional(),
+  correlationId: id.optional(),
   id: id.optional(),
   from: instant.optional(),
   to: instant.optional(),

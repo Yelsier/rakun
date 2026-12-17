@@ -25,6 +25,7 @@ const target = z.object({
   documentId: z.string().min(1),
   routeKey: z.string().min(1).optional(),
   languageCodes: z.array(z.string().min(1)).min(1).optional(),
+  withdrawalScope: z.literal('document').optional(),
 })
 const assignment = z.object({
   id: z.string(),
@@ -96,7 +97,14 @@ const checkExecution = async (db: DBTransaction, context: TaskContext) => {
     throw new SkipTaskError('schedule.execution_expired')
 }
 
-const assigned = async (db: DBTransaction, input: Target) => {
+const assignmentRecords = async (db: DBTransaction, input: Target) => {
+  if (input.withdrawalScope === 'document')
+    return (
+      await db.list(RouteLocaleVariant, {
+        filter: { contentType: input.contentType, documentId: input.documentId },
+        options: { limit: 'all' },
+      })
+    ).items
   if (!input.languageCodes?.length) return []
   const { route } = await getRouteForLocaleVariants(input)
   const { selected } = await requireLanguagesByCode(input.languageCodes)
@@ -111,6 +119,9 @@ const assigned = async (db: DBTransaction, input: Target) => {
     })
   ).items
   return items
+}
+const assigned = async (db: DBTransaction, input: Target) => {
+  return (await assignmentRecords(db, input))
     .filter((item) => item.assignmentToken)
     .map((item) => ({
       id: item._id,
@@ -198,7 +209,8 @@ export const WithdrawContentTask = defineTask({
           .parse(effect)
         expected = parsed
       }
-      if (input.languageCodes?.length) {
+      if (document._trashed) throw new SkipTaskError('content.trashed')
+      if (input.languageCodes?.length && input.withdrawalScope !== 'document') {
         if (!expected.assignments?.length) throw new SkipTaskError('assignment.replaced')
         const current = await assigned(db, input)
         let removed = 0
@@ -215,20 +227,49 @@ export const WithdrawContentTask = defineTask({
           removed++
         }
         if (!removed) throw new SkipTaskError('assignment.replaced')
+        // A document without any remaining publication must not still appear published.
+        if (
+          ct.documentVisibility &&
+          !(await db.find(RouteLocaleVariant, { documentId: input.documentId }))
+        )
+          await db.update(
+            ct,
+            input.documentId,
+            { _visibility: 'draft' },
+            { actorId: ctx.getUser()._id }
+          )
         return { removed }
       }
-      // Nonroute content needs an explicit revision guard too.
+      // Route publications are guarded by assignment identity, so confirmed content
+      // edits can keep their dates without withdrawing a later replacement.
+      const current =
+        input.withdrawalScope === 'document' && expected.assignments?.length
+          ? await assigned(db, input)
+          : []
+      const matchesPublication =
+        input.withdrawalScope === 'document' && expected.assignments?.length
+          ? current.length > 0 &&
+            current.every((item) =>
+              expected.assignments!.some(
+                (previous) =>
+                  previous.id === item.id &&
+                  previous.token === item.token &&
+                  previous.languageId === item.languageId &&
+                  previous.routeId === item.routeId
+              )
+            )
+          : expected.revision !== undefined &&
+            getDocumentRevisionToken(document) === expected.revision
       if (
         !ct.documentVisibility ||
-        expected.revision === undefined ||
-        getDocumentRevisionToken(document) !== expected.revision ||
-        document._visibility !== 'published'
+        !matchesPublication ||
+        !['published', 'hidden'].includes(document._visibility as string)
       )
         throw new SkipTaskError('content.replaced')
       await db.update(
         ct,
         input.documentId,
-        { _visibility: 'hidden' },
+        { _visibility: 'draft' },
         { actorId: ctx.getUser()._id }
       )
       return { withdrawn: true }
@@ -281,19 +322,8 @@ export const captureWithdrawalTarget = async (ctx: RakunRequestContext, input: T
     })
     const document = await db.get(ct, options.input.documentId)
     // Legacy assignments acquire a stable identity before it is captured.
-    if (options.input.languageCodes?.length) {
-      const { route } = await getRouteForLocaleVariants(options.input)
-      const { selected } = await requireLanguagesByCode(options.input.languageCodes)
-      const items = (
-        await db.list(RouteLocaleVariant, {
-          filter: {
-            routeId: route._id,
-            documentId: options.input.documentId,
-            languageId: { $in: selected.map((item) => item._id) },
-          },
-          options: { limit: 'all' },
-        })
-      ).items
+    if (options.input.languageCodes?.length || options.input.withdrawalScope === 'document') {
+      const items = await assignmentRecords(db, options.input)
       for (const item of items)
         if (!item.assignmentToken)
           await db.update(RouteLocaleVariant, item._id, { assignmentToken: crypto.randomUUID() })

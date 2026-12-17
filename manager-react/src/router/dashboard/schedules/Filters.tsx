@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { Button } from '@/components/ui/button'
+import { FilterActions } from '@/components/filter-actions'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -17,23 +17,19 @@ type Filters = { resourceType: string; resourceId: string; type: string; from: s
 export function ScheduleFilters({
   filters,
   scheduleState,
-  jobState,
   canRead,
-  canReadJobs,
   error,
   onSubmit,
+  onClear,
   onScheduleStateChange,
-  onJobStateChange,
 }: {
   filters: Filters
   scheduleState: string
-  jobState: string
   canRead: boolean
-  canReadJobs: boolean
   error: boolean
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  onClear: () => void
   onScheduleStateChange: (value: string) => void
-  onJobStateChange: (value: string) => void
 }) {
   const t = useTranslations()
   const field = (name: keyof Filters, label: string, type = 'text') => (
@@ -78,7 +74,11 @@ export function ScheduleFilters({
     </div>
   )
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-lg border bg-muted/20 p-4">
+    <form
+      onSubmit={onSubmit}
+      onReset={onClear}
+      className="space-y-4 rounded-lg border bg-muted/20 p-4"
+    >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {field('resourceType', t('schedules.contentType'))}
         {field('resourceId', t('schedules.documentId'))}
@@ -97,24 +97,8 @@ export function ScheduleFilters({
             ['active', 'paused', 'completed', 'cancelled'],
             onScheduleStateChange
           )}
-        {canReadJobs &&
-          stateSelect(
-            'job',
-            jobState,
-            ['pending', 'running', 'completed', 'failed', 'cancelled', 'skipped'],
-            onJobStateChange
-          )}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {error && (
-          <p role="alert" className="mr-auto text-sm text-[var(--status-error-foreground)]">
-            {t('schedules.rangeError')}
-          </p>
-        )}
-        <Button type="submit" size="sm">
-          {t('schedules.apply')}
-        </Button>
-      </div>
+      <FilterActions error={error ? t('schedules.rangeError') : undefined} />
     </form>
   )
 }

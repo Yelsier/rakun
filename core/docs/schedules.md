@@ -82,6 +82,19 @@ An edit can replace a cancelled occurrence at the same instant, preserving its j
 ID and attempt history. It never automatically replays a completed or running
 occurrence; failed jobs require explicit `events.retry(jobId)`.
 
+`reactivate(id, revision, { at? })` accepts only cancelled definitions. One-off
+dates must be in the future; pass `at` to replace an elapsed date. Recurrences
+restart at their next future occurrence in the original timezone, without catching
+up cancelled dates. The ID and creation time remain, the revision advances, and
+the registered task validates the saved input again. Trusted callers may also
+provide refreshed `input` and `actor` options.
+
+`delete(id, revision)` accepts only cancelled definitions and hides them from
+`get`, normal lists and the manager calendar. It retains an internal `deletedAt`
+tombstone, execution history and the recoverable `schedule.deleted` audit entry.
+Deleted definitions cannot be reactivated. Trusted history queries can use
+`list({ includeDeleted: true })`; do not physically remove operational records.
+
 Every `processPending` call materializes a bounded batch of due occurrences before
 claiming work. Cursor advancement and job insertion share a transaction; the stable
 `schedule:<id>:<UTC milliseconds>` job ID deduplicates competing executors and crash
@@ -152,13 +165,22 @@ stable job receipt. Do not edit the two schedules independently to retime a wind
 cancel both and create a new pair. Generic `createPair` is available for other linked
 actions, with independently managed schedule lifecycles.
 
-Withdrawal removes only matching locale assignments for that document. Each assignment
+The editor supplies `withdrawalScope: 'document'` on its target. This changes the
+whole document/variant to `draft`, removing all its public routes, without changing
+other variants. Route publication identity is checked against captured assignment
+tokens (or the linked publication receipt), so confirmed content edits can keep
+their dates while a later reassignment remains protected. Assignments are retained
+for future publication. `hidden` is still routable and is not an unpublication.
+
+Without this option, withdrawal with `languageCodes` removes only matching locale
+assignments for that document. Each assignment
 has a private token changed on reassignment; even replacing a variant and later
 assigning it again cannot make an old withdrawal target the new assignment. Other
-locales/variants remain published. If no assignment still matches, the job is skipped.
+locales/variants remain published. Removing the last assignment also moves a
+visibility-enabled document to draft. If no assignment still matches, the job is skipped.
 `scheduleContentWithdrawal` also initializes identities for legacy assignments.
 For content without routes/locales, withdrawal requires document visibility and the
-captured revision token; it hides only that unchanged publication.
+captured revision token; it moves only that unchanged publication to draft.
 Editorial writes, their events and the safe receipt commit together. Recovery after
 commit returns the receipt rather than publishing/withdrawing again.
 
@@ -186,12 +208,19 @@ unsaved. Custom callers must supply the decision explicitly after confirmation.
 
 ## Manager operations and permissions
 
-The built-in `/schedules` manager route shows a monthly calendar and timeline/agenda,
-including future cron occurrences computed by the same server-side timezone/DST
-rules as the executor. Forecasts are distinct from persisted jobs. Details show the
-planned instant, timezone, actual start/end, delay, attempts, safe result and omission
-or error code. Links open the content, job and correlated audit log. Job timezones
-are captured at materialization; older jobs fall back to their schedule or UTC.
+The built-in `/schedules` manager route shows schedule definitions in a monthly
+calendar, agenda and Definitions tab. Dates, including past occurrences and completed/paused/cancelled
+definitions, use the same server-side timezone/DST rules as the executor. Internal
+subscriber jobs and side effects are excluded. Displayed states belong to the
+definition: `completed` means it has no next occurrence, not that a task succeeded.
+Execution states, attempts and safe results live in Debug → Events; see [events.md](events.md).
+Details support confirmed cancellation, deletion of cancelled definitions and
+reactivation with a future date for one-off actions. Recurrences resume from their
+next future occurrence. Deletion removes the definition from all three views;
+execution and audit history remain in Debug. Create schedules in the content
+editor or beside backups in Settings → System. Editing,
+pause/resume and retry remain supported by the operations below, without controls
+on the calendar screen.
 
 The transport-neutral manager clients expose these shared Zod contracts:
 
@@ -199,8 +228,9 @@ The transport-neutral manager clients expose these shared Zod contracts:
 | --- | --- | --- |
 | `manager.schedules.list` | Definitions and unmaterialized forecasts | `system.schedules.read` |
 | `manager.schedules.save` | Create/replace integrated publication, withdrawal or backup | `system.schedules.manage` |
-| `manager.schedules.change` | Revision-checked pause, resume or cancellation | `system.schedules.manage` |
-| `manager.jobs.list` | Real executions and shared executor health | `system.jobs.read` |
+| `manager.schedules.change` | Revision-checked pause, resume, cancel, delete or reactivate | `system.schedules.manage` |
+| `manager.jobs.list` | Real executions and shared executor health, with event/correlation filters | `system.jobs.read` |
+| `manager.events.list` | Safe durable domain-event metadata | `system.eventLog.read` |
 | `manager.jobs.change` | Cancel a pending job or retry a failed one | `system.jobs.manage` |
 
 These permissions are additional to the affected content's read/update/ownership
@@ -216,23 +246,33 @@ resource, task type, schedule state and `afterId` filters. It scans at most 50
 definitions per page, returns `nextCursor` (pass it as `afterId`), and forecasts at
 most 100 occurrences per definition / 500 per page, with `forecastTruncated`.
 Definitions themselves are retained even when they have no occurrence in the
-range. Use the independent schedule/job page controls or narrower filters; the UI
-explicitly marks partial views. Paused definitions produce no active forecast.
+range. Occurrences are computed from the trigger across the requested range,
+independently of state or the executor's `nextAt`; they describe planned dates,
+not successful executions. Use page controls or narrower filters; the UI marks
+partial views.
 `jobs.list` accepts resource, task type, states, schedule ID, job ID and date bounds,
-with a stable `{ at, id }` cursor across equal planned instants (50 scanned jobs per
+plus event ID/correlation, with a stable `{ at, id }` cursor across equal planned instants (50 scanned jobs per
 page). A page may be empty after authorization filtering and still have a cursor.
 Trusted repositories expose the equivalent `JobQuery.before` and
 `ScheduleQuery.type` filters. A job ID lookup ignores the other list filters.
 
 `schedules.save` takes an action (`publish`, `withdraw`, `backup`), trigger, optional
 timezone, timing and overlap; editorial actions take a target containing
-`contentType`, `documentId` and optional `routeKey`/`languageCodes`; backups take
+`contentType`, `documentId` and optional `routeKey`/`languageCodes`/`withdrawalScope`;
+backups take
 optional `contentTypes`. Replacement requires both `id` and `revision`. A new
 one-off publication can include `withdrawAt` to create a linked window. Independent
 withdrawal replacement captures current assignment identities again. Linked
 windows must be cancelled and recreated to change their dates; both schedules are
 visible and share a correlation ID. Cancelling one definition does not cancel its
 partner. Cancel both when abandoning the entire window.
+
+`schedules.change` takes `id`, `revision` and `action`. `delete` and `reactivate`
+require a cancelled definition; `reactivate` optionally takes a future ISO `at`
+for one-off actions. Reactivating an independent withdrawal captures current
+assignment/revision guards again and uses the requesting manager as actor. Linked
+windows cannot be reactivated individually; recreate the pair from the editor.
+Responses expose `reactivatable` to distinguish these linked definitions.
 
 Custom tasks and their schedules are visible and their lifecycle is manageable,
 but their definitions/inputs remain server-configured. Manager responses never
@@ -242,10 +282,14 @@ Every mutation retains automatic success audit and every API error retains
 persistent failure audit. Task/schedule transitions also retain the durable audit
 outbox; these are distinct from diagnostic logging.
 
-The content editor offers scheduling for saved content, prefilled with its current
-route and language. Actions always use saved content; creating a schedule does not
+The content editor offers one-off publication/withdrawal for saved content with
+its current document, route and language already selected. Publication can include
+an optional linked withdrawal date. Backups are scheduled from Settings → System
+for all content, once, daily, weekly or with custom cron. Both forms use default
+execution/overlap policies; advanced options remain available through the APIs.
+Actions always use saved content; creating a schedule does not
 save unsaved collaborative edits. Form dates represent the browser's local zone
-and are transmitted with an explicit UTC offset; the IANA field determines cron
+and are transmitted as UTC instants; the browser's IANA zone determines cron
 wall-clock recurrence. Calendar/agenda use the browser zone and details show the
 schedule zone. Backups still require a persistent worker. No scheduler is installed
 by opening the manager; configure an adapter trigger as in [execution.md](execution.md).
