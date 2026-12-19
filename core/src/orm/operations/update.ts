@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
 
 import {
@@ -27,7 +28,7 @@ import {
 } from "../../api/hooks/runContentHooks";
 
 export const updateHandler =
-  (db: Db, getService: () => DBService) =>
+  (db: Db, getService: () => DBService, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     id: Id,
@@ -50,7 +51,9 @@ export const updateHandler =
       requestedUniqueGroups.length > 0 ||
       hasContentHooks(contentType, ["beforeUpdate", "afterUpdate"]);
     const rawBefore = needsPrevious
-      ? await db.collection(contentType.name).findOne({ _id: parsedId })
+      ? await db
+          .collection(contentType.name)
+          .findOne({ _id: parsedId }, context)
       : null;
     const current = rawBefore
       ? (transformObjectIdsToStrings(rawBefore) as unknown as DBOutput<T>)
@@ -125,7 +128,7 @@ export const updateHandler =
         };
         const checkUniques = await db
           .collection(contentType.name)
-          .findOne(filter);
+          .findOne(filter, context);
 
         if (checkUniques) {
           throw new DbErrorConflict(
@@ -136,6 +139,7 @@ export const updateHandler =
           );
         }
       } catch (error) {
+        if (context?.session) throw error;
         if (error instanceof DbError) throw error;
         throw new DbErrorUnknown(String(error));
       }
@@ -163,7 +167,7 @@ export const updateHandler =
         },
         $unset: nullData,
       },
-      { returnDocument: "after" },
+      { ...context, returnDocument: "after" },
     );
 
     const result = transformObjectIdsToStrings(rawResult) as DBOutput<T> | null;
@@ -173,14 +177,19 @@ export const updateHandler =
     }
 
     if (versioned) {
-      await recordContentVersion(db, contentType, {
-        operation: "update",
-        actorId: options?.actorId,
-        reason: options?.reason,
-        before: rawBefore,
-        after: rawResult,
-        revision: nextRevision,
-      });
+      await recordContentVersion(
+        db,
+        contentType,
+        {
+          operation: "update",
+          actorId: options?.actorId,
+          reason: options?.reason,
+          before: rawBefore,
+          after: rawResult,
+          revision: nextRevision,
+        },
+        context,
+      );
     }
 
     await runAfterUpdateHook({

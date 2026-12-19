@@ -1,7 +1,9 @@
+import { getEventService, hasEventService, InlineDeliveryError } from '../../../../events'
+import { runDomainCommand } from '../../../../commands/run'
 import { Media } from '../../../../internal-content-types'
 import { throwAppError } from '../../../../lib/errors'
 import { Logger } from '../../../../lib/Logger'
-import { getMediaService } from '../../../../media'
+import { getMediaService, MediaError, MediaErrorNotFound } from '../../../../media'
 import { extractVideoPosterFrame } from '../../../../media/videoPoster'
 import { getMongoService } from '../../../../orm'
 import type {
@@ -34,11 +36,15 @@ export const generatePosterHandler = async ({
   }
 
   const mediaService = getMediaService()
-  const videoUrl = await mediaService.getMediaUrl({ key: video.key, access: video.access })
   let image: Uint8Array
   try {
-    image = await extractVideoPosterFrame(videoUrl.url, input.second)
-  } catch {
+    const source = await mediaService.readMedia({ key: video.key, access: video.access })
+    image = await extractVideoPosterFrame(source, input.second)
+  } catch (error) {
+    if (error instanceof MediaErrorNotFound) {
+      throwAppError('NOT_FOUND', { resource: 'Media', id: video._id })
+    }
+    if (error instanceof MediaError) throw error
     throwAppError('VALIDATION', {
       errors: [{ message: 'No video frame is available at the selected second' }],
     })
@@ -59,6 +65,8 @@ export const generatePosterHandler = async ({
       mime: 'image/jpeg',
       content: image,
     })
+    await runDomainCommand(ctx, async (db) => {
+    await checkOwnership({ ctx, contentType: Media, id: video._id, permission: "updateAny" });
     const poster = await db.create(Media, {
       _type: 'Media',
       name: `${video.name} (${input.second}s)`,
@@ -81,7 +89,9 @@ export const generatePosterHandler = async ({
       { posterMediaId, updatedBy: user._id },
       { actorId: user._id, reason: 'generate video poster from a selected frame' }
     )
+    })
   } catch (error) {
+    if (error instanceof InlineDeliveryError) throw error
     if (posterMediaId) {
       await db.delete(Media, { _id: posterMediaId }).catch(() => undefined)
     }
@@ -92,7 +102,7 @@ export const generatePosterHandler = async ({
   }
 
   let dependencyCount = 0
-  let dependenciesRevalidated = true
+  let dependenciesRevalidated = !hasEventService() || getEventService().mode === 'inline'
   try {
     dependencyCount = await revalidateMediaDependencies({
       loadDependencies: () => db.findDependencies(Media, video._id),
@@ -104,7 +114,7 @@ export const generatePosterHandler = async ({
 
   setApiSuccessEventData(ctx, {
     videoId: video._id,
-    posterMediaId,
+    posterMediaId: posterMediaId!,
     second: input.second,
     dependencyCount,
     dependenciesRevalidated,

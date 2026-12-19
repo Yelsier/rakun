@@ -3,6 +3,16 @@
 Use this package to run Rakun in a persistent Bun 1.4 process: full stack,
 API + manager with an external frontend, or API only. Read the core manual first.
 
+With `bootstrap.eventSystem.enabled: true`, server initialization starts core's
+periodic durable executor. Commit wakes accelerate delivery and periodic ticks
+recover future schedules and work from other processes. `await app.stop()` stops
+HTTP and the executor, aborts active task signals and awaits work before closing
+MongoDB; `startRakunBun()` also wires SIGINT/SIGTERM. Explicit bootstrap platforms
+are preserved, including a serverless profile that disables the automatic loop.
+The default remains persistent with SSE. Realtime is independent of task delivery.
+See `node_modules/@rakun-kit/core/dist/docs/execution.md` for separate workers,
+shared activation/backlog/failure monitoring and cancellation limits.
+
 ## Setup
 
 Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,
@@ -139,6 +149,13 @@ support GET, HEAD and a single byte range. Private responses use `no-store`;
 public responses retain the core public-media caching and ETag behavior.
 Media read errors are recorded in the persistent event log without URLs, tokens
 or filesystem details. Successful reads are not logged.
+
+Reimport and poster generation use the adapter's trusted `readObject` capability
+to read public and private files directly from disk, including when `baseUrl`
+is relative. Binary uploads pass the unread Fetch body and abort signal to
+core, which checks session, token and permissions before reading and enforces
+the signed size during consumption. Rejected and interrupted bodies are
+cancelled; the Bun bridge does not materialize the upload with `arrayBuffer()`.
 
 ## Module rules
 
@@ -289,6 +306,11 @@ asset; do not add a separate generated stylesheet or CSS watcher.
   again without losing scroll position. Development routes already bypass the
   server route cache, so edits saved in the manager appear on the fresh read.
   Production builds contain no toolbar code, payload, or module markers.
+- Rebuilding a workspace dependency such as `manager-react` requires restarting
+  `rakun-bun dev`, since the application source watcher does not watch dependency
+  packages. Partial browser rebuilds keep the original fingerprints for reused
+  inputs; changed dependencies outside the rebuilt graph invalidate the next
+  startup cache. Cache format changes discard older snapshots automatically.
 - The initial development build writes disposable browser-build metadata and
   assets under `.rakun/cache`, independently from `dist`. A later `rakun-bun dev`
   checks unchanged input metadata immediately and hashes only changed candidates
@@ -315,3 +337,15 @@ asset; do not add a separate generated stylesheet or CSS watcher.
   caches, and calls core `shutdownRakun()`. `startRakunBun()` installs graceful
   `SIGTERM`/`SIGINT` handling, including MongoDB closure.
 - No `invalidateTag` support.
+
+
+## Durable core reactions
+
+Enable `bootstrap.eventSystem: { enabled: true }` to use core's shared domain
+commands and durable built-in reactions. Routes and redirects commit with content;
+cache revalidation, notifications and obsolete-media cleanup run after commit in
+independent jobs. Core starts its worker with the persistent platform and stops
+it with `shutdownRakun()`. Keep the existing `revalidation` configuration, or
+`bootstrap.revalidate` for an external web host. The same authenticated path POST
+is delivered by the worker and can be repeated after failure. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` for guarantees and retries.

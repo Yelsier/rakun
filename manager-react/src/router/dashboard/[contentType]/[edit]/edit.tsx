@@ -18,6 +18,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { useWorkspaceHeader } from '@/state/workspace-header'
 
 const EditorSurface = () => {
   const t = useTranslations()
@@ -101,6 +102,7 @@ const EditorSurface = () => {
 }
 
 const EditPageContent = () => {
+  const workspaceHeader = useWorkspaceHeader()
   const t = useTranslations()
   const {
     activeTab,
@@ -151,7 +153,12 @@ const EditPageContent = () => {
   }, [setLayoutSidebarOpen, setLayoutSidebarOpenMobile])
 
   return (
-    <div className="h-full min-h-0 w-full px-[var(--manager-page-inline)] pt-3 pb-3">
+    <div
+      className={cn(
+        'h-full min-h-0 w-full px-[var(--manager-page-inline)] pb-3',
+        workspaceHeader?.target ? 'pt-0' : 'pt-3'
+      )}
+    >
       <h1 className="sr-only">{contentTypeName}</h1>
       <Tabs
         value={activeTab}

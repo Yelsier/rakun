@@ -2,7 +2,7 @@ import ContentType from "../../lib/ContentType";
 import { throwAppError } from "../../lib/errors";
 import { Logger } from "../../lib/Logger";
 import { getContentPermission } from "../../lib/Permissions";
-import { getMongoService } from "../../orm";
+import { getCommandDatabase as getMongoService } from '../../commands/context'
 import { RakunRequestContext } from "../context";
 import { checkAnyPermissions, checkPermissions } from "./checkPermissions";
 

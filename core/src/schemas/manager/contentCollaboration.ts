@@ -1,4 +1,5 @@
 import z from 'zod'
+import { updatePublicationInput } from './update'
 
 import {
   collaborationPresenceInput,
@@ -11,6 +12,8 @@ const encodedBinary = z.string().max(MAX_ENCODED_UPDATE_LENGTH)
 export const contentCollaborationReferenceInput = z.object({
   contentType: z.string(),
   documentId: z.string(),
+  scheduleDecision: z.enum(['keep', 'cancel']).optional(),
+  publish: updatePublicationInput.optional(),
 })
 
 export const syncContentCollaborationInput = contentCollaborationReferenceInput.extend({

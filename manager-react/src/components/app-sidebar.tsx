@@ -1,5 +1,6 @@
 import {
   Bug,
+  CalendarClock,
   ExternalLink,
   HelpCircle,
   Images,
@@ -73,6 +74,13 @@ const getDefaultSecondaryNavItems = (
   t: (key: ManagerMessageKey) => string
 ): ManagerSidebarItem[] => [
   {
+    title: t('schedules.title'),
+    url: getManagerPathHref('/schedules', { basePath }),
+    icon: CalendarClock,
+    permissions: ['system.schedules.read'],
+    permissionMode: 'any',
+  },
+  {
     title: t('sidebar.seo'),
     url: getManagerPathHref('/seo', { basePath }),
     icon: SearchCheck,
@@ -102,6 +110,7 @@ const getDefaultSecondaryNavItems = (
     permissions: [
       'content.ApiOperation.readAny',
       'system.eventLog.read',
+      'system.jobs.read',
       'auth.ipBlocks.manage',
     ],
     permissionMode: 'any',

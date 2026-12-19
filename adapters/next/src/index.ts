@@ -4,19 +4,15 @@ import {
   handleMediaBinaryUpload,
   handlePublicMediaRequest,
   type RakunBootstrapOptions,
-  type MediaBinaryUploadRequest,
   type MediaBinaryUploadResponse,
   runWithRakunRequestTrace,
 } from "@rakun-kit/core";
-import { Readable } from "stream";
 
 import { rakunNextCrud } from "./crud";
 import { rakunNextRealtime } from "./realtime";
 import { applyRakunBootstrap } from "./bootstrap";
-import {
-  getLocalMediaServiceConfig,
-  rakunNextLocalService,
-} from "./media";
+import { createRakunTaskHandler, type RakunTaskHandlerOptions } from "./tasks";
+import { getLocalMediaServiceConfig, rakunNextLocalService } from "./media";
 import type {
   RakunNextHandler,
   RakunNextIntegration,
@@ -36,6 +32,7 @@ export type RakunNextOptions = {
   bootstrap?: RakunBootstrapOptions | (() => RakunBootstrapOptions);
   healthPath?: string | false;
   integrations?: RakunNextIntegration[];
+  tasks?: Omit<RakunTaskHandlerOptions, "bootstrap"> & { path?: string };
 };
 
 const jsonResponse = (status: number, body: unknown) => {
@@ -45,17 +42,6 @@ const jsonResponse = (status: number, body: unknown) => {
       "Content-Type": "application/json; charset=utf-8",
     },
   });
-};
-
-const createNodeReadableFromRequest = async (
-  request: Request,
-): Promise<MediaBinaryUploadRequest> => {
-  const body = Buffer.from(await request.arrayBuffer());
-  const stream = Readable.from(body.length > 0 ? [body] : []);
-
-  return Object.assign(stream, {
-    headers: headersToObject(request.headers),
-  }) as MediaBinaryUploadRequest;
 };
 
 const handleNextMediaBinaryUpload = async (request: Request) => {
@@ -76,10 +62,14 @@ const handleNextMediaBinaryUpload = async (request: Request) => {
     end: (chunk?: string | Uint8Array) => {
       body = chunk;
     },
-  } as MediaBinaryUploadResponse;
+  } satisfies MediaBinaryUploadResponse;
 
   await handleMediaBinaryUpload(
-    await createNodeReadableFromRequest(request),
+    {
+      headers: headersToObject(request.headers),
+      body: request.body,
+      signal: request.signal,
+    },
     responseAdapter,
   );
 
@@ -98,16 +88,31 @@ const createHandler = (options: RakunNextOptions = {}): RakunNextHandler => {
     healthPath = "health",
     integrations = [rakunNextCrud()],
   } = options;
-  const healthSegments = healthPath === false ? null : normalizePathSegments(healthPath);
+  const healthSegments =
+    healthPath === false ? null : normalizePathSegments(healthPath);
+  const taskSegments = normalizePathSegments(options.tasks?.path ?? "tasks");
+  const taskHandler = options.tasks
+    ? createRakunTaskHandler({ ...options.tasks, bootstrap })
+    : undefined;
 
   return async (request: Request, context: RakunNextRouteContext) => {
+    const segments = await getRouteSegments(context);
+    if (taskHandler && segments.join("/") === taskSegments.join("/")) {
+      return runWithRakunRequestTrace(
+        request.method,
+        new URL(request.url).pathname,
+        () => taskHandler(request),
+      );
+    }
     if (bootstrap) {
       applyRakunBootstrap(bootstrap);
     }
 
     await ensureRakunInitialized();
     const bootstrapOptions = getRakunBootstrapOptions();
-    const localMediaConfig = getLocalMediaServiceConfig(bootstrapOptions?.media);
+    const localMediaConfig = getLocalMediaServiceConfig(
+      bootstrapOptions?.media,
+    );
     const localMediaIntegration = localMediaConfig
       ? rakunNextLocalService(localMediaConfig)
       : null;
@@ -117,8 +122,6 @@ const createHandler = (options: RakunNextOptions = {}): RakunNextHandler => {
       request.method,
       new URL(request.url).pathname,
       async () => {
-        const segments = await getRouteSegments(context);
-
         if (
           request.method === "GET" &&
           healthSegments &&
@@ -215,4 +218,5 @@ export {
 export { rakunNextLocalService } from "./media";
 export * from "./media";
 export * from "./shared";
-export * from './platform'
+export * from "./platform";
+export * from "./tasks";

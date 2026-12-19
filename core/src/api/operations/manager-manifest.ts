@@ -6,6 +6,37 @@ type ManagerOperationManifest = RakunOperationManifestFromContracts<
 >;
 
 export const managerOperationManifest = {
+  "manager.schedules.list": {
+    kind: "query",
+    method: "post",
+    path: "/manager/schedules/list",
+  },
+  "manager.events.list": {
+    kind: "query",
+    method: "post",
+    path: "/manager/events/list",
+  },
+  "manager.schedules.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/schedules/save",
+  },
+  "manager.schedules.change": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/schedules/change",
+  },
+  "manager.jobs.list": {
+    kind: "query",
+    method: "post",
+    path: "/manager/jobs/list",
+  },
+  "manager.jobs.change": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/jobs/change",
+  },
+
   "manager.contentTypes": {
     kind: "query",
     method: "get",

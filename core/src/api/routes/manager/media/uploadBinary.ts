@@ -45,11 +45,17 @@ const parseCookieHeader = (cookieHeader: string | undefined) => {
   );
 };
 
-export type MediaBinaryUploadRequest = NodeJS.ReadableStream & {
+export type MediaBinaryUploadRequest = {
   headers: Record<string, string | string[] | undefined>;
-};
+} & (
+  | NodeJS.ReadableStream
+  | {
+      body: ReadableStream<Uint8Array> | null;
+      signal?: AbortSignal;
+    }
+);
 
-export type MediaBinaryUploadResponse = NodeJS.WritableStream & {
+export type MediaBinaryUploadResponse = {
   statusCode?: number;
   setHeader: (name: string, value: string | string[]) => void;
   end: (chunk?: string | Uint8Array) => void;
@@ -69,28 +75,109 @@ const getHeader = (
   return header;
 };
 
+class UploadBodyError extends Error {
+  constructor(
+    message: string,
+    readonly statusCode: number,
+  ) {
+    super(message);
+    this.name = "UploadBodyError";
+  }
+}
+
 const readBodyBuffer = async (
-  req: NodeJS.ReadableStream,
+  req: MediaBinaryUploadRequest,
   maxBytes: number,
 ): Promise<Buffer> => {
   const chunks: Buffer[] = [];
   let total = 0;
+  const append = (chunk: Uint8Array | string) => {
+    total +=
+      typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.byteLength;
+    if (total > maxBytes) {
+      throw new UploadBodyError("Upload body exceeds signed size", 413);
+    }
+    const buffer =
+      typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk);
+    chunks.push(buffer);
+  };
+
+  if ("body" in req) {
+    if (req.signal?.aborted)
+      throw new UploadBodyError("Upload body was aborted", 400);
+    if (!req.body) return Buffer.alloc(0);
+    const reader = req.body.getReader();
+    const abort = () => {
+      void reader.cancel().catch(() => undefined);
+    };
+    req.signal?.addEventListener("abort", abort, { once: true });
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (req.signal?.aborted)
+          throw new UploadBodyError("Upload body was aborted", 400);
+        if (done) break;
+        append(value);
+      }
+    } catch (error) {
+      // Cancel the producer before releasing the lock, without waiting on a
+      // potentially uncooperative remote source to acknowledge cancellation.
+      void reader.cancel().catch(() => undefined);
+      if (error instanceof UploadBodyError) throw error;
+      throw new UploadBodyError("Failed to read upload body", 400);
+    } finally {
+      req.signal?.removeEventListener("abort", abort);
+      reader.releaseLock();
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  if (
+    ("destroyed" in req && req.destroyed) ||
+    ("aborted" in req && req.aborted)
+  ) {
+    throw new UploadBodyError("Upload body was aborted", 400);
+  }
+  if ("readableEnded" in req && req.readableEnded) return Buffer.alloc(0);
 
   await new Promise<void>((resolve, reject) => {
-    req.on("data", (chunk: Buffer | string) => {
-      const buffer = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-      total += buffer.length;
-      if (total > maxBytes) {
-        reject(new Error("Upload body exceeds signed size"));
-        return;
+    const cleanup = () => {
+      req.removeListener("data", data);
+      req.removeListener("end", end);
+      req.removeListener("error", fail);
+      req.removeListener("aborted", aborted);
+      req.removeListener("close", aborted);
+    };
+    const fail = (error: unknown) => {
+      req.pause();
+      cleanup();
+      reject(
+        error instanceof UploadBodyError
+          ? error
+          : new UploadBodyError("Failed to read upload body", 400),
+      );
+    };
+    const data = (chunk: Buffer | string) => {
+      try {
+        append(chunk);
+      } catch (error) {
+        fail(error);
       }
-      chunks.push(buffer);
-    });
-    req.on("end", () => resolve());
-    req.on("error", (error) => reject(error));
+    };
+    const end = () => {
+      cleanup();
+      resolve();
+    };
+    const aborted = () =>
+      fail(new UploadBodyError("Upload body was aborted", 400));
+    req.on("end", end);
+    req.on("error", fail);
+    req.on("aborted", aborted);
+    req.on("close", aborted);
+    req.on("data", data);
   });
 
-  return Buffer.concat(chunks);
+  return Buffer.concat(chunks, total);
 };
 
 const sanitizeMime = (value: string | undefined): string => {
@@ -203,7 +290,11 @@ export async function handleMediaBinaryUpload(
       ),
     };
     const tokenPayload = verifyMediaUploadToken(parsedHeaders.uploadToken);
-    if (!tokenPayload) {
+    if (
+      !tokenPayload ||
+      !Number.isSafeInteger(tokenPayload.size) ||
+      tokenPayload.size <= 0
+    ) {
       await sendUploadError({
         res,
         ctx,
@@ -245,6 +336,20 @@ export async function handleMediaBinaryUpload(
       optimize: Boolean(parsedHeaders.optimizeRaw),
     });
 
+    if (parsedHeaders.purpose === "profileAvatar") {
+      if (!mime.startsWith("image/")) {
+        await sendUploadError({
+          res,
+          ctx,
+          statusCode: 400,
+          body: { message: "Profile avatars must be images." },
+        });
+        return;
+      }
+    } else {
+      checkPermissions(user, ["content.Media.own"]);
+    }
+
     const rawBody = await readBodyBuffer(req, tokenPayload.size);
     Logger.addTrace("manager.media.uploadBinary: body read", {
       size: rawBody.length,
@@ -283,20 +388,6 @@ export async function handleMediaBinaryUpload(
           }
         })()
       : undefined;
-    if (parsedHeaders.purpose === "profileAvatar") {
-      if (!mime.startsWith("image/")) {
-        await sendUploadError({
-          res,
-          ctx,
-          statusCode: 400,
-          body: { message: "Profile avatars must be images." },
-        });
-        return;
-      }
-    } else {
-      checkPermissions(user, ["content.Media.own"]);
-    }
-
     const optimized = await optimizeMediaUpload({
       buffer: rawBody,
       mime,
@@ -407,9 +498,8 @@ export async function handleMediaBinaryUpload(
       ? (getAppErrorStatusCode(error) ?? 500)
       : error instanceof z.ZodError
         ? 400
-        : error instanceof Error &&
-            error.message === "Upload body exceeds signed size"
-          ? 413
+        : error instanceof UploadBodyError
+          ? error.statusCode
           : 500;
     await recordApiError({
       name: "manager.media.uploadBinary",
@@ -435,11 +525,8 @@ export async function handleMediaBinaryUpload(
       return;
     }
 
-    if (
-      error instanceof Error &&
-      error.message === "Upload body exceeds signed size"
-    ) {
-      sendJson(res, 413, {
+    if (error instanceof UploadBodyError) {
+      sendJson(res, error.statusCode, {
         message: error.message,
       });
       return;
@@ -455,5 +542,13 @@ export async function handleMediaBinaryUpload(
     sendJson(res, 500, {
       message: "Unknown upload error",
     });
+  } finally {
+    if ("body" in req) {
+      if (req.body && !req.body.locked)
+        void req.body.cancel().catch(() => undefined);
+    } else {
+      // Stop an incomplete Node request without destroying the response socket.
+      req.pause();
+    }
   }
 }

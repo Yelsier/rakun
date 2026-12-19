@@ -1,3 +1,4 @@
+import { observeSecurityCommand } from '../../../../../commands/lifecycle'
 import {
   ManagerUser,
   UserMfa,
@@ -10,7 +11,7 @@ import { verifyStoredPassword } from '../../../../utils/passwords'
 import { generateRecoveryCodes } from '../../../../utils/recoveryCodes'
 import { recordAuthEvent } from '../../../../utils/authEvents'
 
-export const regenerateRecoveryCodesHandler = async ({
+const regenerateRecoveryCodesHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -61,3 +62,5 @@ export const regenerateRecoveryCodesHandler = async ({
     recoveryCodes: recovery.codes,
   }
 }
+
+export const regenerateRecoveryCodesHandler = observeSecurityCommand('security.regenerateRecoveryCodes', regenerateRecoveryCodesHandlerCommand)

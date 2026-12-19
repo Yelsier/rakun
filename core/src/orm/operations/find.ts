@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import { checkFailureCase } from "../dbService";
 import { transformObjectIdsToStrings } from "../utils/transformObjectIdsToStrings";
@@ -7,7 +8,7 @@ import ContentType from "../../lib/ContentType";
 import { DBOutput, FieldsQuery, Filter } from "../../lib/types";
 
 export const findHandler =
-  (db: Db) =>
+  (db: Db, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     filter: Filter<T>,
@@ -20,7 +21,7 @@ export const findHandler =
         .collection(contentType.name)
         .findOne<
           DBOutput<T>
-        >(transformStringToObjectIds(filter || {}), { projection: fields }),
+        >(transformStringToObjectIds(filter || {}), { ...context, projection: fields }),
     );
 
     return document;

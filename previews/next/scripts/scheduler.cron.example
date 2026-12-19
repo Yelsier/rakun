@@ -1,0 +1,4 @@
+# Install on a host that can reach the Next preview.
+# Supply RAKUN_TASK_URL and RAKUN_TASK_TOKEN in the cron job's environment.
+# Keep the token outside version control. The Next preview must enable durable events.
+* * * * * curl --fail --silent --show-error --max-time 25 -X POST -H "Authorization: Bearer $RAKUN_TASK_TOKEN" "$RAKUN_TASK_URL"

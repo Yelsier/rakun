@@ -33,6 +33,10 @@ in the server environment and never pass this config into browser modules.
 ## URL and access behavior
 
 - Public and private objects use separate buckets.
+- Trusted server processing uses `S3Adapter.readObject({ key, access })`,
+  returning `Uint8Array` bytes from the selected bucket with server credentials.
+  Reimport and poster generation use this path even when browser URLs are
+  relative or point to a CDN; they do not depend on HTTP access to those URLs.
 - Uploads normally target Rakun's `/media/upload`, prefixed by `baseUrl`; set
   `uploadUrl` only to replace that endpoint entirely.
 - Private reads return expiring presigned `GetObject` URLs.

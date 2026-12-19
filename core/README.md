@@ -4,6 +4,10 @@
 
 ## Main Entry
 
+Durable events, schedules and workers are opt-in through `eventSystem.enabled`.
+See [execution and adapter integration](docs/execution.md) for bounded ticks,
+protected scheduler endpoints, host lifecycle and shared health monitoring.
+
 Typical imports:
 
 ```ts
@@ -64,6 +68,20 @@ Options:
 - `mail`: outbound mail adapter and default sender configuration. Optional.
 - `collaboration`: storage adapter for unsaved Yjs content working documents.
   Optional; defaults to process memory.
+- `eventSystem`: shared domain events, subscriptions and typed tasks. By default,
+  reactions run sequentially before the call returns, without rollback or recovery.
+  Set `enabled: true` for durable events/jobs and transactional writes, requiring
+  a transactional MongoDB deployment. See the
+  [events manual](docs/events.md) for registration, emission, workers and retries.
+  Durable scheduling adds one-off dates, cron, IANA timezones, execution windows and
+  integrated publication, withdrawal and idempotent backup tasks. See the
+  [scheduling manual](docs/schedules.md) for configuration and save confirmation.
+  Editor withdrawals move the whole document/variant to draft. The manager calendar
+  shows only schedule definitions; Debug → Events lists domain-event metadata and
+  task executions through `manager.events.list` and `manager.jobs.list`.
+  Built-in content, route, notification and media flows use shared
+  [domain commands](docs/commands.md) and subscribers in both modes. Durable mode
+  prepares routes transactionally and persists independent reactions for the worker.
 - `accountRecovery`: password-reset URL builder, expiry, and optional custom
   mail template. Requires `mail`; core provides the default template.
 - `login`: manager password-login toggle and external login adapters.
@@ -956,6 +974,61 @@ Operations:
 - `upsert(contentType, filter, data)`
 - `getAll(contentType, query?)`
 
+### Transactions
+
+Use the portable `DBService.transaction` contract to commit ORM operations as a
+unit. Only operations performed through the callback's `DBTransaction` handle
+participate:
+
+```ts
+const postId = await db.transaction(async (tx) => {
+  const post = await tx.create(Post, {
+    _type: 'Post',
+    title: 'Hello',
+    slug: 'hello',
+  })
+  await tx.update(Post, post._id, { title: 'Ready to publish' })
+  return post._id
+})
+```
+
+The result is returned after commit. If the callback or an ORM operation fails,
+all participating writes roll back, including version snapshots and pruning.
+Catching a failed ORM operation inside the callback does not make the transaction
+committable. Reads through `tx` see its uncommitted writes. Separate transactions
+can execute concurrently; operations within one transaction must be awaited
+sequentially, including operations performed by hooks.
+
+`DBTransaction` exposes CRUD, queries, dependency lookup and `versions`. It omits
+`rawDB`, backups, migrations and nested `transaction`. The handle expires when its
+callback finishes, including on a driver retry. Using the root `db` from inside
+its transaction callback is rejected: pass `tx` to helpers instead. Content hooks
+receive that same scoped service as `context.db`; their raw database access is
+unavailable in this scope.
+
+The Mongo implementation uses the driver's transaction retries with snapshot
+reads, primary routing and majority commit acknowledgement. The callback and its
+hooks can run more than once. Keep them limited to participating database work;
+send mail, perform HTTP requests, publish realtime signals and perform other
+external effects after `transaction()` resolves. Other services such as
+`recordEvent()` are not automatically enlisted in the ORM transaction. Transaction
+coordination itself does not emit a business audit event; existing API tracing
+continues to record operation outcomes outside the transaction.
+
+MongoDB transactions require a replica set or sharded cluster. A standalone
+deployment rejects `transaction()` with `DbErrorTransaction`, code `unsupported`,
+before executing the callback. Ordinary ORM operations remain available on a
+standalone deployment. The error class and the `DBTransaction` and
+`DBTransactionErrorCode` types are exported from `@rakun-kit/core`; no Mongo
+session type is part of the portable API. Misuse errors distinguish closed
+handles, nesting, parallel or unawaited operations, and unsupported operations.
+
+For integration tests, point `RAKUN_TEST_MONGO_URI` at a disposable replica set and
+run `bun run --filter @rakun-kit/core test`. The test suites replace the URI's
+database with dedicated `cms_test*` names. Transaction integration tests are
+skipped without this variable; lifecycle unit tests always run. The tests do not
+configure or convert an existing MongoDB server.
+
 Connection:
 
 - `createMongoConnection(config)`: stores config.
@@ -1178,6 +1251,18 @@ APIs:
 - `createMediaService(config)`: creates the singleton with an adapter.
 - `getMediaService()`: returns the singleton or creates it from config.
 - `handleMediaBinaryUpload`: processes manager binary uploads.
+
+Use `getMediaService().readMedia({ key, access })` for authorized server
+processing, including private media. It returns `Uint8Array` bytes through the
+adapter's optional `readObject` capability, independently of browser URLs. Older
+adapters fall back to an absolute HTTP(S) `createPresignedGet` URL; custom adapters
+with relative signed URLs must implement `readObject`.
+
+`handleMediaBinaryUpload` accepts the original Node readable request or a Fetch
+body descriptor (`{ headers, body, signal }`). It authorizes before reading and
+enforces the signed size while consuming, cancelling Fetch sources or pausing
+Node requests on failure. Its response is a header/status/end interface with
+optional cookie support, without a writable-stream requirement.
 
 The service supports prepare/finalize upload, URL generation, folders, and media optimization depending on adapter/configuration. Manager uploads encode original file names for transport, so Unicode names (including accents, non-Latin scripts, and emoji) are preserved without placing invalid characters in HTTP headers.
 

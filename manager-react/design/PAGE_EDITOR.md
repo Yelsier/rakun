@@ -18,6 +18,24 @@ must not discard edits or create a separate editing session.
 
 ## Preview and save scope
 
+Publication status belongs to the saved document and is refreshed independently
+from working fields. Never put it in the local/collaborative editing snapshot or
+restore it when saving, discarding or restoring historical edits. Group publication
+and scheduling beside Save, and distinguish publishing saved content from saving
+and publishing current edits. Keep Schedule and a compact pending-action summary
+visible beside these actions. Full dates and schedule management belong in an
+overlay so they do not push the workspace down. Immediate withdrawal keeps pending
+edits intact.
+
+The built-in dashboard owns a single editor header. An internal portal keeps the
+toolbar in the editor's form/collaboration contexts while rendering it in the
+layout header; navigation remains owned by the layout. Presence stays visible
+beside Editor options; the other header metadata and secondary controls live in
+that panel. Keep equal space above and below header controls rather than adding
+another workspace inset below them. Custom layouts without this
+internal slot retain the local toolbar. Never move or remount field owners to
+achieve this composition.
+
 Fit the website viewport into the canvas independently of the manager's own
 responsive layout. Keep preview selection and the inspector coordinated, and
 preserve the iframe when changing the surrounding workspace.

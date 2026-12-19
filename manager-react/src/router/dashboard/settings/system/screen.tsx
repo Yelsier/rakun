@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import { useTranslations } from '@/i18n'
 import { useSession } from '@/state/session'
+import { BackupScheduling } from './BackupScheduling'
 
 type BackupRecord = {
   _id: string
@@ -144,7 +145,10 @@ export const ManagerSettingsSystemScreen = () => {
         {canReadBackups ? (
           <Card className="rounded-lg" data-tour="system-backups">
             <CardHeader>
-              <h2 className="manager-section-title">{t('settings.system.backups')}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="manager-section-title">{t('settings.system.backups')}</h2>
+                <BackupScheduling />
+              </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {backups.length === 0 ? (

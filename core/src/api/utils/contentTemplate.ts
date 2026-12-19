@@ -1,3 +1,4 @@
+import { getCommandScope } from "../../commands/context";
 import type { Db } from "mongodb";
 
 import { ContentTemplate } from "../../internal-content-types";
@@ -26,11 +27,11 @@ export class ContentTemplateValidationError extends Error {}
 
 export const validateContentTemplate = (
   contentType: ContentType,
-  modules: unknown
+  modules: unknown,
 ): unknown[] => {
   if (!contentType.hasTemplate || !contentType.hasIterator) {
     throw new ContentTemplateValidationError(
-      `Content type "${contentType.name}" does not have a template.`
+      `Content type "${contentType.name}" does not have a template.`,
     );
   }
 
@@ -42,7 +43,7 @@ export const validateContentTemplate = (
   const keys = normalized.map(getTemplateModuleKey);
   if (new Set(keys).size !== keys.length) {
     throw new ContentTemplateValidationError(
-      "Template module IDs must be unique."
+      "Template module IDs must be unique.",
     );
   }
 
@@ -51,7 +52,7 @@ export const validateContentTemplate = (
 
 export const getContentTemplate = async (
   db: DBService,
-  contentType: ContentType
+  contentType: ContentType,
 ): Promise<ContentTemplateState> => {
   if (!contentType.hasTemplate) return { configured: false };
 
@@ -65,14 +66,14 @@ export const getContentTemplate = async (
       configured: true,
       modules: validateContentTemplate(
         contentType,
-        parsePreviewData(template.payload)
+        parsePreviewData(template.payload),
       ),
       revision: template.revision,
     };
   } catch (error) {
     Logger.error(
       `contentTemplate: invalid template for ${contentType.name}`,
-      error as Error
+      error as Error,
     );
     return { configured: false };
   }
@@ -95,7 +96,7 @@ export const saveContentTemplate = async ({
     ? modules.map((module) =>
         isRecord(module) && module.uid === undefined
           ? { ...module, uid: getPlatform().crypto.randomUUID() }
-          : module
+          : module,
       )
     : modules;
   const value = validateContentTemplate(contentType, modulesWithIds);
@@ -114,7 +115,7 @@ export const saveContentTemplate = async ({
         createdBy: options?.actorId,
         updatedBy: options?.actorId,
       },
-      options
+      options,
     );
 
     return { configured: true, modules: value, revision: created.revision };
@@ -122,13 +123,29 @@ export const saveContentTemplate = async ({
 
   if (expectedRevision === undefined || current.revision !== expectedRevision) {
     throw new DbErrorConflict(
-      `The template for "${contentType.name}" was modified by another user.`
+      `The template for "${contentType.name}" was modified by another user.`,
     );
   }
 
   const revision = current.revision + 1;
-  const rawDb = db.rawDB as Partial<Db> | undefined;
-  if (rawDb?.collection) {
+  const scoped = getCommandScope();
+  const rawDb = scoped ? undefined : (db.rawDB as Partial<Db> | undefined);
+  if (scoped) {
+    const result = await db.updateMany(
+      ContentTemplate,
+      { _id: current._id, revision: expectedRevision },
+      {
+        payload: serializePreviewData(value),
+        revision,
+        updatedBy: options?.actorId,
+      },
+      options,
+    );
+    if (result.updatedCount !== 1)
+      throw new DbErrorConflict(
+        `The template for "${contentType.name}" was modified by another user.`,
+      );
+  } else if (rawDb?.collection) {
     const updated = await rawDb
       .collection(ContentTemplate.name)
       .findOneAndUpdate(
@@ -144,12 +161,12 @@ export const saveContentTemplate = async ({
             updatedAt: new Date(),
           }),
         },
-        { returnDocument: "after" }
+        { returnDocument: "after" },
       );
 
     if (!updated) {
       throw new DbErrorConflict(
-        `The template for "${contentType.name}" was modified by another user.`
+        `The template for "${contentType.name}" was modified by another user.`,
       );
     }
   } else {
@@ -161,7 +178,7 @@ export const saveContentTemplate = async ({
         revision,
         updatedBy: options?.actorId,
       },
-      options
+      options,
     );
   }
 
@@ -171,9 +188,11 @@ export const saveContentTemplate = async ({
 export const applyContentTemplate = (
   templateModules: unknown[],
   contentModules: unknown[],
-  templateOrder: readonly string[] = []
+  templateOrder: readonly string[] = [],
 ): unknown[] => {
-  return composeTemplateModules(templateModules, contentModules, templateOrder).map(
-    ({ module }) => module
-  );
+  return composeTemplateModules(
+    templateModules,
+    contentModules,
+    templateOrder,
+  ).map(({ module }) => module);
 };

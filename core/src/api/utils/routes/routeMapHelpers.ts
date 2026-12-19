@@ -1,3 +1,8 @@
+import {
+  getCommandScope,
+  mapSequential,
+  getCommandDatabase as getMongoService,
+} from "../../../commands/context";
 import { revalidatePath } from "./revalidatePath";
 import { getLanguages } from "../getLanguages";
 import { syncConfiguredRoutes } from "./syncConfiguredRoutes";
@@ -15,7 +20,6 @@ import {
   LOCALE_VARIANT_ROLE_FIELD,
 } from "../../../lib/localeVariants";
 import { DataInput, DBOutput, TranslatableValue } from "../../../lib/types";
-import { getMongoService } from "../../../orm";
 import { DbErrorConflict, type DBService } from "../../../orm/dbService";
 
 export type UnknownItem = {
@@ -40,10 +44,7 @@ export const isVisibleForRouteMap = (
     ? item._visibility === "published" || item._visibility === "hidden"
     : item._visibility !== "draft" && item._visibility !== "trash");
 
-type RouteMapTarget = Pick<
-  DBOutput<RouteMap>,
-  "contentType" | "contentTypeId"
->;
+type RouteMapTarget = Pick<DBOutput<RouteMap>, "contentType" | "contentTypeId">;
 
 export const filterVisibleRouteMapEntries = async <T extends RouteMapTarget>(
   db: DBService,
@@ -59,35 +60,34 @@ export const filterVisibleRouteMapEntries = async <T extends RouteMapTarget>(
 
   const visibleTargets = new Set<string>();
 
-  await Promise.all(
-    Array.from(entriesByContentType.entries()).map(
-      async ([contentTypeName, contentTypeEntries]) => {
-        const contentType = getContentTypeByName(contentTypeName);
-        if (!contentType) return;
+  await mapSequential(
+    Array.from(entriesByContentType.entries()),
+    async ([contentTypeName, contentTypeEntries]) => {
+      const contentType = getContentTypeByName(contentTypeName);
+      if (!contentType) return;
 
-        const ids = Array.from(
-          new Set(contentTypeEntries.map((entry) => entry.contentTypeId)),
-        );
-        const { items } = await db.list(contentType, {
-          filter: { _id: { $in: ids } },
-          options: {
-            limit: "all",
-            fields: ["_visibility", "_trashed"],
-          },
-        });
+      const ids = Array.from(
+        new Set(contentTypeEntries.map((entry) => entry.contentTypeId)),
+      );
+      const { items } = await db.list(contentType, {
+        filter: { _id: { $in: ids } },
+        options: {
+          limit: "all",
+          fields: ["_visibility", "_trashed"],
+        },
+      });
 
-        for (const item of items) {
-          if (
-            isVisibleForRouteMap(
-              item as UnknownItem,
-              Boolean(contentType.documentVisibility),
-            )
-          ) {
-            visibleTargets.add(`${contentTypeName}:${item._id}`);
-          }
+      for (const item of items) {
+        if (
+          isVisibleForRouteMap(
+            item as UnknownItem,
+            Boolean(contentType.documentVisibility),
+          )
+        ) {
+          visibleTargets.add(`${contentTypeName}:${item._id}`);
         }
-      },
-    ),
+      }
+    },
   );
 
   return entries.filter((entry) =>
@@ -406,7 +406,11 @@ export async function assertRouteMapEntriesAvailable(
 const getRouteMapIdentity = (
   route: Pick<
     RouteMapItemInput,
-    "contentType" | "contentTypeId" | "languageId" | "routeId" | "variantGroupId"
+    | "contentType"
+    | "contentTypeId"
+    | "languageId"
+    | "routeId"
+    | "variantGroupId"
   >,
 ) => ({
   contentType: route.contentType,
@@ -418,7 +422,11 @@ const getRouteMapIdentity = (
 const routeMapIdentityKey = (
   route: Pick<
     RouteMapItemInput,
-    "contentType" | "contentTypeId" | "languageId" | "routeId" | "variantGroupId"
+    | "contentType"
+    | "contentTypeId"
+    | "languageId"
+    | "routeId"
+    | "variantGroupId"
   >,
 ) => {
   const identity = getRouteMapIdentity(route);
@@ -437,10 +445,9 @@ export async function deleteMissingRouteMapEntries(
   const db = await getMongoService();
   const nextKeys = new Set(routesMap.map(routeMapIdentityKey));
 
-  await Promise.all(
-    prevRoutesMap
-      .filter((route) => !nextKeys.has(routeMapIdentityKey(route)))
-      .map((route) => db.delete(RouteMap, { _id: route._id })),
+  await mapSequential(
+    prevRoutesMap.filter((route) => !nextKeys.has(routeMapIdentityKey(route))),
+    (route) => db.delete(RouteMap, { _id: route._id }),
   );
 }
 
@@ -516,10 +523,7 @@ const isStaleRouteMapEntry = async (
 
   try {
     const item = await db.get(contentType, routeMap.contentTypeId);
-    return !isVisibleForRouteMap(
-      item,
-      Boolean(contentType.documentVisibility),
-    );
+    return !isVisibleForRouteMap(item, Boolean(contentType.documentVisibility));
   } catch {
     return true;
   }
@@ -529,6 +533,7 @@ export async function revalidateRoutePaths(
   routesMap: RouteMapItemInput[],
   prevRoutesMap?: RouteMapItemInput[],
 ): Promise<void> {
+  if (getCommandScope()) return;
   const pathsToRevalidate: Set<string> = new Set(
     routesMap.map((route) => route.path),
   );
@@ -537,8 +542,8 @@ export async function revalidateRoutePaths(
     prevRoutesMap.forEach((route) => pathsToRevalidate.add(route.path));
   }
 
-  await Promise.all(
-    Array.from(pathsToRevalidate).map((path) => revalidatePath(path)),
+  await mapSequential(Array.from(pathsToRevalidate), (path) =>
+    revalidatePath(path),
   );
 }
 
@@ -552,7 +557,9 @@ function translate(
   const code = language.code as string;
   const fromLang = value[code as keyof typeof value];
   if (fromLang) return fromLang;
-  const parent = languages.find((candidate) => candidate._id === language.parent?._id);
+  const parent = languages.find(
+    (candidate) => candidate._id === language.parent?._id,
+  );
   if (parent) {
     return translate(value, parent, languages);
   }

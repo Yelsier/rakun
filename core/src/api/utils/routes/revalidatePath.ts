@@ -1,7 +1,10 @@
+import {
+  getCommandScope,
+  getCommandDatabase as getMongoService,
+} from "../../../commands/context";
 import { Route, Language, RouteMap } from "../../../internal-content-types";
 import { getRakunBootstrapOptions } from "../../../bootstrapState";
 import { Logger } from "../../../lib/Logger";
-import { getMongoService } from "../../../orm";
 import {
   regenerateAllRoutesMap,
   updateLanguageRoutesMap,
@@ -57,6 +60,10 @@ export async function revalidatePath(path: string): Promise<void> {
 export async function revalidateContentTypePaths(
   contentType: string,
 ): Promise<void> {
+  if (getCommandScope() && !getCommandScope()!.reacting) {
+    getCommandScope()!.rebuildRoutes = true;
+    return;
+  }
   const db = await getMongoService();
   const paths = (
     await db.list(RouteMap, {
@@ -137,6 +144,7 @@ export const checkRevalidatePath = ({
   operation: "create" | "update" | "delete";
 }) =>
   (async () => {
+    if (getCommandScope() && !getCommandScope()!.reacting) return;
     const operations = {
       create: upsertCase,
       update: upsertCase,

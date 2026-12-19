@@ -40,11 +40,100 @@ on demand.
 
 Built-in screens use a shared page header, separate filter toolbar and page footer.
 Resource Save actions stay in the resource header; Profile, Home page and literal
-forms keep independent save scopes. The editor puts Save after its utility actions.
+forms keep independent save scopes. Built-in content editors place their actions
+in the dashboard header, leaving the workspace height for fields and preview.
+Custom dashboard layouts keep the local editor toolbar without extra host setup.
 The manager uses bundled Inter, accessible action colors and semantic status tokens
 in both themes, and honors reduced motion. Hosts overriding CSS should preserve
 focus indicators, viewport insets, touch targets and internal workspace scrolling.
-Page recipes are internal and are not package exports.
+Filter forms share an inline-end action row (right in LTR): Apply filters with a filter icon,
+then Reset with a counterclockwise arrow. Reset clears draft/applied filters and
+pagination. Page and filter recipes are internal and are not package exports.
+
+## Schedules and events
+
+The editor groups the live publication status, immediate publication actions and
+scheduling beside Save. Status comes from the server independently of working
+edits; saving or discarding edits never restores an old publication state. For
+saved drafts without an approval policy, Save and publish is the primary action,
+with ordinary Save in its menu. Save and publish saves and promotes through one
+domain command, retaining schedule confirmation and rolling back publication
+failures in transactional mode. Review-controlled drafts retain the existing
+approval workflow. The Publication menu can publish only the saved content,
+unpublish across all languages or hide published content. Schedule remains visible
+in the same header row. Its adjacent summary shows the count and, when space
+allows, the next planned date. A floating panel lists this document's active and
+paused publication/withdrawal definitions, dates, timezones and targeted
+languages, including dates outside the displayed calendar month. Open details to
+cancel a definition with confirmation without leaving the editor. The summary
+refreshes every 30 seconds and after schedule creation/cancellation; the calendar
+link opens this content's full history and any further definition pages. These
+actions use saved content without saving pending edits. Collaboration presence
+remains visible to the left of Editor options, separated from its button. Editor
+options retain variants, language, comments, discard and secondary actions.
+Hidden content remains
+accessible by URL. New content is first saved as draft.
+
+The `/schedules` route offers Calendar, Agenda and Definitions views. The definition
+table appears only in its own view; filters and pagination are shared across views.
+Calendar and agenda display only schedule definitions and their
+planned occurrences. They never list subscriber jobs or other internal side
+effects. Occurrences are calculated from each definition, including past dates and
+completed, paused or cancelled definitions; the displayed status belongs to the
+definition, not to an execution. A completed definition has no further occurrences
+and does not imply its job succeeded. Definitions refresh on every page entry,
+even when cached, and every 30 seconds while open.
+
+Assign `system.schedules.read` to expose the calendar and
+`system.schedules.manage` plus resource permissions to cancel definitions from
+their details, with confirmation. Cancelled definitions offer confirmed deletion
+and reactivation. Deletion removes their calendar dates and definition rows while
+preserving Debug history. Reactivation asks for a future date for one-off actions;
+cron starts at the next future occurrence without replaying cancelled dates. Linked
+publication windows must be recreated together in the editor. Reset removes resource/action/state restrictions, resets
+pagination and restores the displayed month's date range. Views mark bounded or
+partial pages and offer definition pagination. Dates use the browser timezone;
+details retain the schedule timezone.
+
+Saved content's toolbar schedules publication/withdrawal for the current document,
+route and language without resource identifiers. Publication can include a linked
+withdrawal. Editor withdrawals use `withdrawalScope: 'document'`: the whole document
+or variant moves to draft, removing its public routes across languages. Other
+variants remain untouched. Assignment identity guards prevent withdrawing a newer
+publication. Cancel both definitions and recreate a linked window to retime it.
+Settings → System schedules all-content backups once, daily, weekly or with custom
+cron, no earlier than the selected local date/time. Forms use the browser's IANA
+zone and default execution/overlap policies; advanced targeting and lifecycle
+controls remain available through manager operations and server APIs.
+
+Saving or restoring scheduled content asks whether to keep dates including the
+changes or cancel schedules while saving; dismissing leaves content unsaved. This
+also applies to collaborative Save. Unsaved Yjs sync does not schedule/save content.
+Durable scheduling requires transactional MongoDB and an adapter worker/tick;
+backups require a persistent worker. See core's installed `dist/docs/schedules.md`.
+
+### Debug → Events
+
+`/debugging/events` has two views, refreshed every 10 seconds:
+
+- Domain events: `manager.events.list` returns safe event metadata (type, version,
+  emission time, actor, resource, correlation and causation), without event payloads.
+  Requires `system.eventLog.read` plus resource read/ownership permissions.
+- Executions: `manager.jobs.list` shows task/subscriber states, attempts, timestamps,
+  delay, safe results and errors, plus shared executor health. Requires
+  `system.jobs.read` plus resource permissions. It includes internal side effects
+  and scheduled jobs. Opening a domain event filters deliveries by `eventId`.
+
+Both views support type, resource, correlation and date filters, clear/reset,
+refresh and bounded cursor pagination. Transactional subscribers commit with the
+event and do not have durable job rows. Event history requires durable events;
+audit logs remain available independently at `/debugging/logs`. No private event or
+task inputs are returned. The Debug card/sidebar respect each view's permissions.
+
+Deep links support `/debugging/events?correlationId=...`,
+`/debugging/events?jobId=...`, `/schedules?resourceType=...&resourceId=...` and
+`/debugging/logs?correlationId=...`. Legacy `/schedules?jobId=...` opens execution
+diagnostics. Navigation respects the host `basePath`.
 
 ## Visual page editor
 
@@ -127,6 +216,13 @@ The `syncIntervalMs` option is used only by the polling provider; SSE does not
 create periodic refresh timers. SSE multiplexes all active topics onto one
 `EventSource`, so opening multiple editors does not exhaust the browser's
 per-origin connection pool.
+
+When core enables `eventSystem`, comment/review notifications are created by
+independent durable consumers and inbox/counter invalidations are published after
+the notification transaction commits. A successful content mutation can therefore
+precede its notifications. Existing polling and SSE clients require no contract
+changes; serverless hosts must keep processing pending work. Legacy notification
+IDs and read state survive the automatic source-identity migration.
 
 Custom compositions may pass a `RealtimeMetadata` or `RealtimeProvider` to
 `ManagerProvider` / `ManagerAppProvider`. The root package exports

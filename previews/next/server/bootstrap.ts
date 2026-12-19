@@ -20,6 +20,7 @@ import { createOpenAITranslationServiceConfig } from '@rakun-kit/openai'
 import { createResendMailServiceConfig } from '@rakun-kit/resend'
 
 import { getPreviewRevalidateToken } from './web-config'
+import { previewTasks } from './tasks'
 
 export const getPreviewMongoUri = () =>
   process.env.MONGO_URI ?? 'mongodb://127.0.0.1:27017/rakun_preview'
@@ -51,14 +52,22 @@ export const createPreviewBootstrap = () =>
       },
     },
     contentTypes: previewContentTypes,
-    platform: createNextPlatform({
-      deployment: 'persistent',
-      realtime: sseRealtime(
-        process.env.RAKUN_REALTIME_ENDPOINT
-          ? { endpoint: process.env.RAKUN_REALTIME_ENDPOINT }
-          : undefined
-      ),
-    }),
+    platform:
+      process.env.RAKUN_DEPLOYMENT === 'serverless'
+        ? createNextPlatform()
+        : createNextPlatform({
+            deployment: 'persistent',
+            realtime: sseRealtime(
+              process.env.RAKUN_REALTIME_ENDPOINT
+                ? { endpoint: process.env.RAKUN_REALTIME_ENDPOINT }
+                : undefined
+            ),
+          }),
+    eventSystem: {
+      enabled: process.env.RAKUN_EVENT_SYSTEM_ENABLED === 'true',
+      tasks: previewTasks,
+      executor: { intervalMs: 1000, batchSize: 20, leaseMs: 30_000 },
+    },
     managerLanguages: previewManagerLanguages,
     internalContentTypes: {
       Page: PreviewPage,

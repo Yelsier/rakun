@@ -1,3 +1,4 @@
+import { observeSecurityCommand } from '../../../../commands/lifecycle'
 import { ManagerUser, Session } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { getMongoService } from "../../../../orm";
@@ -6,7 +7,7 @@ import { getSessionCookie } from "../../../sessionCookie";
 import { UpdatePasswordInput } from "../../../../schemas/manager/updatePassword";
 import { verifyStoredPassword } from "../../../utils/passwords";
 
-export const updatePasswordHandler = async ({
+const updatePasswordHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -35,3 +36,5 @@ export const updatePasswordHandler = async ({
 
   return { ok: true };
 };
+
+export const updatePasswordHandler = observeSecurityCommand('security.updatePassword', updatePasswordHandlerCommand)

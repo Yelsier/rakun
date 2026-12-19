@@ -5,6 +5,16 @@ local media handlers, and a manager page component.
 
 ## API Route Handler
 
+For durable events/schedules, optionally configure
+`rakunNext({ bootstrap, tasks: { token, budgetMs: 5000, limit: 20 } })`.
+Authenticated POST `/tasks` processes a bounded batch of short tasks; authenticated
+GET returns shared scheduler health. `createRakunTaskHandler()` exports the same
+handler for a dedicated route. Serverless/polling defaults apply automatically
+when adapter bootstrap omits `platform`; explicit platforms are preserved.
+See the [adapter manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for external schedulers and
+separate workers for persistent tasks such as backups.
+
 Create a catch-all App Router route and export the methods returned by
 `rakunNext`:
 
@@ -443,6 +453,11 @@ export const ProjectManager = (props: React.ComponentProps<typeof RakunManagerCl
 ```
 
 ## Local Media
+
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads pass the
+unread Fetch body to core for authorization and signed-size enforcement before
+buffering, with cancellation on rejection or interruption.
 
 Use `createLocalMediaServiceConfig` from `@rakun-kit/next/media` in bootstrap media
 config:

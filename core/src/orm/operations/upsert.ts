@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import {
   checkFailureCase,
@@ -12,7 +13,7 @@ import ContentType from "../../lib/ContentType";
 import { DataInput, DBOutput, Filter } from "../../lib/types";
 
 export const upsertHandler =
-  (db: Db, getService: () => DBService) =>
+  (db: Db, getService: () => DBService, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     filter: Filter<T>,
@@ -21,10 +22,10 @@ export const upsertHandler =
   ): Promise<DBOutput<T>> => {
     checkFailureCase("UpdateError");
 
-    const exists = await findHandler(db)(contentType, filter);
+    const exists = await findHandler(db, context)(contentType, filter);
 
     if (exists) {
-      return updateHandler(db, getService)(
+      return updateHandler(db, getService, context)(
         contentType,
         exists._id,
         {
@@ -36,5 +37,5 @@ export const upsertHandler =
       );
     }
 
-    return createHandler(db, getService)(contentType, data, options);
+    return createHandler(db, getService, context)(contentType, data, options);
   };

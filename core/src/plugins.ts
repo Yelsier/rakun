@@ -9,6 +9,8 @@ import type { TranslationService } from './translation'
 import type { RouteDefinition } from './api/utils/routes/routeDefinitions'
 import type { RakunOperationMap } from './api/operations/types'
 import type { ResolvedRakunBootstrapOptions } from './bootstrapState'
+import type { EventSystemConfig } from './events/types'
+import type { EventService } from './events/service'
 
 export type RakunPluginFieldDefinition = {
   id: string
@@ -20,6 +22,7 @@ export type RakunPluginInitContext = {
   media?: MediaService
   mail?: MailService
   eventLog: EventLogService
+  events?: EventService
   translation?: TranslationService
   options: ResolvedRakunBootstrapOptions
 }
@@ -32,6 +35,7 @@ export type RakunPluginDefinition = {
   literals?: LiteralCatalogInput
   permissions?: readonly string[]
   fields?: readonly RakunPluginFieldDefinition[]
+  eventSystem?: Pick<EventSystemConfig, 'events' | 'subscriptions' | 'tasks'>
   initialize?: (context: RakunPluginInitContext) => Promise<void> | void
 }
 

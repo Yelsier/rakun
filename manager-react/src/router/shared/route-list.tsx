@@ -6,7 +6,6 @@ import {
 
 import LanguageSelector from "../../components/LanguageSelector";
 import { VariantSelector } from "../../components/VariantSelector";
-import { CollaborationPresence } from '../../components/CollaborationPresence'
 
 import {
   defineManagerRoute,
@@ -58,6 +57,11 @@ const ManagerSettingsLogsScreen = lazy(() =>
     default: module.ManagerSettingsLogsScreen,
   })),
 );
+const ManagerEventsScreen = lazy(() =>
+  import("../dashboard/debugging/events").then((module) => ({
+    default: module.ManagerEventsScreen,
+  })),
+);
 const ManagerContentTypeListScreen = lazy(() =>
   import("../dashboard/[contentType]/(list)").then((module) => ({
     default: module.ManagerContentTypeListScreen,
@@ -93,6 +97,11 @@ const ManagerMediaLibraryScreen = lazy(() =>
     default: module.ManagerMediaLibraryScreen,
   })),
 );
+const ManagerSchedulesScreen = lazy(() =>
+  import('../dashboard/schedules').then((module) => ({
+    default: module.ManagerSchedulesScreen,
+  })),
+)
 const ManagerSeoScreen = lazy(() =>
   import('../dashboard/seo').then((module) => ({
     default: module.ManagerSeoScreen,
@@ -301,19 +310,50 @@ export const managerRouteDefinitions = [
     render: () => <ManagerApiRoutesScreen />,
   }),
   defineManagerRoute({
+    kind: 'schedules',
+    path: '/schedules',
+    layout: 'dashboard',
+    parse: ({ searchParams }) => ({
+      kind: 'schedules',
+      jobId: getSearchParam(searchParams, 'jobId'),
+      resourceType: getSearchParam(searchParams, 'resourceType'),
+      resourceId: getSearchParam(searchParams, 'resourceId'),
+    }),
+    render: (route) => route.jobId ? (
+      <ManagerEventsScreen key={route.jobId} jobId={route.jobId} />
+    ) : (
+      <ManagerSchedulesScreen
+        key={`${route.jobId}-${route.resourceType}-${route.resourceId}`}
+        resourceType={route.resourceType}
+        resourceId={route.resourceId}
+      />
+    ),
+  }),
+  defineManagerRoute({
     kind: "debugging-logs",
     path: "/debugging/logs",
     layout: "dashboard",
-    parse: () => ({ kind: "debugging-logs" }),
-    render: () => <ManagerSettingsLogsScreen />,
+    parse: ({ searchParams }) => ({ kind: "debugging-logs", correlationId: getSearchParam(searchParams, "correlationId") }),
+    render: (route) => <ManagerSettingsLogsScreen key={route.correlationId} correlationId={route.correlationId} />,
+  }),
+  defineManagerRoute({
+    kind: "debugging-events",
+    path: "/debugging/events",
+    layout: "dashboard",
+    parse: ({ searchParams }) => ({
+      kind: "debugging-events",
+      correlationId: getSearchParam(searchParams, "correlationId"),
+      jobId: getSearchParam(searchParams, "jobId"),
+    }),
+    render: (route) => <ManagerEventsScreen key={`${route.correlationId}:${route.jobId}`} correlationId={route.correlationId} jobId={route.jobId} />,
   }),
   // Legacy alias for bookmarks
   defineManagerRoute({
     kind: "debugging-logs",
     path: "/settings/logs",
     layout: "dashboard",
-    parse: () => ({ kind: "debugging-logs" }),
-    render: () => <ManagerSettingsLogsScreen />,
+    parse: ({ searchParams }) => ({ kind: "debugging-logs", correlationId: getSearchParam(searchParams, "correlationId") }),
+    render: (route) => <ManagerSettingsLogsScreen key={route.correlationId} correlationId={route.correlationId} />,
   }),
   defineManagerRoute({
     kind: "debugging-security",
@@ -486,10 +526,6 @@ export const managerRouteDefinitions = [
     }),
     headerEnd: (route, _props, contentType) => (
       <div className="flex items-center gap-2">
-        <CollaborationPresence
-          contentType={route.contentType}
-          documentId={route.id}
-        />
         <VariantSelector
           contentType={route.contentType}
           documentId={route.id}
@@ -542,8 +578,10 @@ const managerRoutePreloads: Partial<
   'debugging-home': ManagerDebuggingHomeScreen.preload,
   'api-routes': ManagerApiRoutesScreen.preload,
   'debugging-logs': ManagerSettingsLogsScreen.preload,
+  'debugging-events': ManagerEventsScreen.preload,
   'debugging-security': ManagerSettingsSecurityScreen.preload,
   seo: ManagerSeoScreen.preload,
+  schedules: ManagerSchedulesScreen.preload,
   'media-library': ManagerMediaLibraryScreen.preload,
   users: ManagerUsersScreen.preload,
   'settings-home': ManagerSettingsHomeScreen.preload,

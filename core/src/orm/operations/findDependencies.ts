@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import { checkFailureCase, DbErrorUnknown } from "../dbService";
 import { parseId } from "../utils/parseId";
@@ -128,7 +129,7 @@ const hasTargetDependency = ({
  * // This indicates that there is an Author referencing the Article and another Article that has a SelfRelation to it.
  */
 export const findDependenciesHandler =
-  (db: Db) =>
+  (db: Db, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     id: Id,
@@ -146,34 +147,36 @@ export const findDependenciesHandler =
       ),
     );
 
-    const finds = await Promise.all(
-      otherContentTypes.map(async (name) => {
-        try {
-          const items = await db
-            .collection(name)
-            .find({})
-            .toArray();
+    const find = async (name: string) => {
+      try {
+        const items = await db.collection(name).find({}, context).toArray();
 
-          // Return minimal dependency metadata used by delete conflict handling.
-          return items
-            .filter((item) =>
-              hasTargetDependency({
-                currentContentType: name,
-                ObjectId,
-                targetContentType: contentType.name,
-                targetId: parsedIdString,
-                value: item,
-              }),
-            )
-            .map((item) => ({
-              contentType: name,
-              _id: item._id.toString(),
-            }));
-        } catch (error) {
-          throw new DbErrorUnknown(String(error));
-        }
-      }),
-    );
+        // Return minimal dependency metadata used by delete conflict handling.
+        return items
+          .filter((item) =>
+            hasTargetDependency({
+              currentContentType: name,
+              ObjectId,
+              targetContentType: contentType.name,
+              targetId: parsedIdString,
+              value: item,
+            }),
+          )
+          .map((item) => ({
+            contentType: name,
+            _id: item._id.toString(),
+          }));
+      } catch (error) {
+        if (context?.session) throw error;
+        throw new DbErrorUnknown(String(error));
+      }
+    };
+    const finds: Array<Array<{ contentType: string; _id: Id }>> = [];
+    if (context?.session) {
+      for (const name of otherContentTypes) finds.push(await find(name));
+    } else {
+      finds.push(...(await Promise.all(otherContentTypes.map(find))));
+    }
 
     return finds.flat();
   };

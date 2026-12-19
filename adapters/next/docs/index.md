@@ -31,6 +31,12 @@ The handler bootstraps and initializes Rakun, serves `GET /api/rakun/health`,
 mounts core operations and mounts configured media routes. Set
 `healthPath: false` to disable health.
 
+Binary uploads pass the unread Fetch body and abort signal to core. Core checks
+the session, signed upload metadata and permissions before reading, enforces the
+signed size, and cancels rejected or interrupted bodies. No full `arrayBuffer()`
+conversion occurs in the Next upload bridge; status, cookies and audit events
+retain the core upload behavior.
+
 `integrations` are evaluated in order; the first `Response` wins. When listing
 them explicitly, include `rakunNextCrud()` to retain standard Rakun operations.
 
@@ -353,6 +359,10 @@ Use `createLocalMediaServiceConfig` from `@rakun-kit/next/media` in bootstrap.
 Set `baseUrl` and `publicBaseUrl` to the catch-all API base, keep private files
 outside public directories, and provide a strong `tokenSecret`.
 
+The local adapter implements trusted `readObject` reads for server-side
+reimport and poster generation. These read `rootDir` directly for public and
+private objects, so a relative API base works without an HTTP round trip.
+
 ## Public entrypoints and constraints
 
 - `@rakun-kit/next`: API route and integration utilities, including
@@ -367,3 +377,26 @@ Do not deep-import from `dist`. Do not import manager/browser code in the API
 route. Configure a narrow CSP `frame-ancestors` directive for known manager or
 preview origins. Redirect responses from Rakun are handled by the web renderer;
 do not render their page modules first.
+
+
+## Durable core reactions
+
+With `bootstrap.eventSystem: { enabled: true }`, routes and redirects commit
+before the content mutation returns. Revalidation, notifications and media
+cleanup run in independent durable jobs. Keep the existing authenticated
+revalidation handler: core's consumer sends the same `{ path }` POST after commit,
+so cache invalidation can arrive after the manager mutation completes.
+Serverless deployments must arrange periodic authenticated ticks. Configure
+`rakunNext({ bootstrap, tasks: { token: process.env.RAKUN_TASK_TOKEN!,
+budgetMs: 5000, limit: 20 } })` to mount `/tasks` relative to the API route, or
+export GET/POST from `createRakunTaskHandler({ bootstrap, token, budgetMs, limit })`
+on a dedicated App Router route. POST processes short tasks; GET returns shared
+executor health. Both require a Bearer token and return `no-store` responses.
+Limits come from server configuration; persistent tasks require a separate worker.
+The endpoint is absent by default. Adapter-owned bootstrap now applies
+`createNextPlatform()` automatically when `platform` is omitted; explicit
+platforms are preserved. Prebootstrapped applications must select their platform
+before initialization. See `node_modules/@rakun-kit/core/dist/docs/execution.md` for cron/CI examples,
+worker setup, monitoring and budget/shutdown guarantees.
+Polling and SSE retain their existing contracts. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` and `events.md` for limits.

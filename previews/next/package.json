@@ -11,6 +11,11 @@
     "build": "next build",
     "reset-seed": "bun server/reset-seed.ts",
     "start": "next start",
+    "worker": "bun server/worker.ts",
+    "events:demo": "bun scripts/events-demo.ts",
+    "events:health": "bun scripts/events-demo.ts --health",
+    "events:tick": "bun scripts/tasks-http.ts",
+    "events:http-health": "bun scripts/tasks-http.ts --health",
     "lint": "eslint"
   },
   "dependencies": {

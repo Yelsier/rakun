@@ -23,6 +23,12 @@ rakunBootstrap({
 Import a language through its explicit subpath. There is no public root export.
 Currently the public locale entrypoint is `@rakun-kit/manager-locales/es`.
 
+The complete Spanish pack includes the scheduling calendar/agenda, contextual
+content and backup scheduling forms, cancellation/deletion/reactivation controls and scheduled-content
+save confirmation, plus Debug → Events and execution diagnostics.
+It matches manager catalog version 17; English remains built
+into manager-react.
+
 ## Project labels
 
 Use `extendManagerLanguagePack` from `@rakun-kit/core/contracts` to add

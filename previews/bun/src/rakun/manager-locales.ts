@@ -9,10 +9,28 @@ export const previewManagerLanguages: ManagerLanguagePack[] = [
       'previewBun.contentTypes.page.menu': 'Pages',
       'previewBun.contentTypes.pageSection.menu': 'Page sections',
       'previewBun.contentTypes.counter.menu': 'Counters',
+      'previewBun.contentTypes.service.menu': 'Services',
+      'previewBun.contentTypes.serviceCategory.menu': 'Service categories',
+      'previewBun.modules.hero.title': 'Hero',
+      'previewBun.modules.hero.description': 'A large heading, introduction and optional link.',
+      'previewBun.modules.carousel.title': 'Project carousel',
+      'previewBun.modules.carousel.description':
+        'Simple project slides with previous and next controls.',
+      'previewBun.modules.serviceGrid.title': 'Service grid',
+      'previewBun.modules.serviceGrid.description':
+        'An ordered selection of reusable services and their categories.',
       'previewBun.modules.templateSection.title': 'Shared template section',
       'previewBun.modules.templateSection.description':
         'A shared header or footer for the template composition demo.',
       'field.placement': 'Placement',
+      'field.eyebrow': 'Eyebrow',
+      'field.services': 'Services',
+      'field.summary': 'Summary',
+      'field.duration': 'Typical duration',
+      'field.featured': 'Featured',
+      'field.deliverables': 'Deliverables',
+      'field.slides': 'Slides',
+      'field.tone': 'Color tone',
     },
   },
 ]

@@ -53,10 +53,7 @@ type LocalMediaHttpHandlers = {
     res: LocalAdapterResponse,
     token: string,
   ) => Promise<void>;
-  handlePrivateGet: (
-    res: LocalAdapterResponse,
-    token: string,
-  ) => Promise<void>;
+  handlePrivateGet: (res: LocalAdapterResponse, token: string) => Promise<void>;
   getPublicRootDir: () => string;
 };
 
@@ -140,6 +137,10 @@ export class LocalAdapter implements StorageAdapter {
     await this.writeMeta(input.key, {
       mime: input.mime,
     });
+  }
+
+  async readObject(input: { key: string; access: MediaAccess }) {
+    return await readFile(this.resolveObjectPath(input.key));
   }
 
   async headObject(input: { key: string; access: MediaAccess }) {
@@ -396,7 +397,8 @@ export const createLocalMediaHttpHandlers = (
   });
 
   return {
-    handleUpload: (req, res, token) => localAdapter.handleUpload(req, res, token),
+    handleUpload: (req, res, token) =>
+      localAdapter.handleUpload(req, res, token),
     handlePrivateGet: (res, token) => localAdapter.handlePrivateGet(res, token),
     getPublicRootDir: () => localAdapter.getPublicRootDir(),
   };

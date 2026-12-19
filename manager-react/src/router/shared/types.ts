@@ -23,10 +23,12 @@ export type ManagerResolvedRoute =
   | { kind: "account" }
   | { kind: "media-library" }
   | { kind: 'seo' }
+  | { kind: 'schedules'; jobId?: string; resourceType?: string; resourceId?: string }
   | { kind: "api-routes" }
   | { kind: "users" }
   | { kind: "debugging-home" }
-  | { kind: "debugging-logs" }
+  | { kind: "debugging-logs"; correlationId?: string }
+  | { kind: "debugging-events"; correlationId?: string; jobId?: string }
   | { kind: "debugging-security" }
   | { kind: "settings-home" }
   | { kind: "settings-system" }

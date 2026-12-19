@@ -4,7 +4,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import type { RakunBuildManifest, RakunModuleDefinition, ResolvedRakunBunConfig } from './types'
 
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 const CACHE_FILE = 'browser-build.json'
 
 type CachedInput = {
@@ -325,9 +325,13 @@ export const saveDevelopmentBrowserCache = async ({
         .catch(() => undefined)
     : undefined
   const inputPaths = builds.flatMap((build) => Object.keys(build?.metafile?.inputs ?? {}))
-  inputPaths.push(...Object.keys(previous?.inputs ?? {}))
-  inputPaths.push(...getAdditionalInputs(context))
-  const inputs = await fingerprintInputs(inputPaths, previous?.inputs)
+  if (!previous) inputPaths.push(...getAdditionalInputs(context))
+  // Retained assets still describe the inputs of their original build. Updating
+  // those fingerprints here would certify stale graphs after a partial rebuild.
+  const inputs = {
+    ...previous?.inputs,
+    ...(await fingerprintInputs(inputPaths, previous?.inputs)),
+  }
   const outputPaths = Array.from(
     new Set(
       [...builds.flatMap((build) => build?.outputs ?? []), ...extraOutputs]

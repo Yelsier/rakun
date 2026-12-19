@@ -7,6 +7,12 @@ while another application renders the website.
 
 ## Install
 
+When `bootstrap.eventSystem.enabled` is true, the Bun server starts core's periodic
+task executor and `app.stop()` awaits it before closing MongoDB. Explicit bootstrap
+platforms are preserved. See [the manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for shared health monitoring,
+shutdown and separate persistent workers.
+
 ```sh
 bun add @rakun-kit/bun @rakun-kit/core @rakun-kit/manager-react @rakun-kit/react react react-dom
 ```
@@ -130,6 +136,11 @@ timeout to disable time-based eviction, or `0` for a byte/entry limit to disable
 that memory cache.
 
 ## Local media storage
+
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads pass the
+unread Fetch body to core for authorization and signed-size enforcement before
+buffering, with cancellation on rejection or interruption.
 
 For filesystem storage, configure the Bun helper in bootstrap. Keep the media
 root outside `dist` so builds preserve uploaded files:

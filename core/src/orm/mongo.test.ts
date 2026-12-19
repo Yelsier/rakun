@@ -1,3 +1,4 @@
+import { mongoTestUri } from '../../test-utils/mongo'
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import type { Db } from "mongodb";
 
@@ -14,7 +15,7 @@ import { DataInput } from "../lib/types";
 
 let dbService: DBService;
 const mongoConfig = {
-  MONGO_URI: "mongodb://localhost:27017/cms_test",
+  MONGO_URI: mongoTestUri('cms_test'),
   ENVIRONMENT: "test" as const,
 };
 
@@ -59,6 +60,7 @@ const BackupCT = new ContentType({
 
 const VersionedCT = new ContentType({
   name: "VersionedTest",
+  documentVisibility: true,
   fields: {
     title: Fields.string().required(),
   },
@@ -407,7 +409,7 @@ describe.serial("MongoDB Service", () => {
     await dbService.update(
       VersionedCT,
       created._id,
-      { title: "Version 2" },
+      { title: "Version 2", _visibility: 'published' },
       { actorId: "actor-1" },
     );
 
@@ -432,6 +434,7 @@ describe.serial("MongoDB Service", () => {
     });
 
     expect(restored.title).toBe("Version 1");
+    expect(restored._visibility).toBe('published');
     expect(restoredVersions[0]?.operation).toBe("restore");
   });
 
