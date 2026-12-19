@@ -20,7 +20,7 @@ import {
   Star,
   Trash,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -34,6 +34,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -47,7 +48,6 @@ import { useManagerNavigation } from '@/state/navigation'
 import { useContentCollaboration } from '@/collaboration/ContentCollaborationProvider'
 import { useWorkspaceHeader } from '@/state/workspace-header'
 import { CollaborationPresence } from '@/components/CollaborationPresence'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 const FavoriteMenuItem = () => {
   const t = useTranslations()
@@ -124,7 +124,6 @@ export const EditToolbar = ({
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const navigation = useManagerNavigation()
   const [commentsOpen, setCommentsOpen] = useState(false)
-  const optionsHeading = useRef<HTMLParagraphElement>(null)
   const {
     activeTab,
     contentTypeId,
@@ -172,8 +171,6 @@ export const EditToolbar = ({
   const primarySave = () =>
     publishOnSave ? documentActions.handleSaveAndPublish() : documentActions.handleSave()
   const commentsEnabled = Boolean(contentTypeId)
-  const hasMoreActions = Boolean(contentTypeId) || translationEnabled || isTrashed
-  const hasPrimaryMenuActions = Boolean(contentTypeId && !isTrashed) || translationEnabled
 
   const exitToList = () => {
     if (isMobile) setOpenMobile(true)
@@ -206,7 +203,7 @@ export const EditToolbar = ({
 
   const toolbar = (
     <WorkspaceToolbar
-      className="z-40 shrink-0 flex-nowrap justify-end gap-1.5 bg-background max-[360px]:gap-1"
+      className="z-40 shrink-0 flex-nowrap justify-end gap-1.5 bg-background max-sm:flex-wrap max-[360px]:gap-1"
       data-editor-toolbar
     >
       {contentTypeId ? (
@@ -214,8 +211,40 @@ export const EditToolbar = ({
           <CollaborationPresence contentType={contentTypeName} documentId={contentTypeId} />
         </div>
       ) : null}
-      <Popover>
-        <PopoverTrigger asChild>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-label={t('contentEdit.backToList')}
+            size="icon"
+            variant="outline"
+            className="shrink-0 max-[360px]:w-7 max-[360px]:px-0"
+            onClick={exitToList}
+          >
+            <ArrowLeft />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{t('contentEdit.backToList')}</TooltipContent>
+      </Tooltip>
+      {publicUrl ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              asChild
+              aria-label={t('contentEdit.viewPage')}
+              size="icon"
+              variant="outline"
+              className="shrink-0 max-[360px]:w-7 max-[360px]:px-0"
+            >
+              <a href={publicUrl} rel="noreferrer" target="_blank">
+                <ExternalLink />
+              </a>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t('contentEdit.viewPage')}</TooltipContent>
+        </Tooltip>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
             size="icon"
             variant="outline"
@@ -234,167 +263,95 @@ export const EditToolbar = ({
               />
             ) : null}
           </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="end"
-          className="w-96 max-w-[calc(100vw-2rem)] space-y-3"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            optionsHeading.current?.focus()
-          }}
-        >
-          <p ref={optionsHeading} tabIndex={-1} className="text-sm font-medium outline-none">
-            {t('contentEdit.editorOptions')}
-          </p>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
+          <DropdownMenuLabel>{t('contentEdit.editorOptions')}</DropdownMenuLabel>
           {workspaceHeader?.metadata ? (
-            <div className="[&>div]:flex-wrap">{workspaceHeader.metadata}</div>
+            <div className="px-2 [&>div]:flex-wrap">{workspaceHeader.metadata}</div>
           ) : null}
-          <div className="flex min-w-0 flex-[1_1_20rem] flex-wrap items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label={t('contentEdit.backToList')}
-                  size="icon"
-                  variant="outline"
-                  onClick={exitToList}
-                >
-                  <ArrowLeft />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t('contentEdit.backToList')}</TooltipContent>
-            </Tooltip>
-            {compactEditorAvailable ? (
-              <div>
-                <Button
-                  size="sm"
-                  variant={compactEditorOpen ? 'secondary' : 'outline'}
-                  aria-pressed={compactEditorOpen}
-                  onClick={() => onCompactEditorOpenChange(!compactEditorOpen)}
-                >
-                  {compactEditorOpen ? <Monitor /> : <PanelLeft />}
-                  {compactEditorOpen ? t('common.preview') : t('common.edit')}
-                </Button>
-              </div>
-            ) : null}
-            {publicUrl ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    asChild
-                    aria-label={t('contentEdit.viewPage')}
-                    size="icon"
-                    variant="outline"
-                  >
-                    <a href={publicUrl} rel="noreferrer" target="_blank">
-                      <ExternalLink />
-                    </a>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t('contentEdit.viewPage')}</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {commentsEnabled ? (
-              <Button variant="outline" onClick={() => setCommentsOpen(true)}>
-                <MessageSquare />
-                {t('comments.title')}
-              </Button>
-            ) : null}
-            {hasMoreActions ? (
-              <>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button aria-label={t('contentEdit.moreActions')} variant="outline" size="icon">
-                      <MoreVertical />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="min-w-52">
-                    <FavoriteMenuItem />
-                    {translationEnabled ? (
-                      <DropdownMenuItem
-                        disabled={pending.translate}
-                        onSelect={openTranslationDialog}
-                      >
-                        <Languages />
-                        {t('contentList.translate')}
-                      </DropdownMenuItem>
-                    ) : null}
-                    {hasPrimaryMenuActions && (contentTypeId || isTrashed) ? (
-                      <DropdownMenuSeparator />
-                    ) : null}
-                    {isTrashed ? (
-                      <>
-                        <DropdownMenuItem
-                          disabled={pending.update}
-                          onSelect={() => void documentActions.handleRestoreFromTrash()}
-                        >
-                          <RotateCcw />
-                          {t('contentEdit.restoreFromTrash')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={pending.delete}
-                          variant="destructive"
-                          onSelect={openPermanentDeleteDialog}
-                        >
-                          <Trash />
-                          {t('contentList.deletePermanently')}
-                        </DropdownMenuItem>
-                      </>
-                    ) : contentTypeId ? (
-                      <DropdownMenuItem
-                        disabled={pending.trash}
-                        variant="destructive"
-                        onSelect={openMoveToTrashDialog}
-                      >
-                        <Trash />
-                        {t('contentList.moveToTrash')}
-                      </DropdownMenuItem>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {collaborationStatus ? (
-              <span
+          <DropdownMenuSeparator />
+          {compactEditorAvailable ? (
+            <DropdownMenuItem onSelect={() => onCompactEditorOpenChange(!compactEditorOpen)}>
+              {compactEditorOpen ? <Monitor /> : <PanelLeft />}
+              {compactEditorOpen ? t('common.preview') : t('common.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          {commentsEnabled ? (
+            <DropdownMenuItem onSelect={() => setCommentsOpen(true)}>
+              <MessageSquare />
+              {t('comments.title')}
+            </DropdownMenuItem>
+          ) : null}
+          <FavoriteMenuItem />
+          {translationEnabled ? (
+            <DropdownMenuItem disabled={pending.translate} onSelect={openTranslationDialog}>
+              <Languages />
+              {t('contentList.translate')}
+            </DropdownMenuItem>
+          ) : null}
+          {contentTypeId && !isTrashed ? (
+            <DropdownMenuItem
+              disabled={savePending || discardPending}
+              onSelect={openDiscardChangesDialog}
+            >
+              <RotateCcw className={cn(discardPending && 'animate-spin')} />
+              {t('contentEdit.discardChanges')}
+            </DropdownMenuItem>
+          ) : null}
+          {contentTypeId || isTrashed ? <DropdownMenuSeparator /> : null}
+          {isTrashed ? (
+            <>
+              <DropdownMenuItem
+                disabled={pending.update}
+                onSelect={() => void documentActions.handleRestoreFromTrash()}
+              >
+                <RotateCcw />
+                {t('contentEdit.restoreFromTrash')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={pending.delete}
+                variant="destructive"
+                onSelect={openPermanentDeleteDialog}
+              >
+                <Trash />
+                {t('contentList.deletePermanently')}
+              </DropdownMenuItem>
+            </>
+          ) : contentTypeId ? (
+            <DropdownMenuItem
+              disabled={pending.trash}
+              variant="destructive"
+              onSelect={openMoveToTrashDialog}
+            >
+              <Trash />
+              {t('contentList.moveToTrash')}
+            </DropdownMenuItem>
+          ) : null}
+          {collaborationStatus ? (
+            <>
+              <DropdownMenuSeparator />
+              <div
                 aria-live="polite"
                 className={cn(
-                  'inline-flex items-center gap-1.5 text-xs text-muted-foreground',
+                  'flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground',
                   collaborationStatus === 'error' && 'text-destructive'
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
-                    'size-2 rounded-full bg-[var(--status-success-foreground)]',
+                    'size-2 shrink-0 rounded-full bg-[var(--status-success-foreground)]',
                     collaborationStatus === 'unsaved' && 'bg-[var(--status-warning-foreground)]',
                     collaborationStatus === 'offline' && 'bg-[var(--status-offline-foreground)]',
                     collaborationStatus === 'error' && 'bg-destructive'
                   )}
                 />
                 {t(`contentEdit.collaboration.${collaborationStatus}`)}
-              </span>
-            ) : null}
-            {contentTypeId && !isTrashed ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    aria-label={t('contentEdit.discardChanges')}
-                    loading={discardPending}
-                    disabled={savePending}
-                    size="icon"
-                    variant="outline"
-                    onClick={openDiscardChangesDialog}
-                  >
-                    <RotateCcw />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t('contentEdit.discardChanges')}</TooltipContent>
-              </Tooltip>
-            ) : null}
-          </div>
-        </PopoverContent>
-      </Popover>
+              </div>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <DocumentTranslationDialog trigger={false} />
       {commentsEnabled ? (
         <ContentCommentsDrawer open={commentsOpen} onOpenChange={setCommentsOpen} trigger={false} />

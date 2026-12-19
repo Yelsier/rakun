@@ -102,14 +102,16 @@ export const ManagerDashboardLayout = ({
             <SidebarHeader
               className={cn(
                 'flex shrink-0 flex-row items-center justify-between gap-2 px-[var(--manager-page-inline)]',
-                compactHeader ? 'h-14 max-[360px]:gap-1 max-[360px]:px-2' : 'h-16'
+                compactHeader
+                  ? 'h-14 max-sm:h-auto max-sm:min-h-14 max-sm:py-2.5 max-[360px]:gap-1 max-[360px]:px-2'
+                  : 'h-16'
               )}
               data-slot="manager-header"
             >
               <div
                 className={cn(
                   'flex min-w-0 flex-1 items-center gap-2',
-                  compactHeader && 'max-sm:flex-none'
+                  compactHeader && 'max-sm:mt-1 max-sm:flex-none max-sm:self-start'
                 )}
               >
                 <SidebarTrigger className="-ml-1" />
@@ -126,7 +128,10 @@ export const ManagerDashboardLayout = ({
                   )}
                 </div>
               </div>
-              <div ref={setWorkspaceHeaderTarget} className="min-w-0 shrink-0">
+              <div
+                ref={setWorkspaceHeaderTarget}
+                className={cn('min-w-0 shrink-0', compactHeader && 'max-sm:flex-1 max-sm:shrink')}
+              >
                 {!compactHeader ? headerEnd : null}
               </div>
             </SidebarHeader>
