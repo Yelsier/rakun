@@ -6,12 +6,12 @@ export default function ServiceGrid({ title, body, services }: Props<'ServiceGri
   return (
     <section className="preview-section">
       <div className="preview-section-heading">
-        <h2>{title}</h2>
-        {body ? <p>{body}</p> : null}
+        <h2 data-rakun-field="title">{title}</h2>
+        {body ? <p data-rakun-field="body">{body}</p> : null}
       </div>
-      <div className="preview-service-grid">
+      <div className="preview-service-grid" data-rakun-field="services">
         {services.map((service) => (
-          <article className="preview-service" key={service._id}>
+          <article className="preview-service" key={service._id} data-rakun-field="services">
             <p className="preview-eyebrow">{service.category.title}</p>
             <h3>{service.title}</h3>
             <p>{service.summary}</p>

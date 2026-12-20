@@ -65,6 +65,20 @@ selection restarts that interval, without intercepting page clicks. Inspection
 hover feedback remains active while inspection is enabled. Reduced-motion
 preferences are respected. No host setup is needed.
 
+Mark the DOM elements that render editable module fields with
+`data-rakun-field="title"`, for example `<h1 data-rakun-field="title">{title}</h1>`.
+This is a plain HTML convention and needs no React wrapper or helper. Inspection
+outlines the nearest marked element and sends its module-relative `fieldPath`
+in the existing `rakun:preview:select-module` message. The manager selects the
+module, scrolls to the field, highlights it and focuses its control. Unmarked
+areas keep selecting the whole module. Markers are scoped to the nearest module.
+Use dot paths for nested values and zero-based array positions, for example
+`data-rakun-field="slides.0.title"`; the manager resolves array positions to its
+stable item identities and opens the nested inspector. If rendered data has no
+item editor (such as a dynamic binding), selection falls back to the editable
+list. Mark a whole compound field such as `link` when its control edits the
+complete value. Shared modules retain their independent editing/save scope.
+
 ## Separate frontend (API + manager only)
 
 Use `web: false` to disable Bun's website while preserving the API (including

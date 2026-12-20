@@ -19,7 +19,7 @@ export default function Carousel({ title, slides }: Props<'Carousel'>) {
       aria-roledescription={t({ key: 'previewBun.carouselRole' })}
     >
       <div className="preview-section-heading preview-carousel-heading">
-        <h2>{title}</h2>
+        <h2 data-rakun-field="title">{title}</h2>
         {slides.length > 1 ? (
           <div className="preview-carousel-controls">
             <button
@@ -44,6 +44,7 @@ export default function Carousel({ title, slides }: Props<'Carousel'>) {
       </div>
       {slide ? (
         <article
+          data-rakun-field={`slides.${index}.tone`}
           className={`preview-slide preview-slide-${slide.tone}`}
           aria-live="polite"
           aria-atomic="true"
@@ -53,11 +54,15 @@ export default function Carousel({ title, slides }: Props<'Carousel'>) {
             <span />
           </div>
           <div className="preview-slide-copy">
-            {slide.eyebrow ? <p className="preview-eyebrow">{slide.eyebrow}</p> : null}
-            <h3>{slide.title}</h3>
-            {slide.body ? <p>{slide.body}</p> : null}
+            {slide.eyebrow ? (
+              <p className="preview-eyebrow" data-rakun-field={`slides.${index}.eyebrow`}>
+                {slide.eyebrow}
+              </p>
+            ) : null}
+            <h3 data-rakun-field={`slides.${index}.title`}>{slide.title}</h3>
+            {slide.body ? <p data-rakun-field={`slides.${index}.body`}>{slide.body}</p> : null}
             {slide.link ? (
-              <Link href={slide.link.href}>
+              <Link href={slide.link.href} data-rakun-field={`slides.${index}.link`}>
                 {slide.link.title} <span aria-hidden="true">↗</span>
               </Link>
             ) : null}

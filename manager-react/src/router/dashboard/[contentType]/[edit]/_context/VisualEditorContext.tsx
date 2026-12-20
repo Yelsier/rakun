@@ -22,6 +22,7 @@ import {
 import type { VisualEditorStore, VisualModuleSource } from './visual-editor-store'
 import type { PreviewModuleSelectMessage } from '../_hooks/useContentPreview'
 import { useEditErrorStore } from '@/hooks/app-store'
+import { resolvePreviewFieldSelection, revealPreviewField } from './preview-field-selection'
 
 export const VISUAL_PREVIEW_SELECT_EVENT = 'rakun-manager:visual-preview-select'
 
@@ -113,7 +114,25 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
       const item = positional ?? visible.find((item) => item.moduleId === message.moduleId)
       if (item) {
         event.preventDefault()
-        select(item.id)
+        const resolved = resolveVisualModule(groups, item.id)
+        const field =
+          message.fieldPath && resolved
+            ? resolvePreviewFieldSelection(
+                groups,
+                resolved.item,
+                message.fieldPath,
+                resolved.item.shared
+                  ? `layout:${message.moduleType}:${message.moduleId}`
+                  : undefined
+              )
+            : undefined
+        select(field?.moduleId ?? item.id)
+        if (field && message.fieldPath) {
+          revealPreviewField(
+            [field.fieldId],
+            `[data-rakun-visual-module="${CSS.escape(field.moduleId)}"]`
+          )
+        }
       }
     }
     window.addEventListener(VISUAL_PREVIEW_SELECT_EVENT, onSelect)

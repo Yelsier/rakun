@@ -65,6 +65,12 @@ The manager preview is enabled for the same Bun origin by default. Set
 preview query parameter. Preview requests with that token are resolved through
 Rakun's `web.previewPage` operation.
 
+For field-level preview selection, mark rendered elements with plain HTML
+attributes such as `<h1 data-rakun-field="title">{title}</h1>`. Nested fields use
+dot paths, including zero-based array positions (`slides.0.title`). Select module
+then highlights the marked element and opens/focuses its field in the manager.
+Unmarked areas retain whole-module selection. See [the manual](docs/index.md).
+
 ## API + manager with a separate frontend
 
 Set `web: false` to keep the API and manager in Bun and render the public site

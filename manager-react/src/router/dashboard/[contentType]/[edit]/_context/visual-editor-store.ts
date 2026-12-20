@@ -10,6 +10,7 @@ export type VisualModuleItem = {
   typeTitle?: string
   fieldName?: string
   moduleId?: string
+  shared?: boolean
   templateKey?: string
   templateAlias?: boolean
   hidden?: boolean

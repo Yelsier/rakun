@@ -86,8 +86,12 @@ export default function RichSection({ title, body }: Props<'RichSection'>) {
 
   return (
     <section className="preview-card min-w-0 space-y-4 wrap-anywhere">
-      <h2 className="font-serif text-3xl font-bold">{title}</h2>
-      {renderNodes(root?.children)}
+      <h2 className="font-serif text-3xl font-bold" data-rakun-field="title">
+        {title}
+      </h2>
+      <div className="space-y-4" data-rakun-field="body">
+        {renderNodes(root?.children)}
+      </div>
     </section>
   )
 }

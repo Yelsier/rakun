@@ -31,6 +31,7 @@ import { useContentTypeSections } from '../_hooks/useContentTypeSections'
 import { useEditFormController } from '../_hooks/useEditFormController'
 import { useEditTabErrors } from '../_hooks/useEditTabErrors'
 import { useRouteLayoutData } from '../_hooks/useRouteLayoutData'
+import { revealPreviewField } from './preview-field-selection'
 import { useTranslationDialogState } from '../_hooks/useTranslationDialogState'
 import type {
   ContentTypeRouteMeta,
@@ -550,6 +551,12 @@ export const EditPageProvider = ({
         highlightManagerPreviewTarget([
           `[data-rakun-manager-layout-key="${escapeCssValue(layoutModule.key)}"]`,
         ])
+        if (message.fieldPath) {
+          revealPreviewField(
+            [`layout:${message.moduleType}:${message.moduleId}.${message.fieldPath}`],
+            `[data-rakun-manager-layout-key="${escapeCssValue(layoutModule.key)}"]`
+          )
+        }
         return
       }
 

@@ -8,7 +8,7 @@ export default function TemplateSection({ placement }: Props<'TemplateSection'>)
 
   if (placement === 'header') {
     return (
-      <header className="preview-header">
+      <header className="preview-header" data-rakun-field="placement">
         <Link className="preview-brand" href="/">
           {t({ key: 'previewBun.brand' })}
         </Link>
@@ -24,7 +24,7 @@ export default function TemplateSection({ placement }: Props<'TemplateSection'>)
   }
 
   return (
-    <footer className="preview-footer">
+    <footer className="preview-footer" data-rakun-field="placement">
       <h2>{t({ key: 'previewBun.templateFooterTitle' })}</h2>
       <p>{t({ key: 'previewBun.templateFooterBody' })}</p>
       <div className="preview-footer-links">

@@ -833,6 +833,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
           ),
         }),
         moduleId: getModuleId(item),
+        shared: isRelationExistingValue(item.value),
         templateAlias: isLocked(item),
         templateKey: isLocked(item)
           ? item.uid.slice('template:'.length)

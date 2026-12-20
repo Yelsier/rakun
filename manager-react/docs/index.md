@@ -184,6 +184,13 @@ Next and Bun bridges also accept the additive `rakun:preview:focus-module`
 message from their authorized parent to scroll/highlight a module selected in the
 tree. The outline disappears after 1.5 seconds; the inspector keeps its selection.
 Custom/older hosts can omit this capability; tree and inspector still work.
+Preview hosts can also send an optional module-relative `fieldPath` with
+`rakun:preview:select-module`. Bun derives it from the nearest
+`data-rakun-field="title"` HTML attribute. Dot paths such as `slides.0.title`
+select nested array inspectors using their current rendered positions. The
+manager scrolls to and highlights the field and focuses its control; unknown
+array items fall back to their editable list. Saved shared modules keep their
+independent form/save scope. Hosts that omit `fieldPath` keep module selection.
 Required translated fields validate actual locale values; translation metadata
 does not satisfy a required field. Discard explicitly restores mounted fields
 even when the saved collaboration snapshot is otherwise unchanged.

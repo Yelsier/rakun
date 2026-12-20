@@ -557,6 +557,7 @@ const ContentTypeEdit = forwardRef<
               return (
                 <Collapsible defaultOpen key={fieldName} className="group/relation">
                   <Card
+                    data-rakun-manager-field-id={`${id}.${fieldName}`}
                     className={cn(
                       errorStyle({ error: !!error }),
                       'group-data-[state=closed]/relation:gap-0 group-data-[state=closed]/relation:py-2'
@@ -610,7 +611,7 @@ const ContentTypeEdit = forwardRef<
             }
 
             return (
-              <div key={fieldName}>
+              <div key={fieldName} data-rakun-manager-field-id={`${id}.${fieldName}`}>
                 {hideTitle ? null : (
                   <div className="mb-2 space-y-1">
                     <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-normal">

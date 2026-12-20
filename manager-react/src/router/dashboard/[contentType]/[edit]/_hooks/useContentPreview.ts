@@ -61,6 +61,7 @@ export type PreviewModuleSelectMessage = {
   layoutIndex: number
   layoutKey?: string
   moduleIndex?: number
+  fieldPath?: string
 }
 
 export type SeoAnalysisReport = {
@@ -169,6 +170,12 @@ const readPreviewModuleSelectMessage = (value: unknown): PreviewModuleSelectMess
     layoutIndex,
     layoutKey,
     moduleIndex,
+    fieldPath:
+      typeof message.fieldPath === 'string' &&
+      message.fieldPath.length <= 512 &&
+      /^[a-zA-Z_][\w-]*(\.(?:[a-zA-Z_][\w-]*|0|[1-9]\d*))*$/.test(message.fieldPath)
+        ? message.fieldPath
+        : undefined,
   }
 }
 

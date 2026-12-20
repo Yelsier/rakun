@@ -61,11 +61,16 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
 
   let inspecting = false
   let hoveredModule: RakunModuleMarker | undefined
+  let hoveredField: Element | undefined
   let selectedModule: RakunModuleMarker | undefined
   let selectionTimeout = 0
   const updateOutline = () => {
     const active = hoveredModule ?? selectedModule
-    const rects = active ? getModuleRects(root, active.index) : []
+    const rects = hoveredField
+      ? Array.from(hoveredField.getClientRects()).filter(isVisibleRect)
+      : active
+        ? getModuleRects(root, active.index)
+        : []
     outline.hidden = rects.length === 0
     if (!rects.length) return
 
@@ -80,6 +85,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   }
   const clearOutline = () => {
     hoveredModule = undefined
+    hoveredField = undefined
     updateOutline()
   }
   const getModule = (target: EventTarget | null) => {
@@ -88,6 +94,17 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         ? target.closest<HTMLElement>(moduleSelector)?.dataset.rakunIndex
         : undefined
     return index === undefined ? undefined : modulesByIndex.get(Number(index))
+  }
+  const getField = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return undefined
+    const module = target.closest(moduleSelector)
+    const field = target.closest('[data-rakun-field]')
+    // A field belongs only to its nearest module, including fragment roots.
+    return module &&
+      field?.closest(moduleSelector) === module &&
+      field.getAttribute('data-rakun-field')?.trim()
+      ? field
+      : undefined
   }
 
   const preventLinkNavigation = (event: MouseEvent) => {
@@ -104,6 +121,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
     (event) => {
       if (!inspecting) return
       hoveredModule = getModule(event.target)
+      hoveredField = hoveredModule ? getField(event.target) : undefined
       updateOutline()
     },
     { signal, capture: true }
@@ -118,13 +136,14 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
       if (!entry) return
 
       event.preventDefault()
-      event.stopPropagation()
+      event.stopImmediatePropagation()
       const { module, ...position } = entry
       postToParent({
         type: 'rakun:preview:select-module',
         ...position,
         moduleId: module._id,
         moduleType: module._type,
+        fieldPath: getField(event.target)?.getAttribute('data-rakun-field')?.trim(),
       })
     },
     { signal, capture: true }
@@ -165,7 +184,10 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         if (!entry) return
         window.clearTimeout(selectionTimeout)
         selectedModule = entry
-        hoveredModule = undefined
+        if (!inspecting || hoveredModule?.index !== entry.index) {
+          hoveredModule = undefined
+          hoveredField = undefined
+        }
         selectionTimeout = window.setTimeout(() => {
           selectedModule = undefined
           updateOutline()
@@ -179,7 +201,10 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
           // scrollIntoView also scrolls the manager's clipped iframe container.
           // Keep selection scrolling inside the preview document and its bounds.
           window.scrollTo({
-            top: Math.max(0, Math.min(maxTop, scrollY + rect.top - (innerHeight - rect.height) / 2)),
+            top: Math.max(
+              0,
+              Math.min(maxTop, scrollY + rect.top - (innerHeight - rect.height) / 2)
+            ),
             behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
           })
         }
