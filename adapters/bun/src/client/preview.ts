@@ -90,6 +90,15 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
     return index === undefined ? undefined : modulesByIndex.get(Number(index))
   }
 
+  const preventLinkNavigation = (event: MouseEvent) => {
+    const element = event.target instanceof Element ? event.target : null
+
+    if (!element?.closest('a[href], area[href]')) return
+
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+
   document.addEventListener(
     'pointermove',
     (event) => {
@@ -103,6 +112,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   document.addEventListener(
     'click',
     (event) => {
+      preventLinkNavigation(event)
       if (!inspecting) return
       const entry = getModule(event.target)
       if (!entry) return
@@ -119,6 +129,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
     },
     { signal, capture: true }
   )
+  document.addEventListener('auxclick', preventLinkNavigation, { signal, capture: true })
   window.addEventListener('scroll', updateOutline, { signal, capture: true })
   window.addEventListener('resize', updateOutline, { signal })
   window.addEventListener(

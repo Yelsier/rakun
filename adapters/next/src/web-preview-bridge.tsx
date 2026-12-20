@@ -288,7 +288,17 @@ export const RakunPreviewBridge = ({
     showOverlay(module);
   };
 
+  const preventLinkNavigation = (event) => {
+    const element = event.target instanceof Element ? event.target : event.target?.parentElement;
+
+    if (!element?.closest("a[href], area[href]")) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
   const handleModuleClick = (event) => {
+    preventLinkNavigation(event);
     if (!inspectEnabled) return;
 
     const module = getModuleTarget(event.target);
@@ -310,6 +320,7 @@ export const RakunPreviewBridge = ({
   installPreviewStyles();
   document.addEventListener("mousemove", handleModulePointerMove, true);
   document.addEventListener("click", handleModuleClick, true);
+  document.addEventListener("auxclick", preventLinkNavigation, true);
   document.addEventListener("mouseleave", () => {
     hoveredModule = null;
     hideOverlay();

@@ -280,6 +280,8 @@ Mount manager previews on a separate dynamic route.
 
 Preview pages rendered with `RakunPageRenderer` install the Rakun preview
 bridge automatically. Besides live snapshot updates and module selection, the
+bridge blocks link navigation, including modified and middle clicks, even when
+module inspection is disabled. Other page controls remain interactive. The
 bridge can return a sanitized on-page SEO snapshot to the manager. It combines
 the resolved Rakun SEO metadata with headings and images from the rendered DOM,
 validates every rendered JSON-LD block and reports its discovered schema types,
