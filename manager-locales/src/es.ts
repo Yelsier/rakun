@@ -810,6 +810,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.openLargePreview': 'Abrir vista previa grande',
   'contentEdit.closeLargePreview': 'Cerrar vista previa grande',
   'contentEdit.loadingPreview': 'Cargando vista previa',
+  'contentEdit.previewWaitingForFields': 'Completa los campos para actualizar la vista previa.',
   'contentEdit.previewCouldNotLoad': 'No se pudo cargar la vista previa',
   'contentEdit.seoMetadataView': 'Metadatos',
   'contentEdit.seoAnalysisView': 'Análisis',

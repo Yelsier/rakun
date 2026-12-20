@@ -16,6 +16,11 @@ Keep form state, validation refs and collaborative contexts alive when switching
 selection, inspector sections or responsive surfaces. Changing the visible panel
 must not discard edits or create a separate editing session.
 
+Nested blocks and compound array items participate in that same selection tree.
+The parent inspector owns compact navigation buttons, while each child keeps its
+fields mounted in an independent inspector portal. Preserve parent identity so
+tree selection, back navigation, validation and reordering address the same item.
+
 ## Preview and save scope
 
 Publication status belongs to the saved document and is refreshed independently

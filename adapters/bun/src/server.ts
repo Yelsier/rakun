@@ -1,4 +1,4 @@
-import { mkdirSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
@@ -28,6 +28,7 @@ import { normalizeRakunPath, resolveRakunConfig } from './config'
 import { jsonResponse } from './http'
 import { BoundedMemoryCache } from './memory-cache'
 import { getManagerDistDirectory } from './manager-build'
+import { MANAGER_BUILD_PENDING_FILE } from './manager-build-state'
 import { hasUseClientDirective } from './modules'
 import { createBunPlatform } from './platform'
 import { renderRakunRoute } from './render'
@@ -624,6 +625,9 @@ export class RakunBunApplication {
     const managerDir = this.config.manager
       ? getManagerDistDirectory(this.config.rootDir)
       : undefined
+    const managerBuildPending = managerDir
+      ? resolve(managerDir, MANAGER_BUILD_PENDING_FILE)
+      : undefined
     const candidates = Array.from(
       new Set([
         sourceDir,
@@ -639,7 +643,12 @@ export class RakunBunApplication {
         )
     )
     const rebuild = (root: string, filename: string | Buffer | null) => {
-      if (root === managerDir && filename !== null && !/\.(?:js|css)$/.test(filename.toString())) {
+      if (
+        root === managerDir &&
+        filename !== null &&
+        filename.toString() !== MANAGER_BUILD_PENDING_FILE &&
+        !/\.(?:js|css)$/.test(filename.toString())
+      ) {
         return
       }
       if (filename === null) {
@@ -648,6 +657,9 @@ export class RakunBunApplication {
         this.pendingDevelopmentFiles.add(resolve(root, filename.toString()))
       }
       clearTimeout(this.developmentWatchTimer)
+      // The preview runner emits TypeScript, rewrites imports and builds CSS in
+      // separate steps. Keep serving the last bundle until that transaction ends.
+      if (managerBuildPending && existsSync(managerBuildPending)) return
       this.developmentWatchTimer = setTimeout(
         () => {
           this.scheduleDevelopmentRebuild()

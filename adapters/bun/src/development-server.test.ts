@@ -1,9 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 
 import { createRakunBun } from './server'
+import { MANAGER_BUILD_PENDING_FILE } from './manager-build-state'
 
 const directories: string[] = []
 
@@ -172,11 +173,25 @@ test('rebuilds manager dependency JavaScript and CSS without restarting the serv
     })
     const first = await (await fetch(new URL('/manager', server.url))).text()
     expect(first).toMatch(/\?v=[a-f0-9]{16}/)
+    const buildPending = resolve(managerDist, MANAGER_BUILD_PENDING_FILE)
+    const errors = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await writeFile(buildPending, '')
+      // TypeScript emits files before the import rewrite makes them bundleable.
+      await writeFile(resolve(entryDir, 'runtime-app.js'), 'import "@/unfinished-build"')
+      await Bun.sleep(700)
+      expect(errors).not.toHaveBeenCalled()
+      expect(messages).not.toContain('manager-update')
+      expect(await (await fetch(new URL('/manager', server.url))).text()).toBe(first)
+    } finally {
+      errors.mockRestore()
+    }
     const javascriptUpdate = waitForMessage('manager-update')
     await writeFile(
       resolve(entryDir, 'runtime-app.js'),
       'export const ManagerBrowserApp = () => "Second"'
     )
+    await rm(buildPending)
     await javascriptUpdate
     const second = await (await fetch(new URL('/manager', server.url))).text()
     expect(second).not.toBe(first)

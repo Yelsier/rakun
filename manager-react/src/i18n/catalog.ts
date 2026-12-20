@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 20
+export const MANAGER_CATALOG_VERSION = 21
 
 export const managerMessages = {
   'contentEdit.editorOptions': { defaultMessage: 'Editor options' },
@@ -1190,6 +1190,9 @@ export const managerMessages = {
   'contentEdit.openLargePreview': { defaultMessage: 'Open large preview' },
   'contentEdit.closeLargePreview': { defaultMessage: 'Close large preview' },
   'contentEdit.loadingPreview': { defaultMessage: 'Loading preview' },
+  'contentEdit.previewWaitingForFields': {
+    defaultMessage: 'Complete the fields to update the preview.',
+  },
   'contentEdit.previewCouldNotLoad': {
     defaultMessage: 'Preview could not be loaded',
   },

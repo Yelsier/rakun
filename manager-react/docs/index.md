@@ -251,6 +251,9 @@ icons; selecting an item fills an empty title from its manager label and stores
 `{ routeId, contentTypeId, title }` so core can resolve localized paths.
 Persisted string values are normalized to `{ href, title: '' }` when loaded;
 untitled internal references also remain editable.
+An empty optional link is treated as unfilled in working-state snapshots, so it
+does not block automatic previews. Partially entered titles or destinations are
+preserved for completion.
 
 Compound arrays such as `f.array(f.link())` render each value as a reorderable
 card in the Info editor. Use the drag handle to change their persisted order;
@@ -403,17 +406,27 @@ and collapse the manager's global navigation when opened. Editors can reopen
 that navigation from the normal header control. On wide screens, fields and the
 available Info, Template, Content, SEO, layout, variant, and history sections
 live in a resizable sidebar with compact vertical navigation and a preview-first
-initial split. Content and Template expose their module tree in an overlay
-navigator so it can be used for selection and reordering without permanently
-narrowing module forms. Module card actions use a separate wrapping row. On
+initial split. The Structure tree lists Content and Template modules, including
+indented nested blocks and compound array items. Modules retain their type label
+alongside their content title. Nested items appear as compact buttons in their
+parent's inspector; selecting one there or in the tree opens only that item's
+fields. The inspector's back button returns to its parent without losing edits.
+Adding a module or nested item from the tree automatically selects it and opens
+its inspector.
+Use the tree or item handles to reorder items. The tree remains visible on wide
+screens and opens as an overlay on smaller screens. On
 tablet-sized screens, the editor opens as an overlay while the preview remains
 the underlying canvas. On mobile, Rakun hides the preview, renders the editor as
 the main surface, and changes the section rail into a horizontally scrollable
 top bar.
 
 Opening the automatic preview reads the current working state without showing
-Save validation errors. Explicit preview refreshes and Save still validate the
-form. Existing relation selections remain available while their options load.
+Save validation errors. When new or incomplete content fails server validation,
+automatic updates retain the last valid preview and show a neutral reminder to
+complete the fields. The next valid change resumes preview updates automatically.
+Connection, permission and server failures still show their normal preview error.
+Explicit preview refreshes and Save still validate the form. Existing relation
+selections remain available while their options load.
 Simple arrays share their field values directly; manager-only row identities
 are never included in collaborative or saved link arrays.
 

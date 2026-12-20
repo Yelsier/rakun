@@ -505,7 +505,7 @@ export const IteratorModulePickerDialog = ({
           <DialogTrigger asChild>
             <Button
               variant="outline"
-              className="m-0 w-full justify-center border-dashed"
+              className="m-0 w-full justify-center border-dashed text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
               data-rakun-manager-add-module-trigger
             >
               <Plus />

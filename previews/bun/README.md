@@ -76,6 +76,12 @@ watches `manager-react/src`. Changes rebuild the manager and reload open manager
 pages automatically, without restarting the preview. The runner uses the Bun
 adapter source directly; restarting the command also picks up adapter changes
 without a separate adapter build. Ctrl+C stops the runner and its child processes.
+Manager reloads wait for JavaScript emission, import rewriting and CSS to finish,
+so the running preview keeps serving its previous bundle during a rebuild. A
+failed manager build does not publish partially generated files; fixing the
+source and completing the next build resumes automatic reloads.
+The root preview command prints the complete development output, including bundle
+errors, without Bun's workspace log truncation.
 
 ## Durable executor
 

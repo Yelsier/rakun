@@ -309,8 +309,11 @@ asset; do not add a separate generated stylesheet or CSS watcher.
 - Development also watches the installed manager's `dist` JavaScript and CSS.
   Rebuilding `manager-react` rebuilds the browser bundles and reloads open manager
   pages automatically. Application-only changes keep the manager page open.
-  In this repository, `bun run preview:bun` builds and watches manager source
-  automatically; installed consumers must run their dependency build themselves.
+  In this repository, `bun run preview:bun` waits for the complete manager build
+  (JavaScript, import rewriting and CSS) before publishing a reload, keeping the
+  previous bundle available during compilation or after a failed build. It builds
+  and watches manager source automatically; installed consumers must run their
+  dependency build themselves.
   Partial browser rebuilds keep the original fingerprints for reused
   inputs; changed dependencies outside the rebuilt graph invalidate the next
   startup cache. Cache format changes discard older snapshots automatically.

@@ -6,6 +6,7 @@ import { useSession } from '@/state/session'
 
 import type { ContentTypeRouteMeta } from '../edit.types'
 import { buildSeoChecks, getSeoScore } from '../_components/seo-analysis'
+import { shouldDeferPreviewError } from './preview-validation'
 
 import { useManagerMutation } from '@/client/react'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
@@ -230,6 +231,7 @@ export const useContentPreview = ({
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [previewWaitingForFields, setPreviewWaitingForFields] = useState(false)
   const [previewInspectorEnabled, setPreviewInspectorEnabled] = useState(false)
   const [seoAnalysis, setSeoAnalysis] = useState<SeoAnalysisReport | null>(null)
   const [seoAnalysisError, setSeoAnalysisError] = useState<string | null>(null)
@@ -519,15 +521,22 @@ export const useContentPreview = ({
 
         if (requestId !== previewRequestId.current) return true
 
+        setPreviewWaitingForFields(false)
         updatePreviewFrame({
           forceUrl: !previewOpen || !previewUrl,
           path: result.path,
           token: result.token,
         })
         return true
-      } catch {
+      } catch (error) {
         if (requestId !== previewRequestId.current) return true
 
+        if (shouldDeferPreviewError(error, automatic)) {
+          setPreviewWaitingForFields(true)
+          return true
+        }
+
+        setPreviewWaitingForFields(false)
         setPreviewError(t('contentEdit.previewCouldNotLoad'))
         if (!automatic) toast.error(t('contentEdit.previewCouldNotLoad'))
         return true
@@ -575,6 +584,7 @@ export const useContentPreview = ({
 
       if (requestId !== previewRequestId.current) return
 
+      setPreviewWaitingForFields(false)
       const analysisRequestId = ++seoAnalysisRequestId.current
 
       pendingSeoAnalysisRequestId.current = analysisRequestId
@@ -625,6 +635,7 @@ export const useContentPreview = ({
     isPreviewPending,
     isSeoAnalysisPending,
     previewError,
+    previewWaitingForFields,
     previewFrameRef,
     previewInspectorEnabled,
     previewOpen,

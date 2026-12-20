@@ -10,7 +10,7 @@ import type { LinkPropsRef } from '.'
 import { errorStyle } from '../../edit.styles'
 import { useFieldValues } from '../shared'
 import { FieldWrapper } from '../shared/FieldWrapper'
-import { transformLinkDefaultData } from './linkValue'
+import { normalizeOptionalLinkState, transformLinkDefaultData } from './linkValue'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -254,7 +254,13 @@ const LinkUI: React.FC<LinkPropsRef> = ({ id, ref, ...props }) => {
   }
 
   return (
-    <FieldWrapper id={id} errors={errors} getValue={getValue} getState={getState} ref={ref}>
+    <FieldWrapper
+      id={id}
+      errors={errors}
+      getValue={getValue}
+      getState={() => (props.isRequired ? getState() : normalizeOptionalLinkState(getState()))}
+      ref={ref}
+    >
       <div className="grid gap-3">
         <Label className="grid gap-1.5">
           {t('linkPicker.title')}

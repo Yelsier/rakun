@@ -188,7 +188,14 @@ export const PageStructure = () => {
       return true
     }
     return (
-      <li key={item.id}>
+      <li
+        key={item.id}
+        className={cn(
+          'relative min-w-0',
+          depth > 0 &&
+            'before:pointer-events-none before:absolute before:-left-3 before:top-6 before:w-3 before:border-t before:border-border'
+        )}
+      >
         <ContextMenu
           onOpenChange={(open) => {
             if (open) surface.select(item.id)
@@ -202,10 +209,10 @@ export const PageStructure = () => {
                 selected && 'border-primary/20 bg-primary/10 text-primary',
                 hasError && 'text-destructive',
                 dragging && 'opacity-50',
-                dropTarget && 'before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:bg-primary',
+                dropTarget &&
+                  'before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:bg-primary',
                 dropTarget && (dropBefore ? 'before:top-0' : 'before:bottom-0')
               )}
-              style={{ paddingLeft: depth * 12 }}
               onKeyDown={(event) => {
                 if (moveByKeyboard(event)) return
                 if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
@@ -285,7 +292,9 @@ export const PageStructure = () => {
                     <ChevronRight className="size-3" />
                   )}
                 </button>
-              ) : null}
+              ) : (
+                <span className="size-5 shrink-0" aria-hidden />
+              )}
               <button
                 type="button"
                 className="manager-field-action flex min-w-0 flex-1 items-center gap-2 rounded py-2 text-left focus-visible:ring-2 focus-visible:ring-ring"
@@ -302,8 +311,13 @@ export const PageStructure = () => {
                 ) : (
                   <Box className="size-4 shrink-0" />
                 )}
-                <span className="min-w-0 flex-1 truncate" title={item.title}>
-                  {item.title}
+                <span className="min-w-0 flex-1" title={item.title}>
+                  <span className="block truncate">{item.title}</span>
+                  {item.typeTitle && item.typeTitle !== item.title ? (
+                    <span className="block truncate text-xs font-normal text-muted-foreground">
+                      {item.typeTitle}
+                    </span>
+                  ) : null}
                 </span>
                 {item.hidden ? (
                   <EyeOff className="size-3 shrink-0" aria-label={t('modules.conditional')} />
@@ -378,18 +392,24 @@ export const PageStructure = () => {
         </ContextMenu>
         {expanded
           ? children.map((child) => (
-              <ul key={child.id}>
+              <ul key={child.id} className="mb-2 ml-6 mt-1 space-y-1 border-l border-border pl-3">
                 {child.items.map((item) => renderItem(child, item, depth + 1))}
-                <li style={{ paddingLeft: (depth + 1) * 12 }}>
+                <li className="relative min-w-0 before:pointer-events-none before:absolute before:-left-3 before:top-4 before:w-3 before:border-t before:border-border">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={child.source === 'template' && !page.template.state?.canUpdate}
+                    className="w-full justify-start text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
+                    disabled={
+                      child.canAdd === false ||
+                      (child.source === 'template' && !page.template.state?.canUpdate)
+                    }
                     onClick={child.add}
                   >
                     <Plus />
-                    {t('modules.addModule')}
+                    <span className="truncate">
+                      {child.addLabel ?? `${t('common.add')} ${t('common.item')}`}
+                    </span>
                   </Button>
                 </li>
               </ul>
@@ -455,7 +475,7 @@ export const PageStructure = () => {
           <Button
             type="button"
             variant="outline"
-            className="mt-3 w-full border-dashed"
+            className="mt-3 w-full border-dashed text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
             onClick={root.add}
           >
             <Plus />

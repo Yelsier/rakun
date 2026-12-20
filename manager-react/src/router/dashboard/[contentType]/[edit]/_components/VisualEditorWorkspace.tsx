@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslations, translateLayoutModuleLabel } from '@/i18n'
 import { cn } from '@/lib/utils'
 
+const MAX_TREE_WIDTH = 320
+
 const ResizeHandle = ({
   value,
   min,
@@ -74,7 +76,7 @@ export const VisualEditorWorkspace = () => {
   const page = useEditPageContext()
   const snapshot = useVisualSnapshot()
   const surface = useVisualSurface()!
-  const [treeWidth, setTreeWidth] = useState(256)
+  const [treeWidth, setTreeWidth] = useState(MAX_TREE_WIDTH)
   const [inspectorWidth, setInspectorWidth] = useState(360)
   const [structureOpen, setStructureOpen] = useState(false)
   const latestPage = useRef(page)
@@ -174,7 +176,7 @@ export const VisualEditorWorkspace = () => {
             surface.mobileView === 'structure' ? 'block md:hidden' : 'hidden',
             'xl:block',
             structureOpen &&
-              'md:absolute md:inset-y-0 md:left-0 md:z-30 md:block md:w-72 md:shadow-xl xl:relative xl:z-auto xl:w-auto xl:shadow-none'
+              'md:absolute md:inset-y-0 md:left-0 md:z-30 md:block md:w-[var(--page-tree-width)] md:shadow-xl xl:relative xl:z-auto xl:w-auto xl:shadow-none'
           )}
         >
           <PageStructure />
@@ -182,7 +184,7 @@ export const VisualEditorWorkspace = () => {
             label={t('contentEdit.pageStructure')}
             value={treeWidth}
             min={224}
-            max={320}
+            max={MAX_TREE_WIDTH}
             onChange={setTreeWidth}
             edge="right"
           />
@@ -224,15 +226,37 @@ export const VisualEditorWorkspace = () => {
             edge="left"
           />
           <div className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3 py-1">
+            {modulePanel && selected?.group.parentId ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0"
+                aria-label={t('contentEdit.backToModule')}
+                onClick={() => surface.select(selected.group.parentId!)}
+              >
+                <ArrowLeft />
+              </Button>
+            ) : null}
             <div
               ref={surface.setIconHost}
               hidden={!modulePanel}
               className="shrink-0 empty:hidden"
               data-rakun-visual-module-icon
             />
-            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
-              {title}
-            </h2>
+            <div className="min-w-0 flex-1 py-1">
+              <h2 className="truncate text-sm font-semibold" title={title}>
+                {title}
+              </h2>
+              {modulePanel && selected?.item.typeTitle && selected.item.typeTitle !== title ? (
+                <p
+                  className="truncate text-xs text-muted-foreground"
+                  title={selected.item.typeTitle}
+                >
+                  {selected.item.typeTitle}
+                </p>
+              ) : null}
+            </div>
             <div
               ref={surface.setActionsHost}
               hidden={!modulePanel}
