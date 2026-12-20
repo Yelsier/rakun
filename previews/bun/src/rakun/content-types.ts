@@ -39,17 +39,33 @@ export const RichSection = new ContentType({
   listFields: ['title'],
 })
 
-export const TemplateSection = new ContentType({
-  name: 'TemplateSection',
-  modulePicker: {
-    title: 'previewBun.modules.templateSection.title',
-    description: 'previewBun.modules.templateSection.description',
-    icon: 'LockKeyhole',
+export const Header = new ContentType({
+  name: 'Header',
+  menu: {
+    title: 'previewBun.contentTypes.header.menu',
+    icon: 'PanelTop',
+    category: 'previewBun.contentTypes.layout.category',
   },
   fields: {
-    placement: f.select(['header', 'footer']).required(),
+    brand: f.string().required(),
+    navigation: f.array(f.link()).required(),
   },
-  listFields: ['placement'],
+  listFields: ['brand'],
+})
+
+export const Footer = new ContentType({
+  name: 'Footer',
+  menu: {
+    title: 'previewBun.contentTypes.footer.menu',
+    icon: 'PanelBottom',
+    category: 'previewBun.contentTypes.layout.category',
+  },
+  fields: {
+    title: f.string().required(),
+    body: f.string().type('Textarea').optional(),
+    links: f.array(f.link()).required(),
+  },
+  listFields: ['title'],
 })
 
 export const Hero = new ContentType({
@@ -166,7 +182,6 @@ export const Page = new ContentType({
     { contentType: Counter, type: 'new' },
     { contentType: LinkSection, type: 'new' },
     { contentType: RichSection, type: 'new' },
-    { contentType: TemplateSection, type: 'new' },
   ],
   listFields: ['title', 'slug'],
   uniques: [['slug']],
@@ -176,6 +191,8 @@ export const keyedContentTypes = {
   Carousel,
   CarouselSlide,
   Counter,
+  Footer,
+  Header,
   Hero,
   LinkSection,
   Page,
@@ -184,7 +201,6 @@ export const keyedContentTypes = {
   Service,
   ServiceCategory,
   ServiceGrid,
-  TemplateSection,
 }
 
 export type Props<T extends keyof typeof keyedContentTypes> = DataFront<

@@ -24,6 +24,9 @@ import { useSession } from '@/state/session'
 import { getEncodedContentPermissions } from '@/state/permissions'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import { useConfirm } from '@/components/confirm'
+import { cn } from '@/lib/utils'
+
+type SharedLayoutEditorVariant = 'card' | 'panel'
 
 const SharedLayoutForm = ({
   contentType,
@@ -31,12 +34,14 @@ const SharedLayoutForm = ({
   data,
   onSaved,
   revision,
+  variant,
 }: {
   contentType: EncodedContentType
   documentId: string
   data: Record<string, unknown>
   onSaved: () => void
   revision: number
+  variant: SharedLayoutEditorVariant
 }) => {
   const t = useTranslations()
   const form = useRef<FieldRef>(null)
@@ -75,7 +80,12 @@ const SharedLayoutForm = ({
     }
   }
   return (
-    <div className="@container/shared-module space-y-4 rounded-md border p-3">
+    <div
+      className={cn(
+        '@container/shared-module space-y-4',
+        variant === 'card' && 'rounded-md border p-3'
+      )}
+    >
       <p className="text-xs text-muted-foreground">{t('contentEdit.sharedLayoutWarning')}</p>
       <div className="space-y-3">
         <p role="status" className="text-xs text-muted-foreground">
@@ -135,10 +145,12 @@ export const SharedLayoutEditor = ({
   contentTypeName,
   documentId,
   onSaved,
+  variant = 'card',
 }: {
   contentTypeName: string
   documentId: string
   onSaved: () => void
+  variant?: SharedLayoutEditorVariant
 }) => {
   const t = useTranslations()
   const types = useManagerQuery({ name: 'manager.contentTypes', input: undefined })
@@ -194,6 +206,7 @@ export const SharedLayoutEditor = ({
               data={data}
               onSaved={onSaved}
               revision={revision}
+              variant={variant}
             />
           )
         }

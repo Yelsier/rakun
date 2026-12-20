@@ -79,6 +79,7 @@ export const VisualEditorWorkspace = () => {
   const [treeWidth, setTreeWidth] = useState(MAX_TREE_WIDTH)
   const [inspectorWidth, setInspectorWidth] = useState(360)
   const [structureOpen, setStructureOpen] = useState(false)
+  const backButtonRef = useRef<HTMLButtonElement>(null)
   const latestPage = useRef(page)
   latestPage.current = page
   const selected = resolveVisualModule(snapshot.groups, snapshot.selectedId)
@@ -86,6 +87,20 @@ export const VisualEditorWorkspace = () => {
   const layout = page.routeLayout.routeLayoutModules.find(
     (module) => page.activeTab === `layout:${module._id}`
   )
+  const inspectorBack = surface.inspectorBack?.tab === page.activeTab ? surface.inspectorBack : null
+  const back =
+    modulePanel && selected?.group.parentId
+      ? {
+          label: t('contentEdit.backToModule'),
+          onBack: () => surface.select(selected.group.parentId!),
+        }
+      : (inspectorBack ??
+        (!modulePanel && snapshot.selectedId
+          ? {
+              label: t('contentEdit.backToModule'),
+              onBack: () => surface.select(snapshot.selectedId!),
+            }
+          : null))
   const title = modulePanel
     ? (selected?.item.title ?? t('contentEdit.selectModule'))
     : layout
@@ -101,6 +116,9 @@ export const VisualEditorWorkspace = () => {
   useEffect(() => {
     setStructureOpen(false)
   }, [snapshot.selectedId, page.activeTab])
+  useEffect(() => {
+    if (inspectorBack) backButtonRef.current?.focus()
+  }, [inspectorBack])
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let last = ''
@@ -226,14 +244,15 @@ export const VisualEditorWorkspace = () => {
             edge="left"
           />
           <div className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3 py-1">
-            {modulePanel && selected?.group.parentId ? (
+            {back ? (
               <Button
+                ref={backButtonRef}
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="size-8 shrink-0"
-                aria-label={t('contentEdit.backToModule')}
-                onClick={() => surface.select(selected.group.parentId!)}
+                aria-label={back.label}
+                onClick={back.onBack}
               >
                 <ArrowLeft />
               </Button>
@@ -263,17 +282,6 @@ export const VisualEditorWorkspace = () => {
               className="shrink-0 empty:hidden"
               data-rakun-visual-module-actions
             />
-            {!modulePanel && snapshot.selectedId ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('contentEdit.backToModule')}
-                onClick={() => surface.select(snapshot.selectedId!)}
-              >
-                <ArrowLeft />
-              </Button>
-            ) : null}
           </div>
           {modulePanel && selected?.group.source === 'template' ? (
             <div className="manager-status manager-status-warning shrink-0 border-b px-3 py-2 text-xs">

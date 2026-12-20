@@ -7,7 +7,7 @@
     "dev": "rakun-bun dev",
     "build": "rakun-bun build",
     "seed": "bun seed.ts",
-    "seed:template": "bun seed-template.ts",
+    "seed:layout": "bun seed-layout.ts",
     "start": "rakun-bun start",
     "typecheck": "tsc --noEmit"
   },

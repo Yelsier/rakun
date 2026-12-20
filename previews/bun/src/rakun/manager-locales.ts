@@ -6,6 +6,11 @@ export const previewManagerLanguages: ManagerLanguagePack[] = [
     name: 'English',
     messages: {
       'previewBun.contentTypes.category': 'Bun preview',
+      'previewBun.contentTypes.layout.category': 'Layout',
+      'previewBun.contentTypes.header.menu': 'Headers',
+      'previewBun.contentTypes.footer.menu': 'Footers',
+      'layoutModule.header': 'Header',
+      'layoutModule.footer': 'Footer',
       'previewBun.contentTypes.page.menu': 'Pages',
       'previewBun.contentTypes.pageSection.menu': 'Page sections',
       'previewBun.contentTypes.counter.menu': 'Counters',
@@ -19,10 +24,9 @@ export const previewManagerLanguages: ManagerLanguagePack[] = [
       'previewBun.modules.serviceGrid.title': 'Service grid',
       'previewBun.modules.serviceGrid.description':
         'An ordered selection of reusable services and their categories.',
-      'previewBun.modules.templateSection.title': 'Shared template section',
-      'previewBun.modules.templateSection.description':
-        'A shared header or footer for the template composition demo.',
-      'field.placement': 'Placement',
+      'field.brand': 'Brand',
+      'field.navigation': 'Navigation',
+      'field.links': 'Links',
       'field.eyebrow': 'Eyebrow',
       'field.services': 'Services',
       'field.summary': 'Summary',

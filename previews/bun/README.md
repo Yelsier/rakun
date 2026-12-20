@@ -34,6 +34,9 @@ The seeded manager login is
   uses CSS, so the seed needs no downloads or external image services.
 - The existing page section, rich text, link and counter modules remain
   available. The Studio page includes the rich text editor and client counter.
+- **Header** and **Footer**: reusable content records assigned to the Page route's
+  `header` and `footer` layout slots, around page content. Edit the brand,
+  navigation, footer text and links from the layout entries in the page editor.
 
 In the manager, try editing **Services** and **Service categories**, reordering
 services inside a page's grid, or adding a Hero or Carousel under **Pages →
@@ -43,8 +46,8 @@ The contact address uses the reserved `.example` domain and does not receive mai
 Running `bun preview:bun:seed` again updates the demo pages, services and
 categories in place, including their module content. It preserves unrelated
 records and an existing manager password. Seed outcomes are recorded in the
-persistent event log. Use `seed:template` below when you only want the shared
-template without resetting page content.
+persistent event log. Use `seed:layout` below when you only want the shared
+header and footer without resetting page content.
 
 The media library uses Bun local storage in `.rakun/media` (outside the build
 output). Override the directory with `RAKUN_MEDIA_DIR` and the private URL signing
@@ -52,16 +55,18 @@ secret with `RAKUN_MEDIA_TOKEN_SECRET`. The preview supplies a development secre
 by default. Files upload through `/api/media/upload`; public and signed private
 URLs are served by the same Bun application.
 
-The shared Template contains the navigation header and studio footer.
-Open **Pages → Home → Content**
-to see them as locked, collapsed cards. Add modules with the single button at
-the end, then drag any card (including the locked ones) to reorder this page. Edit the shared modules in **Template**; the About page uses the
-same template.
+The route renders **Header → Content → Footer**. All four pages inherit the same
+route defaults; each page can override a slot with another saved header or footer.
+Edit these shared records from the page editor or **Layout → Headers / Footers**.
+Their independent Save action updates the shared record. The content Template is
+still available for shared body modules.
 
-For an existing preview database, migrate legacy Content slots first using the
-repository's `migrate:template-content` command. Then run
-`bun run preview:bun:seed-template` to add the demo to an empty template without
-resetting page content. This leaves an existing nonempty template untouched.
+For an existing preview database, run `bun run preview:bun:seed-layout`.
+It fills unassigned route slots, removes the old demo header/footer from the
+content template and preserves page content, other shared modules, existing
+layout selections and edits to shared records. Outcomes are recorded in the
+persistent event log. Databases with legacy `TemplateContent` slots must first
+run the repository's `migrate:template-content` command.
 
 The development revalidation token defaults to `preview-bun-token` and can be
 replaced with `RAKUN_REVALIDATE_TOKEN`.

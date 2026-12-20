@@ -30,6 +30,12 @@ const RegistryContext = createContext<VisualEditorStore | null>(null)
 const ScopeContext = createContext<{ source: VisualModuleSource; parentId?: string }>({
   source: 'content',
 })
+type InspectorBack = {
+  tab: string
+  label: string
+  onBack: () => void
+}
+
 const SurfaceContext = createContext<{
   host: HTMLDivElement | null
   setHost: (element: HTMLDivElement | null) => void
@@ -41,6 +47,8 @@ const SurfaceContext = createContext<{
   setMobileView: (view: 'structure' | 'preview' | 'edit') => void
   select: (id: string) => void
   canUpdateTemplate: boolean
+  inspectorBack: InspectorBack | null
+  setInspectorBack: (back: InspectorBack | null) => void
 } | null>(null)
 
 export const useVisualRegistry = () => useContext(RegistryContext)
@@ -80,6 +88,7 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
   const [iconHost, setIconHost] = useState<HTMLDivElement | null>(null)
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const [mobileView, setMobileView] = useState<'structure' | 'preview' | 'edit'>('preview')
+  const [inspectorBack, setInspectorBack] = useState<InspectorBack | null>(null)
   const previousSelection = useRef<string | null>(null)
   const previousTab = useRef(activeTab)
   const changeTab = useRef(handleTabChange)
@@ -236,8 +245,10 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
       setMobileView,
       select,
       canUpdateTemplate: Boolean(template.state?.canUpdate),
+      inspectorBack,
+      setInspectorBack,
     }),
-    [host, iconHost, actionsHost, mobileView, select, template.state?.canUpdate]
+    [host, iconHost, actionsHost, mobileView, select, template.state?.canUpdate, inspectorBack]
   )
   return (
     <RegistryContext.Provider value={canPreview ? registry : null}>

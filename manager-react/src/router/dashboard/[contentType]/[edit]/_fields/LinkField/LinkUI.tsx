@@ -7,7 +7,6 @@ import { ArrowLeft, ChevronRight, FileText, Home, Link2, LoaderCircle, X } from 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { LinkPropsRef } from '.'
-import { errorStyle } from '../../edit.styles'
 import { useFieldValues } from '../shared'
 import { FieldWrapper } from '../shared/FieldWrapper'
 import { normalizeOptionalLinkState, transformLinkDefaultData } from './linkValue'
@@ -22,7 +21,6 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useManagerQuery } from '@/client/react'
 import { decodeCamelCase } from '@/helpers/decodeCamelCase'
@@ -58,6 +56,7 @@ const LinkUI: React.FC<LinkPropsRef> = ({ id, ref, ...props }) => {
   const [activeRouteId, setActiveRouteId] = useState<string | null>(null)
   const [pendingSelectedLabel, setPendingSelectedLabel] = useState<string | null>(null)
   const anchorRef = useRef<HTMLDivElement>(null)
+  const destinationRef = useRef<HTMLDivElement>(null)
   const [popoverWidth, setPopoverWidth] = useState<number>()
 
   const { value, errors, onValueChange, getValue, getState } = useFieldValues<LinkfieldValue>({
@@ -188,10 +187,10 @@ const LinkUI: React.FC<LinkPropsRef> = ({ id, ref, ...props }) => {
   const requiresPublishedPage = props.parentContentType?.name === 'LlmsSettings'
   const selectedPageIsNotPublished = Boolean(
     requiresPublishedPage &&
-      internalValue &&
-      selectedContentType?.documentVisibility &&
-      selectedDocument &&
-      (selectedDocument as LinkDocument)._visibility !== 'published'
+    internalValue &&
+    selectedContentType?.documentVisibility &&
+    selectedDocument &&
+    (selectedDocument as LinkDocument)._visibility !== 'published'
   )
   const displayValue = directValue
     ? directValue.href
@@ -261,30 +260,33 @@ const LinkUI: React.FC<LinkPropsRef> = ({ id, ref, ...props }) => {
       getState={() => (props.isRequired ? getState() : normalizeOptionalLinkState(getState()))}
       ref={ref}
     >
-      <div className="grid gap-3">
-        <Label className="grid gap-1.5">
-          {t('linkPicker.title')}
-          <Input
-            onChange={(event) => updateTitle(event.target.value)}
-            placeholder={t('linkPicker.titlePlaceholder')}
-            value={linkTitle}
-          />
-        </Label>
-        <div className="grid gap-1.5">
-          <span className="text-sm font-medium">{t('linkPicker.destination')}</span>
-          <Popover open={open} onOpenChange={handleOpenChange}>
-            <PopoverAnchor asChild>
-              <div ref={anchorRef} className="relative w-full">
+      <div className="grid min-w-0 gap-1.5">
+        <Popover open={open} onOpenChange={handleOpenChange}>
+          <PopoverAnchor asChild>
+            <div
+              ref={anchorRef}
+              aria-invalid={Boolean(error)}
+              className="flex h-9 min-w-0 rounded-md border border-input shadow-xs aria-invalid:border-destructive dark:bg-input/30"
+            >
+              <Input
+                aria-label={t('linkPicker.title')}
+                className="h-full flex-1 rounded-r-none border-0 shadow-none focus-visible:ring-inset dark:bg-transparent"
+                onChange={(event) => updateTitle(event.target.value)}
+                placeholder={t('linkPicker.titlePlaceholder')}
+                value={linkTitle}
+              />
+              <div
+                ref={destinationRef}
+                className="relative min-w-0 basis-2/5 border-l border-input"
+              >
                 <Link2
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
                 />
                 <Input
                   aria-invalid={Boolean(error)}
-                  className={errorStyle({
-                    error: Boolean(error),
-                    className: 'pl-9 pr-9',
-                  })}
+                  aria-label={t('linkPicker.destination')}
+                  className="h-full truncate rounded-l-none border-0 pl-7 pr-8 shadow-none focus-visible:ring-inset focus:text-clip dark:bg-transparent"
                   onBlur={() => {
                     if (!internalValue && displayValue !== displayValue.trim()) {
                       selectDirectUrl(displayValue.trim())
@@ -293,13 +295,14 @@ const LinkUI: React.FC<LinkPropsRef> = ({ id, ref, ...props }) => {
                   onChange={(event) => selectDirectUrl(event.target.value)}
                   onClick={openPicker}
                   onFocus={openPicker}
-                  placeholder={props.dynamicFallbackPlaceholder ?? t('linkPicker.placeholder')}
+                  placeholder={props.dynamicFallbackPlaceholder ?? t('linkPicker.destination')}
+                  title={displayValue || undefined}
                   value={displayValue}
                 />
                 {displayValue ? (
                   <Button
                     aria-label={t('linkPicker.clear')}
-                    className="absolute right-0 top-0 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 h-full w-8 text-muted-foreground hover:text-foreground"
                     onClick={clearLink}
                     size="icon"
                     type="button"
@@ -309,139 +312,137 @@ const LinkUI: React.FC<LinkPropsRef> = ({ id, ref, ...props }) => {
                   </Button>
                 ) : null}
               </div>
-            </PopoverAnchor>
-            <PopoverContent
-              align="start"
-              avoidCollisions={false}
-              className="overflow-hidden p-0"
-              onInteractOutside={(event) => {
-                if (anchorRef.current?.contains(event.target as Node)) {
-                  event.preventDefault()
-                }
-              }}
-              onOpenAutoFocus={(event) => event.preventDefault()}
-              side="top"
-              style={popoverWidth ? { width: popoverWidth } : undefined}
-            >
-              {activeRoute ? (
-                <div>
-                  <div className="flex items-center gap-2 border-b p-2">
-                    <Button
-                      aria-label={t('linkPicker.back')}
-                      onClick={() => setActiveRouteId(null)}
-                      size="icon"
-                      variant="ghost"
-                    >
-                      <ArrowLeft />
-                    </Button>
-                    <span className="truncate text-sm font-medium">
-                      {getRouteTitle(activeRoute)}
-                    </span>
+            </div>
+          </PopoverAnchor>
+          <PopoverContent
+            align="start"
+            avoidCollisions={false}
+            className="overflow-hidden p-0"
+            onInteractOutside={(event) => {
+              if (destinationRef.current?.contains(event.target as Node)) {
+                event.preventDefault()
+              }
+            }}
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            side="top"
+            style={popoverWidth ? { width: popoverWidth } : undefined}
+          >
+            {activeRoute ? (
+              <div>
+                <div className="flex items-center gap-2 border-b p-2">
+                  <Button
+                    aria-label={t('linkPicker.back')}
+                    onClick={() => setActiveRouteId(null)}
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <ArrowLeft />
+                  </Button>
+                  <span className="truncate text-sm font-medium">{getRouteTitle(activeRoute)}</span>
+                </div>
+                {routeItemsError ? (
+                  <p className="px-3 py-6 text-center text-sm text-destructive">
+                    {t('linkPicker.loadError')}
+                  </p>
+                ) : routeItemsPending ? (
+                  <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-muted-foreground">
+                    <LoaderCircle className="size-4 animate-spin" />
+                    {t('common.loading')}
                   </div>
-                  {routeItemsError ? (
-                    <p className="px-3 py-6 text-center text-sm text-destructive">
+                ) : (
+                  <Command key={activeRoute._id}>
+                    <CommandInput autoFocus placeholder={t('linkPicker.search')} />
+                    <CommandList>
+                      <CommandEmpty>{t('linkPicker.noResults')}</CommandEmpty>
+                      <CommandGroup>
+                        {routeItems.map((document) => {
+                          const label = getDocumentLabel(document, activeContentType)
+                          return (
+                            <CommandItem
+                              key={document._id}
+                              keywords={[label, document._id]}
+                              onSelect={() => selectInternalLink(document)}
+                              value={`${label} ${document._id}`}
+                            >
+                              <FileText />
+                              <span className="truncate">{label}</span>
+                            </CommandItem>
+                          )
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                )}
+              </div>
+            ) : (
+              <div>
+                <div className="border-b px-3 py-2">
+                  <p className="text-sm font-medium">{t('linkPicker.chooseDestination')}</p>
+                  <p className="text-xs text-muted-foreground">{t('linkPicker.directHint')}</p>
+                </div>
+                <div className="max-h-80 overflow-y-auto p-1">
+                  <button
+                    className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    onClick={() => {
+                      commitValue({
+                        href: '/',
+                        title: linkTitle || t('linkPicker.homepage'),
+                      })
+                      closePicker()
+                    }}
+                    type="button"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-md border bg-background">
+                      <Home className="size-4" />
+                    </span>
+                    <span className="flex-1 font-medium">{t('linkPicker.homepage')}</span>
+                  </button>
+                  <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">
+                    {t('linkPicker.routeTypes')}
+                  </p>
+                  {routesError || contentTypesError ? (
+                    <p className="px-2 py-4 text-center text-sm text-destructive">
                       {t('linkPicker.loadError')}
                     </p>
-                  ) : routeItemsPending ? (
-                    <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-muted-foreground">
+                  ) : routesPending || contentTypesPending ? (
+                    <div className="flex items-center justify-center gap-2 px-2 py-4 text-sm text-muted-foreground">
                       <LoaderCircle className="size-4 animate-spin" />
                       {t('common.loading')}
                     </div>
+                  ) : routes.length === 0 ? (
+                    <p className="px-2 py-4 text-center text-sm text-muted-foreground">
+                      {t('linkPicker.noRoutes')}
+                    </p>
                   ) : (
-                    <Command key={activeRoute._id}>
-                      <CommandInput autoFocus placeholder={t('linkPicker.search')} />
-                      <CommandList>
-                        <CommandEmpty>{t('linkPicker.noResults')}</CommandEmpty>
-                        <CommandGroup>
-                          {routeItems.map((document) => {
-                            const label = getDocumentLabel(document, activeContentType)
-                            return (
-                              <CommandItem
-                                key={document._id}
-                                keywords={[label, document._id]}
-                                onSelect={() => selectInternalLink(document)}
-                                value={`${label} ${document._id}`}
-                              >
-                                <FileText />
-                                <span className="truncate">{label}</span>
-                              </CommandItem>
-                            )
-                          })}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
+                    routes.map((route) => {
+                      const contentType = contentTypesByName.get(route.contentType)
+                      const RouteIcon = resolveLucideIcon(contentType?.menu?.icon) ?? FileText
+                      return (
+                        <button
+                          className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                          key={route._id}
+                          onClick={() => setActiveRouteId(route._id)}
+                          type="button"
+                        >
+                          <span className="flex size-8 items-center justify-center rounded-md border bg-background">
+                            <RouteIcon className="size-4" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate font-medium">
+                            {getRouteTitle(route)}
+                          </span>
+                          <ChevronRight className="size-4 text-muted-foreground" />
+                        </button>
+                      )
+                    })
                   )}
                 </div>
-              ) : (
-                <div>
-                  <div className="border-b px-3 py-2">
-                    <p className="text-sm font-medium">{t('linkPicker.chooseDestination')}</p>
-                    <p className="text-xs text-muted-foreground">{t('linkPicker.directHint')}</p>
-                  </div>
-                  <div className="max-h-80 overflow-y-auto p-1">
-                    <button
-                      className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                      onClick={() => {
-                        commitValue({
-                          href: '/',
-                          title: linkTitle || t('linkPicker.homepage'),
-                        })
-                        closePicker()
-                      }}
-                      type="button"
-                    >
-                      <span className="flex size-8 items-center justify-center rounded-md border bg-background">
-                        <Home className="size-4" />
-                      </span>
-                      <span className="flex-1 font-medium">{t('linkPicker.homepage')}</span>
-                    </button>
-                    <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">
-                      {t('linkPicker.routeTypes')}
-                    </p>
-                    {routesError || contentTypesError ? (
-                      <p className="px-2 py-4 text-center text-sm text-destructive">
-                        {t('linkPicker.loadError')}
-                      </p>
-                    ) : routesPending || contentTypesPending ? (
-                      <div className="flex items-center justify-center gap-2 px-2 py-4 text-sm text-muted-foreground">
-                        <LoaderCircle className="size-4 animate-spin" />
-                        {t('common.loading')}
-                      </div>
-                    ) : routes.length === 0 ? (
-                      <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-                        {t('linkPicker.noRoutes')}
-                      </p>
-                    ) : (
-                      routes.map((route) => {
-                        const contentType = contentTypesByName.get(route.contentType)
-                        const RouteIcon = resolveLucideIcon(contentType?.menu?.icon) ?? FileText
-                        return (
-                          <button
-                            className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                            key={route._id}
-                            onClick={() => setActiveRouteId(route._id)}
-                            type="button"
-                          >
-                            <span className="flex size-8 items-center justify-center rounded-md border bg-background">
-                              <RouteIcon className="size-4" />
-                            </span>
-                            <span className="min-w-0 flex-1 truncate font-medium">
-                              {getRouteTitle(route)}
-                            </span>
-                            <ChevronRight className="size-4 text-muted-foreground" />
-                          </button>
-                        )
-                      })
-                    )}
-                  </div>
-                </div>
-              )}
-            </PopoverContent>
-          </Popover>
-          {selectedPageIsNotPublished ? (
-            <p className="text-sm text-destructive">{t('linkPicker.publishedRequired')}</p>
-          ) : null}
-        </div>
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+        {selectedPageIsNotPublished ? (
+          <p className="text-sm text-destructive">{t('linkPicker.publishedRequired')}</p>
+        ) : null}
       </div>
     </FieldWrapper>
   )

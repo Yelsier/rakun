@@ -15,7 +15,7 @@ import {
   ServiceCategory,
   ServiceGrid,
 } from './src/rakun'
-import { seedPreviewTemplate } from './seed-template'
+import { seedPreviewLayout } from './seed-layout'
 
 const existing = (contentType: string, document: Document) => ({
   type: 'existing',
@@ -324,7 +324,7 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
     { upsert: true }
   )
 
-  await seedPreviewTemplate(db)
+  await seedPreviewLayout(db)
   const route = await db.collection('Route').findOne({ contentType: Page.name, field: 'slug' })
   if (!route) throw new Error('Failed to find the configured page route')
   for (const page of seededPages) {

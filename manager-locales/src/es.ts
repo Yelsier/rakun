@@ -184,6 +184,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.layoutSource': 'Layout',
   'contentEdit.contentSourceAbbreviation': 'C',
   'contentEdit.templateSourceAbbreviation': 'T',
+  'contentEdit.layoutSourceAbbreviation': 'L',
   'contentEdit.moduleTreeLabel': '{title} {source}',
   'contentEdit.addTemplateModule': 'Añadir módulo de plantilla',
   'modules.sharedTemplateDescription':
@@ -198,6 +199,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.removeTemplateModuleDescription':
     '¿Eliminar este módulo de la plantilla compartida? Guardar la plantilla afecta a todas las páginas que la utilizan. Los documentos compartidos referenciados se conservan.',
   'contentEdit.backToModule': 'Volver al módulo seleccionado',
+  'contentEdit.backToLayout': 'Volver a la selección del layout',
   'contentEdit.sharedLayoutWarning':
     'Documento compartido. Guardar este módulo afecta a todas las páginas que lo utilizan. Guardar la página no guarda este documento.',
   'contentEdit.sharedLayoutSaved': 'Módulo compartido guardado',

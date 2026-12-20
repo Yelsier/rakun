@@ -62,7 +62,7 @@
     "preview:mail:send": "bun run --filter @rakun-kit/preview mail:send-test",
     "preview:bun": "bun run --elide-lines=0 --filter @rakun-kit/preview-bun dev",
     "preview:bun:seed": "bun run --filter @rakun-kit/preview-bun seed",
-    "preview:bun:seed-template": "bun run --filter @rakun-kit/preview-bun seed:template",
+    "preview:bun:seed-layout": "bun run --filter @rakun-kit/preview-bun seed:layout",
     "preview:next": "bun run --elide-lines=0 --filter @rakun-kit/preview-next dev",
     "preview:next:mail": "bun run --filter @rakun-kit/preview-next mail:preview",
     "preview:next:mail:check": "bun run --filter @rakun-kit/preview-next mail:check",

@@ -233,6 +233,7 @@ export const managerMessages = {
   'contentEdit.layoutSource': { defaultMessage: 'Layout' },
   'contentEdit.contentSourceAbbreviation': { defaultMessage: 'C' },
   'contentEdit.templateSourceAbbreviation': { defaultMessage: 'T' },
+  'contentEdit.layoutSourceAbbreviation': { defaultMessage: 'L' },
   'contentEdit.moduleTreeLabel': {
     defaultMessage: '{title} {source}',
     params: { title: 'string', source: 'string' },
@@ -255,6 +256,7 @@ export const managerMessages = {
       'Remove this shared template module? Saving the template affects every page that uses it. Referenced shared documents are kept.',
   },
   'contentEdit.backToModule': { defaultMessage: 'Back to selected module' },
+  'contentEdit.backToLayout': { defaultMessage: 'Back to layout selection' },
   'contentEdit.sharedLayoutWarning': {
     defaultMessage:
       'Shared document. Saving this module affects every page that uses it. Page Save does not save this document.',

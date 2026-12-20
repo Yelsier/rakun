@@ -171,7 +171,10 @@ existing page Save still saves page and template changes. Info, SEO, Variants an
 History open in the inspector; existing `tab` links remain supported.
 
 Layout slots retain route-default/entry-override selection. Their selected shared
-document can be edited in the inspector with its own Save and Discard controls;
+document opens only through **Edit selected module**, replacing the slot selector
+with an editor that fills the inspector. The back arrow at the left of the
+inspector heading restores the selector while retaining the shared draft.
+The editor has its own Save and Discard controls;
 page Save does not save it. Referenced shared content modules use the same
 independent editor and save scope. Saved shared changes refresh the preview. Each shared
 document has an isolated collaborative field scope and retains its draft when

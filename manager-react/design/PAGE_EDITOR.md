@@ -48,6 +48,12 @@ preserve the iframe when changing the surrounding workspace.
 Keep page/template save behavior and independent shared-document save scopes
 explicit. Reuse the existing collaboration and permission contracts. Local
 selection, panel and viewport state do not create persistent business events.
+Route layout selection and shared-document editing are separate inspector views.
+Open the shared editor explicitly and retain its mounted form and draft when
+returning to slot selection or switching inspector sections.
+Inspector back navigation uses one control to the left of the heading, for both
+nested items and shared layout editors. The current view determines its parent;
+do not repeat back actions inside the form.
 
 Preview integration should tolerate optional host capabilities. Inspect the
 adapter's supported contract before changing bridge messages or selection rules.

@@ -26,7 +26,6 @@ import type { VisualModuleGroup, VisualModuleItem } from '../_context/visual-edi
 import type { EditPageTab } from '../edit.types'
 import { useEditErrorStore } from '@/hooks/app-store'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translateLayoutModuleLabel, useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -39,16 +38,28 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 
-const ModuleSourceBadge = ({ template, onSelect }: { template: boolean; onSelect: () => void }) => {
+const ModuleSourceBadge = ({
+  source,
+  onSelect,
+}: {
+  source: 'content' | 'template' | 'layout'
+  onSelect: () => void
+}) => {
   const t = useTranslations()
-  const label = t(template ? 'contentEdit.tabTemplate' : 'contentEdit.tabContent')
+  const label = t(
+    source === 'layout'
+      ? 'contentEdit.layoutSource'
+      : source === 'template'
+        ? 'contentEdit.tabTemplate'
+        : 'contentEdit.tabContent'
+  )
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
           aria-label={label}
-          data-rakun-module-source={template ? 'template' : 'content'}
+          data-rakun-module-source={source}
           onClick={onSelect}
           className="manager-field-action ml-2 mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -56,15 +67,19 @@ const ModuleSourceBadge = ({ template, onSelect }: { template: boolean; onSelect
             aria-hidden
             className={cn(
               'inline-flex size-5 items-center justify-center rounded border text-[10px] font-semibold',
-              template
+              source === 'template'
                 ? 'border-[var(--manager-source-template-border)] bg-[var(--manager-source-template-background)] text-[var(--manager-source-template-foreground)]'
-                : 'border-[var(--manager-source-content-border)] bg-[var(--manager-source-content-background)] text-[var(--manager-source-content-foreground)]'
+                : source === 'content'
+                  ? 'border-[var(--manager-source-content-border)] bg-[var(--manager-source-content-background)] text-[var(--manager-source-content-foreground)]'
+                  : 'border-border bg-background text-muted-foreground'
             )}
           >
             {t(
-              template
-                ? 'contentEdit.templateSourceAbbreviation'
-                : 'contentEdit.contentSourceAbbreviation'
+              source === 'layout'
+                ? 'contentEdit.layoutSourceAbbreviation'
+                : source === 'template'
+                  ? 'contentEdit.templateSourceAbbreviation'
+                  : 'contentEdit.contentSourceAbbreviation'
             )}
           </span>
         </button>
@@ -327,7 +342,7 @@ export const PageStructure = () => {
                 ) : null}
               </button>
               <ModuleSourceBadge
-                template={Boolean(isTemplate)}
+                source={isTemplate ? 'template' : 'content'}
                 onSelect={() => surface.select(item.id)}
               />
             </div>
@@ -427,27 +442,42 @@ export const PageStructure = () => {
   const renderLayouts = (before: boolean) =>
     layouts
       .filter((module) => module.order < contentOrder === before)
-      .map((module) => (
-        <li key={module._id}>
-          <Button
-            type="button"
-            variant={page.activeTab === `layout:${module._id}` ? 'secondary' : 'ghost'}
-            className="w-full min-w-0 justify-start px-2"
-            onClick={() => {
-              openPanel(`layout:${module._id}`)
-              page.previewState.focusModule({ layoutKey: module.key })
-            }}
-          >
-            <LayoutPanelTop className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-left">
-              {translateLayoutModuleLabel(t, module.key, module.contentType)}
-            </span>
-            <Badge variant="secondary" className="px-1 text-[10px]">
-              {t('contentEdit.layoutSource')}
-            </Badge>
-          </Button>
-        </li>
-      ))
+      .map((module) => {
+        const selected = page.activeTab === `layout:${module._id}`
+        const label = translateLayoutModuleLabel(t, module.key, module.contentType)
+        const select = () => {
+          openPanel(`layout:${module._id}`)
+          page.previewState.focusModule({ layoutKey: module.key })
+        }
+        return (
+          <li key={module._id}>
+            <div
+              data-rakun-page-structure-row={`layout:${module._id}`}
+              className={cn(
+                'group/row relative flex min-w-0 items-center rounded-md border border-transparent text-sm',
+                selected && 'border-primary/20 bg-primary/10 text-primary'
+              )}
+            >
+              <button
+                type="button"
+                className="manager-field-action flex min-w-0 flex-1 items-center gap-2 rounded py-2 pl-2 text-left focus-visible:ring-2 focus-visible:ring-ring"
+                aria-current={selected ? 'true' : undefined}
+                aria-label={t('contentEdit.moduleTreeLabel', {
+                  title: label,
+                  source: t('contentEdit.layoutSource'),
+                })}
+                onClick={select}
+              >
+                <LayoutPanelTop className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate" title={label}>
+                  {label}
+                </span>
+              </button>
+              <ModuleSourceBadge source="layout" onSelect={select} />
+            </div>
+          </li>
+        )
+      })
   return (
     <nav
       className="flex h-full min-h-0 flex-col"

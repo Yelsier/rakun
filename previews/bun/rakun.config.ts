@@ -7,6 +7,8 @@ import {
   Carousel,
   CarouselSlide,
   Counter,
+  Footer,
+  Header,
   Hero,
   LinkSection,
   Page,
@@ -15,32 +17,11 @@ import {
   Service,
   ServiceCategory,
   ServiceGrid,
-  TemplateSection,
   previewManagerLanguages,
 } from './src/rakun'
 
 export const bootstrap: RakunBootstrapOptions = {
   literals: {
-    'previewBun.brand': {
-      defaultMessage: 'Forma Studio',
-      description: 'Demo studio name',
-      usedBy: ['TemplateSection'],
-    },
-    'previewBun.servicesLink': {
-      defaultMessage: 'Services',
-      description: 'Services navigation link',
-      usedBy: ['TemplateSection'],
-    },
-    'previewBun.aboutLink': {
-      defaultMessage: 'Studio',
-      description: 'Studio navigation link',
-      usedBy: ['TemplateSection'],
-    },
-    'previewBun.contactLink': {
-      defaultMessage: 'Let’s talk',
-      description: 'Contact navigation link',
-      usedBy: ['TemplateSection'],
-    },
     'previewBun.carouselRole': {
       defaultMessage: 'carousel',
       description: 'Accessible carousel role description',
@@ -56,16 +37,6 @@ export const bootstrap: RakunBootstrapOptions = {
       description: 'Next carousel slide button',
       usedBy: ['Carousel'],
     },
-    'previewBun.templateFooterTitle': {
-      description: 'Heading of the shared Bun preview template footer',
-      defaultMessage: 'Good things start with a conversation.',
-      usedBy: ['TemplateSection'],
-    },
-    'previewBun.templateFooterBody': {
-      description: 'Studio description in the shared footer',
-      defaultMessage: 'Design, development and a little clarity. Working everywhere, from Madrid.',
-      usedBy: ['TemplateSection'],
-    },
     'previewBun.counterLabel': {
       defaultMessage: 'Interactive island',
       description: 'Label shown beside the Bun preview client counter',
@@ -76,15 +47,10 @@ export const bootstrap: RakunBootstrapOptions = {
       description: 'Link from the Bun preview page to its home route',
       usedBy: ['NotFound'],
     },
-    'previewBun.managerLink': {
-      defaultMessage: 'Manager',
-      description: 'Link from the Bun preview page to the Rakun manager',
-      usedBy: ['TemplateSection'],
-    },
     'previewBun.navigationLabel': {
       defaultMessage: 'Main navigation',
       description: 'Accessible label for the Bun preview route links',
-      usedBy: ['TemplateSection'],
+      usedBy: ['Header'],
     },
     'previewBun.notFoundTitle': {
       defaultMessage: 'Page not found',
@@ -100,7 +66,8 @@ export const bootstrap: RakunBootstrapOptions = {
     Counter,
     LinkSection,
     RichSection,
-    TemplateSection,
+    Header,
+    Footer,
     Hero,
     ServiceCategory,
     Service,
@@ -121,7 +88,11 @@ export const bootstrap: RakunBootstrapOptions = {
       hasPage: true,
       dynamic: false,
       defaultBasePath: '',
-      layout: [{ type: 'content' }],
+      layout: [
+        { type: 'module', key: 'header', contentType: Header.name },
+        { type: 'content' },
+        { type: 'module', key: 'footer', contentType: Footer.name },
+      ],
     },
   ],
   mongo: {
