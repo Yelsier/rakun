@@ -372,6 +372,10 @@ editor on the same published document or draft sees that shared working state;
 an editor on a different draft uses a different room. Leaving and reopening the
 screen reloads the working state from the collaboration backend.
 
+Opening or mounting a field initializes its local conditional state without
+publishing UI defaults as shared edits. Only subsequent field state changes
+are sent to the collaborative document.
+
 The edit header shows one presence avatar per open browser tab, including
 multiple tabs owned by the same user. It keeps two avatars visible and collapses
 additional viewers into a `+N` badge; hovering or focusing the group lists every

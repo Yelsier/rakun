@@ -54,9 +54,13 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
       return
     }
 
+    const initialNotification = !hasNotifiedRef.current
     hasNotifiedRef.current = true
     lastNotifiedStateRef.current = nextState
     conditionFieldDispatch.onFieldStateChange(id, nextState)
+    // Field controls normalize missing values on mount. Seed conditional state
+    // without treating those UI defaults as edits to the shared document.
+    if (initialNotification) return
     publishCollaborativeField(id, nextState)
     window.dispatchEvent(new CustomEvent('rakun-manager:field-change', { detail: id }))
   })
