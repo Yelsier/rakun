@@ -59,7 +59,6 @@ export const ModulePicker = z
     title: z.string().optional(),
     description: z.string().optional(),
     category: z.string().optional(),
-    icon: z.string().optional(),
     preview: z.string().optional(),
     keywords: z.array(z.string()).optional(),
   })

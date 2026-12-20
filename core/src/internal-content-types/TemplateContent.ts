@@ -7,7 +7,6 @@ export const TemplateContent = new ContentType({
   modulePicker: {
     title: "contentEdit.templateContent",
     description: "contentEdit.templateContentDescription",
-    icon: "BetweenHorizontalStart",
   },
 }).hideFromManager();
 

@@ -41,6 +41,15 @@ Rakun backend. Keep route definitions in the backend bootstrap; configure
 `previews/express`, `previews/bun`, and `previews/next` are private example applications in the Rakun
 repository, not installable packages, so they do not have installed manuals.
 
+## Module picker metadata
+
+Content types used as iterator modules can configure `modulePicker` with
+`title`, `description`, `category`, `preview` (an image URL), and `keywords`.
+The manager identifies modules through text and previews, without module icons.
+Remove `modulePicker.icon` from existing definitions; it is no longer supported.
+`menu.icon` remains available for content-type navigation and is not used as a
+module icon.
+
 ## Typical architecture
 
 1. Define literals, content types, routes and any custom operations in

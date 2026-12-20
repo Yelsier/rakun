@@ -1,6 +1,6 @@
 'use client'
 
-import { Box, GripVertical, Plus, Trash } from 'lucide-react'
+import { GripVertical, Plus, Trash } from 'lucide-react'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { EncodedRelationField } from '@rakun-kit/core/client'
 
@@ -168,7 +168,6 @@ const GenericSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) =
   })
   const typeTitle = t(display.title)
   const addLabel = `${t('common.add')} ${typeTitle}`
-  const ModuleIcon = display.icon ?? Box
   const canAdd = props.maxItems === undefined || value.length < props.maxItems
   const visualItems: VisualModuleItem[] = value.map((item, index) => ({
     id: `${id}.${item.uid}`,
@@ -263,10 +262,7 @@ const GenericSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) =
                   <React.Fragment key={item.uid}>
                     {visual ? (
                       <VisualModule id={entry.id}>
-                        <VisualModuleHeaderSlot id={entry.id} slot="icon">
-                          <ModuleIcon className="size-4 text-muted-foreground" aria-hidden />
-                        </VisualModuleHeaderSlot>
-                        <VisualModuleHeaderSlot id={entry.id} slot="actions">
+                        <VisualModuleHeaderSlot id={entry.id}>
                           <Button
                             size="icon"
                             variant="ghost"

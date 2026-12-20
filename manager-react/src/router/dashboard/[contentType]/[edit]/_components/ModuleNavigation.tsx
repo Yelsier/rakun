@@ -2,7 +2,7 @@
 
 import { getScrollBehavior } from '@/lib/motion'
 
-import { Box, ChevronRight, GripVertical, ListTree } from 'lucide-react'
+import { ChevronRight, GripVertical, ListTree } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -428,7 +428,6 @@ const ModuleNavRowControls = memo(function ModuleNavRowControls({
           className="inline-flex h-6 min-w-0 flex-1 items-center justify-start gap-1.5 rounded-md px-1.5 text-xs font-normal hover:bg-transparent"
           onClick={() => onSelectUid(uid)}
         >
-          <Box className="size-3 shrink-0 text-muted-foreground" />
           <span className="truncate">{title}</span>
         </button>
       </>
@@ -444,7 +443,6 @@ const ModuleNavRowControls = memo(function ModuleNavRowControls({
       )}
       onClick={() => onSelectUid(uid)}
     >
-      <Box className="size-3 shrink-0 opacity-70" />
       <span className="truncate">{title}</span>
     </button>
   )

@@ -3,8 +3,6 @@ import { dirname, resolve } from 'node:path'
 
 import { getRakunBootstrapOptions } from '@rakun-kit/core'
 
-const BUILT_IN_DYNAMIC_LUCIDE_ICONS = ['BetweenHorizontalStart', 'Braces'] as const
-
 const toImportSpecifier = (path: string): string => resolve(path).replace(/\\/g, '/')
 
 export const getManagerDistDirectory = (rootDir: string): string => {
@@ -38,13 +36,8 @@ export const writeManagerIconRegistry = async (
     ...Object.values(bootstrap?.internalContentTypes ?? {}),
   ]
   const requestedNames = new Set(
-    [
-      ...BUILT_IN_DYNAMIC_LUCIDE_ICONS,
-      ...contentTypes.flatMap((contentType) => [
-        contentType.menu?.icon,
-        contentType.modulePicker?.icon,
-      ]),
-    ]
+    contentTypes
+      .map((contentType) => contentType.menu?.icon)
       .filter((name): name is string => typeof name === 'string')
       .map(normalizeLucideIconName)
   )

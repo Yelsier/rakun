@@ -39,8 +39,6 @@ type InspectorBack = {
 const SurfaceContext = createContext<{
   host: HTMLDivElement | null
   setHost: (element: HTMLDivElement | null) => void
-  iconHost: HTMLDivElement | null
-  setIconHost: (element: HTMLDivElement | null) => void
   actionsHost: HTMLDivElement | null
   setActionsHost: (element: HTMLDivElement | null) => void
   mobileView: 'structure' | 'preview' | 'edit'
@@ -85,7 +83,6 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
     registry.getSnapshot
   )
   const [host, setHost] = useState<HTMLDivElement | null>(null)
-  const [iconHost, setIconHost] = useState<HTMLDivElement | null>(null)
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const [mobileView, setMobileView] = useState<'structure' | 'preview' | 'edit'>('preview')
   const [inspectorBack, setInspectorBack] = useState<InspectorBack | null>(null)
@@ -237,8 +234,6 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
     () => ({
       host,
       setHost,
-      iconHost,
-      setIconHost,
       actionsHost,
       setActionsHost,
       mobileView,
@@ -248,7 +243,7 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
       inspectorBack,
       setInspectorBack,
     }),
-    [host, iconHost, actionsHost, mobileView, select, template.state?.canUpdate, inspectorBack]
+    [host, actionsHost, mobileView, select, template.state?.canUpdate, inspectorBack]
   )
   return (
     <RegistryContext.Provider value={canPreview ? registry : null}>
@@ -259,14 +254,12 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
   )
 }
 
-/** Module icons/actions share the inspector heading while retaining their field owner. */
+/** Module actions share the inspector heading while retaining their field owner. */
 export const VisualModuleHeaderSlot = ({
   id,
-  slot,
   children,
 }: PropsWithChildren<{
   id: string
-  slot: 'icon' | 'actions'
 }>) => {
   const registry = useVisualRegistry()
   const surface = useVisualSurface()
@@ -279,7 +272,7 @@ export const VisualModuleHeaderSlot = ({
   )
   if (!registry) return <>{children}</>
   const selected = resolveVisualModule(snapshot.groups, snapshot.selectedId)
-  const host = slot === 'icon' ? surface?.iconHost : surface?.actionsHost
+  const host = surface?.actionsHost
   if (!host || selected?.item.id !== id || activeTab !== selected.group.source) return null
   return createPortal(
     <div inert={scope.source === 'template' && !template.state?.canUpdate}>{children}</div>,

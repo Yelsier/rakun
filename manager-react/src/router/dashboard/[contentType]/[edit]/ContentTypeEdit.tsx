@@ -23,6 +23,7 @@ import RelationField from './_fields/RelationField'
 import StringField from './_fields/StringField'
 import SelectField from './_fields/Select'
 import { FieldValue } from './_fields/shared'
+import { FieldTypeIcon } from './_fields/shared/FieldTypeIcon'
 import { evaluateFieldCondition } from './_fields/shared/condition'
 import {
   ConditionFieldStateProvider,
@@ -119,11 +120,13 @@ const FieldHelp = ({ help }: { help?: string }) => {
 }
 
 const FieldLabel = ({
+  field,
   fieldName,
   labelId,
   isRequired,
   className,
 }: {
+  field: EncodedFieldUnknown
   fieldName: string
   labelId?: string
   isRequired?: boolean
@@ -139,6 +142,7 @@ const FieldLabel = ({
         className
       )}
     >
+      <FieldTypeIcon field={field} />
       <span className="truncate">{label}</span>
       {isRequired ? (
         <span
@@ -581,6 +585,7 @@ const ContentTypeEdit = forwardRef<
                                 </span>
                               </Button>
                               <FieldLabel
+                                field={fieldValue}
                                 fieldName={fieldName}
                                 labelId={fieldLabelId}
                                 isRequired={fieldValue.isRequired}
@@ -619,6 +624,7 @@ const ContentTypeEdit = forwardRef<
                   <div className="mb-2 space-y-1">
                     <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-normal">
                       <FieldLabel
+                        field={fieldValue}
                         fieldName={fieldName}
                         labelId={fieldLabelId}
                         isRequired={fieldValue.isRequired}

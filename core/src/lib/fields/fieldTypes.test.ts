@@ -631,7 +631,6 @@ describe('field type inference', () => {
         title: 'Hero section',
         description: 'Large intro block with heading, copy, and CTA.',
         category: 'Marketing',
-        icon: 'PanelTop',
         preview: '/images/modules/hero.webp',
         keywords: ['banner', 'cover'],
       },
@@ -650,7 +649,6 @@ describe('field type inference', () => {
       title: 'Hero section',
       description: 'Large intro block with heading, copy, and CTA.',
       category: 'Marketing',
-      icon: 'PanelTop',
       preview: '/images/modules/hero.webp',
       keywords: ['banner', 'cover'],
     })

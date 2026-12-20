@@ -54,7 +54,6 @@ export const UseCaseContent = new ContentType({
   modulePicker: {
     title: 'preview.modules.useCaseContent.title',
     description: 'preview.modules.useCaseContent.description',
-    icon: 'FileText',
   },
   fields: {
     eyebrow: f.string().optional(),
@@ -68,7 +67,6 @@ export const UseCaseHero = new ContentType({
   modulePicker: {
     title: 'preview.modules.useCaseHero.title',
     description: 'preview.modules.useCaseHero.description',
-    icon: 'Sparkles',
   },
   fields: {
     eyebrow: f.string().optional(),
@@ -82,7 +80,6 @@ export const UseCaseLayoutWithInfo = new ContentType({
   modulePicker: {
     title: 'preview.modules.useCaseLayoutWithInfo.title',
     description: 'preview.modules.useCaseLayoutWithInfo.description',
-    icon: 'PanelRight',
   },
   fields: {
     asideEyebrow: f.string().optional(),
@@ -99,7 +96,6 @@ export const UseCaseNewsletter = new ContentType({
   modulePicker: {
     title: 'preview.modules.useCaseNewsletter.title',
     description: 'preview.modules.useCaseNewsletter.description',
-    icon: 'Mail',
   },
   fields: {
     eyebrow: f.string().optional(),

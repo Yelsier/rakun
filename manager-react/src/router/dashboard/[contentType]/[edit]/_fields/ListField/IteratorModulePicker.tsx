@@ -11,8 +11,7 @@ import type {
 } from '@rakun-kit/core/client'
 import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
 import { useQueries } from '@tanstack/react-query'
-import { Box, Pencil, Plus, Trash2, X } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -41,7 +40,6 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { decodeCamelCase } from '@/helpers/decodeCamelCase'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
-import { resolveLucideIcon } from '@/helpers/resolve-lucide-icon'
 import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
 import { ManagerLink } from '@/link'
 import { getEncodedContentPermissions } from '@/state/permissions'
@@ -57,7 +55,6 @@ type IteratorModuleDisplay = {
   contentTypeName?: string
   description?: string
   fieldName: string
-  icon?: LucideIcon
   keywords: string[]
   labelField: string
   preview?: string
@@ -80,7 +77,6 @@ type ExistingIteratorModule = {
   category: string
   contentTypeName: string
   fieldName: string
-  icon?: LucideIcon
   id: string
   keywords: string[]
   moduleTitle: string
@@ -99,7 +95,6 @@ type ModulePickerMetadata = {
   title?: string
   description?: string
   category?: string
-  icon?: string
   preview?: string
   keywords?: string[]
 }
@@ -157,7 +152,6 @@ export const getIteratorModuleDisplay = (entry: EncodedListFieldItem): IteratorM
   const category =
     cleanText(modulePicker?.category) ?? cleanText(contentType?.menu?.category) ?? FALLBACK_CATEGORY
   const description = cleanText(modulePicker?.description)
-  const icon = resolveLucideIcon(modulePicker?.icon ?? contentType?.menu?.icon)
   const preview = cleanText(modulePicker?.preview)
   const props = getModuleProps(contentType)
   const labelField = contentType?.listFields?.[0] ?? '_id'
@@ -179,7 +173,6 @@ export const getIteratorModuleDisplay = (entry: EncodedListFieldItem): IteratorM
     contentTypeName: contentType?.name,
     description,
     fieldName: entry.name,
-    icon,
     keywords,
     labelField,
     preview,
@@ -198,16 +191,6 @@ const sortModules = (a: IteratorModuleDisplay, b: IteratorModuleDisplay) =>
   a.title.localeCompare(b.title) ||
   a.technicalName.localeCompare(b.technicalName)
 
-const ModuleIcon = ({ icon: Icon }: { icon?: LucideIcon }) => {
-  const ResolvedIcon = Icon ?? Box
-
-  return (
-    <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
-      <ResolvedIcon className="size-5" />
-    </div>
-  )
-}
-
 const ModulePreviewImage = ({ src }: { src?: string }) => {
   const [failed, setFailed] = useState(false)
 
@@ -222,9 +205,7 @@ const ModulePreviewImage = ({ src }: { src?: string }) => {
           className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           onError={() => setFailed(true)}
         />
-      ) : (
-        <Box aria-hidden="true" className="size-10 text-muted-foreground/50" />
-      )}
+      ) : null}
     </div>
   )
 }
@@ -401,7 +382,6 @@ export const IteratorModulePickerDialog = ({
             category: option.category,
             contentTypeName: option.contentTypeName,
             fieldName: option.fieldName,
-            icon: option.icon,
             id: item._id,
             keywords: uniqueText([
               title,
@@ -608,7 +588,6 @@ export const IteratorModulePickerDialog = ({
                             <ModulePreviewImage src={module.preview} />
                             <div className="grid w-full min-w-0 gap-3 p-4">
                               <div className="flex min-w-0 items-start gap-3">
-                                <ModuleIcon icon={module.icon} />
                                 <div className="grid min-w-0 gap-1">
                                   <span className="wrap-break-word text-sm font-medium leading-5">
                                     {module.title}
@@ -681,7 +660,6 @@ export const IteratorModulePickerDialog = ({
                         <ModulePreviewImage src={option.preview} />
                         <div className="grid w-full min-w-0 gap-3 p-4">
                           <div className="flex min-w-0 items-start gap-3">
-                            <ModuleIcon icon={option.icon} />
                             <div className="grid min-w-0 gap-1">
                               <span className="wrap-break-word text-sm font-medium leading-5">
                                 {t(option.title)}

@@ -3,7 +3,6 @@
 import { getScrollBehavior } from '@/lib/motion'
 
 import {
-  Box,
   ChevronsUpDown,
   Eye,
   GripVertical,
@@ -968,7 +967,6 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                   : false
                 const moduleId = getModuleId(item)
                 const moduleDisplay = getIteratorModuleDisplay(fieldConfig)
-                const ModuleIcon = moduleDisplay.icon ?? Box
                 const typeTitle = t(moduleDisplay.title)
                 const liveValue =
                   (refs.current[item.uid]?.getState() as FieldValue | undefined) ?? item.value
@@ -1094,12 +1092,6 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                                         <GripVertical className="h-4 w-4" />
                                       </Button>
                                     </SortableItemHandle>
-                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`} slot="icon">
-                                      <ModuleIcon
-                                        aria-hidden
-                                        className="size-4 shrink-0 text-muted-foreground"
-                                      />
-                                    </VisualModuleHeaderSlot>
                                     <div className="min-w-0 flex-1">
                                       <span
                                         className="block truncate"
@@ -1126,7 +1118,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                                         </div>
                                       </Button>
                                     ) : null}
-                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`} slot="actions">
+                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`}>
                                       <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                           <Button

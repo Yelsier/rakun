@@ -369,7 +369,6 @@ const Hero = new ContentType({
     title: 'Hero section',
     description: 'Large introduction with heading, copy, and CTA.',
     category: 'Marketing',
-    icon: 'PanelTop',
     preview: '/images/modules/hero.webp',
     keywords: ['banner', 'cover'],
   },
@@ -381,6 +380,10 @@ const Hero = new ContentType({
 
 When `preview` is omitted or cannot be loaded, the picker displays a neutral
 placeholder so module cards keep a consistent height.
+
+Modules are identified by their title, description, and preview, without icons.
+`modulePicker.icon` is no longer supported; remove it from existing definitions.
+`menu.icon` remains available for content-type navigation in the manager.
 
 Use field `.help(text)` for longer, optional guidance. The manager places a help
 icon beside that field and opens the text on demand, including inside iterator

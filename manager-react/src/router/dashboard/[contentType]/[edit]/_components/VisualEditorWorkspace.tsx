@@ -257,12 +257,6 @@ export const VisualEditorWorkspace = () => {
                 <ArrowLeft />
               </Button>
             ) : null}
-            <div
-              ref={surface.setIconHost}
-              hidden={!modulePanel}
-              className="shrink-0 empty:hidden"
-              data-rakun-visual-module-icon
-            />
             <div className="min-w-0 flex-1 py-1">
               <h2 className="truncate text-sm font-semibold" title={title}>
                 {title}

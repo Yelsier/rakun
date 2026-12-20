@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  Box,
   ChevronDown,
   CircleAlert,
   ChevronRight,
@@ -321,11 +320,6 @@ export const PageStructure = () => {
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+F10"
                 onClick={() => surface.select(item.id)}
               >
-                {isTemplate ? (
-                  <LayoutTemplate className="size-4 shrink-0" />
-                ) : (
-                  <Box className="size-4 shrink-0" />
-                )}
                 <span className="min-w-0 flex-1" title={item.title}>
                   <span className="block truncate">{item.title}</span>
                   {item.typeTitle && item.typeTitle !== item.title ? (

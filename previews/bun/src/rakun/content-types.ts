@@ -73,7 +73,6 @@ export const Hero = new ContentType({
   modulePicker: {
     title: 'previewBun.modules.hero.title',
     description: 'previewBun.modules.hero.description',
-    icon: 'PanelTop',
   },
   fields: {
     eyebrow: f.string().optional(),
@@ -127,7 +126,6 @@ export const ServiceGrid = new ContentType({
   modulePicker: {
     title: 'previewBun.modules.serviceGrid.title',
     description: 'previewBun.modules.serviceGrid.description',
-    icon: 'LayoutGrid',
   },
   fields: {
     title: f.string(),
@@ -153,7 +151,6 @@ export const Carousel = new ContentType({
   modulePicker: {
     title: 'previewBun.modules.carousel.title',
     description: 'previewBun.modules.carousel.description',
-    icon: 'GalleryHorizontalEnd',
   },
   fields: {
     title: f.string(),

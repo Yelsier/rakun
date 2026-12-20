@@ -32,9 +32,11 @@ Import the stylesheet exactly once. `ManagerBrowserApp` owns browser-history
 navigation. Use `ManagerRuntimeApp` when the host supplies navigation.
 
 Built-in screens are split by manager route and loaded on first visit. Lucide
-names configured for content-type and module-picker icons remain unrestricted;
-the manager accepts kebab-case or PascalCase names and loads the selected icon
-on demand.
+names configured for content-type navigation icons remain unrestricted; the
+manager accepts kebab-case or PascalCase names and loads the selected icon
+on demand. Modules use text and previews without configurable icons; field labels
+automatically show a discreet icon for their field type. Remove `modulePicker.icon`
+from content-type definitions.
 
 ## Built-in screen presentation
 

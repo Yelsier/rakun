@@ -29,10 +29,12 @@ export function ManagerPage() {
 `ManagerRuntimeApp` when you need to provide custom navigation.
 
 Built-in screens are split by manager route and loaded on first visit. Lucide
-names configured for content-type and module-picker icons remain unrestricted;
-the manager accepts kebab-case or PascalCase names and loads the selected icon
-on demand. Hosts can use `preloadManagerPath` when their router wants to
-prefetch a built-in route chunk.
+names configured for content-type navigation icons remain unrestricted; the
+manager accepts kebab-case or PascalCase names and loads the selected icon
+on demand. Modules use text and previews without configurable icons; field labels
+automatically show a discreet icon for their field type. Remove `modulePicker.icon`
+from content-type definitions. Hosts can use `preloadManagerPath` when their
+router wants to prefetch a built-in route chunk.
 
 ## Realtime synchronization
 

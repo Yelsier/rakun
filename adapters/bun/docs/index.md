@@ -255,7 +255,9 @@ is always retained.
 
 The manager is bundled from `@rakun-kit/manager-react` and mounted at
 `/manager` unless disabled with `manager: false`. It uses the configured API
-base path. Its browser graph is independent from the public web graph, so
+base path. Dynamic Lucide icons are bundled from content-type `menu.icon`
+configuration for navigation. Modules do not accept `modulePicker.icon`.
+Its browser graph is independent from the public web graph, so
 manager code is never shared with or downloaded by a web page. The API handler
 exposes core operation definitions, preserves auth cookies and origin checks,
 records all operation errors through core, serves the configured binary media
