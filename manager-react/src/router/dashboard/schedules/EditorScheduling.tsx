@@ -187,34 +187,40 @@ export function EditorScheduling({ disabled = false }: { disabled?: boolean }) {
                 {schedules.map((schedule) => {
                   const at = scheduleDate(schedule)
                   return (
-                    <li
-                      key={schedule.id}
-                      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm"
-                    >
-                      <span className="font-medium">
-                        {schedule.type === 'rakun.content.publish'
-                          ? t('schedules.editorPublish')
-                          : t('schedules.editorWithdraw')}
-                      </span>
-                      {at ? (
-                        <time dateTime={at}>{formatInstant(at, schedule.timezone)}</time>
-                      ) : null}
-                      <span className="text-xs text-muted-foreground">{schedule.timezone}</span>
-                      {'cron' in schedule.trigger ? (
-                        <span className="font-mono text-xs">{schedule.trigger.cron}</span>
-                      ) : null}
-                      {schedule.target?.languageCodes?.length ? (
-                        <span className="text-xs text-muted-foreground">
-                          {schedule.target.languageCodes.join(', ')}
-                        </span>
-                      ) : null}
-                      <Badge variant="outline">{t(stateKeys[schedule.state])}</Badge>
-                      <div className="ml-auto">
-                        <DetailsButton
-                          label={t('schedules.details')}
-                          onClick={() => setSelectedId(schedule.id)}
-                        />
+                    <li key={schedule.id} className="flex min-w-0 items-center gap-3 py-1 text-sm">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">
+                            {schedule.type === 'rakun.content.publish'
+                              ? t('schedules.editorPublish')
+                              : t('schedules.editorWithdraw')}
+                          </span>
+                          <Badge variant="outline">{t(stateKeys[schedule.state])}</Badge>
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          {at ? (
+                            <time
+                              dateTime={at}
+                              className="whitespace-nowrap text-sm text-foreground"
+                            >
+                              {formatInstant(at, schedule.timezone)}
+                            </time>
+                          ) : null}
+                          <span className="break-words">{schedule.timezone}</span>
+                          {'cron' in schedule.trigger ? (
+                            <span className="font-mono">{schedule.trigger.cron}</span>
+                          ) : null}
+                          {schedule.target?.languageCodes?.length ? (
+                            <span className="break-words">
+                              {schedule.target.languageCodes.join(', ')}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
+                      <DetailsButton
+                        label={t('schedules.details')}
+                        onClick={() => setSelectedId(schedule.id)}
+                      />
                     </li>
                   )
                 })}

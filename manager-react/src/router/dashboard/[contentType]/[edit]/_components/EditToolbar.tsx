@@ -39,7 +39,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useSidebar } from '@/components/ui/sidebar'
 import { createManagerQueryKey, useManagerMutation, useManagerQuery } from '@/client/react'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import { useTranslations } from '@/i18n'
@@ -121,7 +120,6 @@ export const EditToolbar = ({
   const t = useTranslations()
   const collaboration = useContentCollaboration()
   const workspaceHeader = useWorkspaceHeader()
-  const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const navigation = useManagerNavigation()
   const [commentsOpen, setCommentsOpen] = useState(false)
   const {
@@ -173,9 +171,6 @@ export const EditToolbar = ({
   const commentsEnabled = Boolean(contentTypeId)
 
   const exitToList = () => {
-    if (isMobile) setOpenMobile(true)
-    else setOpen(true)
-
     const route = { name: 'content.list' as const, contentType: contentTypeName }
     const listHref = navigation.href(route)
     if (navigation.pushPath) navigation.pushPath(listHref)

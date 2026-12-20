@@ -15,7 +15,6 @@ import type { EditPageProps } from './edit.types'
 import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/components/ui/sidebar'
 import { Tabs } from '@/components/ui/tabs'
-import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useWorkspaceHeader } from '@/state/workspace-header'
@@ -116,13 +115,8 @@ const EditPageContent = () => {
     previewState,
     template,
   } = useEditPageContext()
-  const {
-    isMobile,
-    setOpen: setLayoutSidebarOpen,
-    setOpenMobile: setLayoutSidebarOpenMobile,
-  } = useSidebar()
+  const { isMobile } = useSidebar()
   const autoPreviewRequested = useRef<string | null>(null)
-  const layoutSidebarClosed = useRef(false)
   const autoPreviewKey = `${contentTypeName}:${contentTypeId ?? 'new'}:${languageCode}:${localeVariantRoute?.key ?? ''}`
 
   useEffect(() => {
@@ -143,14 +137,6 @@ const EditPageContent = () => {
     previewState.handlePreview,
     template.pending,
   ])
-
-  useIsomorphicLayoutEffect(() => {
-    if (layoutSidebarClosed.current) return
-
-    layoutSidebarClosed.current = true
-    setLayoutSidebarOpen(false)
-    setLayoutSidebarOpenMobile(false)
-  }, [setLayoutSidebarOpen, setLayoutSidebarOpenMobile])
 
   return (
     <div
