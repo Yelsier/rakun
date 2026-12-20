@@ -27,6 +27,7 @@ import { RakunRouteCache } from './cache'
 import { normalizeRakunPath, resolveRakunConfig } from './config'
 import { jsonResponse } from './http'
 import { BoundedMemoryCache } from './memory-cache'
+import { getManagerDistDirectory } from './manager-build'
 import { hasUseClientDirective } from './modules'
 import { createBunPlatform } from './platform'
 import { renderRakunRoute } from './render'
@@ -240,6 +241,7 @@ export class RakunBunApplication {
   private staticPaths = new Set<string>()
   private server?: Bun.Server<BunWebSocketData>
   private watchers: FSWatcher[] = []
+  private developmentWatchTimer?: ReturnType<typeof setTimeout>
   private developmentRebuild?: Promise<void>
   private queuedDevelopmentRebuild = false
   private pendingDevelopmentFiles = new Set<string>()
@@ -618,10 +620,16 @@ export class RakunBunApplication {
   }
 
   private startWatcher(): void {
-    let timer: ReturnType<typeof setTimeout> | undefined
     const sourceDir = dirname(this.config.documentFile)
+    const managerDir = this.config.manager
+      ? getManagerDistDirectory(this.config.rootDir)
+      : undefined
     const candidates = Array.from(
-      new Set([sourceDir, ...(this.web ? [this.config.modulesDir] : [])])
+      new Set([
+        sourceDir,
+        ...(this.web ? [this.config.modulesDir] : []),
+        ...(managerDir ? [managerDir] : []),
+      ])
     )
     const roots = candidates.filter(
       (candidate, index, candidates) =>
@@ -631,15 +639,21 @@ export class RakunBunApplication {
         )
     )
     const rebuild = (root: string, filename: string | Buffer | null) => {
+      if (root === managerDir && filename !== null && !/\.(?:js|css)$/.test(filename.toString())) {
+        return
+      }
       if (filename === null) {
         this.pendingDevelopmentUnknown = true
       } else {
         this.pendingDevelopmentFiles.add(resolve(root, filename.toString()))
       }
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => {
-        this.scheduleDevelopmentRebuild()
-      }, 75)
+      clearTimeout(this.developmentWatchTimer)
+      this.developmentWatchTimer = setTimeout(
+        () => {
+          this.scheduleDevelopmentRebuild()
+        },
+        root === managerDir ? 250 : 75
+      )
     }
 
     for (const root of roots) {
@@ -672,12 +686,14 @@ export class RakunBunApplication {
         client: buildClient,
         previousManifest: this.manifest,
       })
+      const managerChanged = this.manifest?.managerVersion !== code.manifest.managerVersion
       this.document = code.document
       this.registry = code.registry
       this.manifest = code.manifest
       this.staticPaths.clear()
       await writeRakunManifests(this.config.outDir, this.manifest)
       this.server?.publish('rakun-dev', 'update')
+      if (managerChanged) this.server?.publish('rakun-dev', 'manager-update')
     } catch (error) {
       console.error('Rakun development rebuild failed.', error)
     }
@@ -692,8 +708,10 @@ export class RakunBunApplication {
 
     const clientModules = new Set<string>()
     for (const file of files) {
-      if (file === resolve(this.config.documentFile)) continue
+      const sourceRelative = relative(dirname(this.config.documentFile), file)
       const moduleRelative = relative(this.config.modulesDir, file)
+      if (sourceRelative.startsWith('..') && moduleRelative.startsWith('..')) return true
+      if (file === resolve(this.config.documentFile)) continue
       if (moduleRelative.startsWith('..') || moduleRelative.includes(`${sep}..${sep}`)) {
         continue
       }
@@ -722,6 +740,7 @@ export class RakunBunApplication {
       process.off(signal, handler)
     }
     this.processSignalHandlers.clear()
+    clearTimeout(this.developmentWatchTimer)
     for (const watcher of this.watchers) watcher.close()
     this.watchers = []
     this.queuedDevelopmentRebuild = false

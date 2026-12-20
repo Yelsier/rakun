@@ -71,6 +71,12 @@ The preview uses Tailwind CSS v4 through the Bun framework CSS pipeline. Import
 `rakun.config.ts`, and use utility classes anywhere under `src/`; development
 rebuilds them automatically.
 
+`bun run preview:bun` builds the manager JavaScript and CSS at startup and
+watches `manager-react/src`. Changes rebuild the manager and reload open manager
+pages automatically, without restarting the preview. The runner uses the Bun
+adapter source directly; restarting the command also picks up adapter changes
+without a separate adapter build. Ctrl+C stops the runner and its child processes.
+
 ## Durable executor
 
 Copy `.env.example` to `.env`, set `RAKUN_EVENT_SYSTEM_ENABLED=true`, and use a

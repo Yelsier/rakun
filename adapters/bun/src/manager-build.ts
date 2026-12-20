@@ -7,6 +7,16 @@ const BUILT_IN_DYNAMIC_LUCIDE_ICONS = ['BetweenHorizontalStart', 'Braces'] as co
 
 const toImportSpecifier = (path: string): string => resolve(path).replace(/\\/g, '/')
 
+export const getManagerDistDirectory = (rootDir: string): string => {
+  let entry: string
+  try {
+    entry = Bun.resolveSync('@rakun-kit/manager-react', rootDir)
+  } catch {
+    entry = Bun.resolveSync('@rakun-kit/manager-react', import.meta.dir)
+  }
+  return resolve(dirname(entry), '..')
+}
+
 const normalizeLucideIconName = (value: string): string =>
   value
     .trim()
@@ -94,6 +104,13 @@ export const createManagerResolver = (
     builder.onResolve({ filter: /^lucide-react\/dynamic$/ }, () => ({
       path: managerIconRegistry,
     }))
+    builder.onResolve({ filter: /^@rakun-kit\/manager-react(?:\/.*)?$/ }, ({ path }) => {
+      try {
+        return { path: Bun.resolveSync(path, rootDir) }
+      } catch {
+        return undefined
+      }
+    })
     builder.onResolve({ filter: /^@rakun-kit\/core(?:\/.*)?$/ }, ({ path }) => {
       try {
         return { path: Bun.resolveSync(path, rootDir) }

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "rakun-bun dev",
+    "dev": "bun scripts/dev.ts",
     "build": "rakun-bun build",
     "seed": "bun seed.ts",
     "seed:template": "bun seed-template.ts",

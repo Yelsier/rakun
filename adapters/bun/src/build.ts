@@ -619,10 +619,19 @@ export const buildRakunCode = async (
           result: managerBuild,
         })
       : undefined
-  const managerVersion =
-    managerBuild && !config.server.development
-      ? await versionManagerAssets(managerAssetsDir)
-      : previousManifest?.managerVersion
+  const managerVersion = managerBuild
+    ? config.server.development
+      ? createHash('sha256')
+          .update(
+            managerBuild.outputs
+              .map((output) => `${output.path}:${output.hash}`)
+              .sort()
+              .join('\n')
+          )
+          .digest('hex')
+          .slice(0, 16)
+      : await versionManagerAssets(managerAssetsDir)
+    : previousManifest?.managerVersion
 
   const serverArtifact = serverBuild?.outputs.find((output) => output.kind === 'entry-point')
   const serverArtifactPath = cachedServer?.artifact ?? serverArtifact?.path

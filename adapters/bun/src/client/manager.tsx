@@ -134,3 +134,20 @@ const ManagerApp = () => {
 
 const root = document.querySelector('#rakun-manager-root')
 if (root) createRoot(root).render(<ManagerApp />)
+
+if (process.env.NODE_ENV === 'development') {
+  let connected = false
+  const connect = () => {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const socket = new WebSocket(`${protocol}//${location.host}/_rakun/dev`)
+    socket.addEventListener('open', () => {
+      if (connected) location.reload()
+      connected = true
+    })
+    socket.addEventListener('message', (event) => {
+      if (event.data === 'manager-update') location.reload()
+    })
+    socket.addEventListener('close', () => setTimeout(connect, 1000))
+  }
+  connect()
+}

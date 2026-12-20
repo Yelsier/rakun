@@ -306,9 +306,12 @@ asset; do not add a separate generated stylesheet or CSS watcher.
   again without losing scroll position. Development routes already bypass the
   server route cache, so edits saved in the manager appear on the fresh read.
   Production builds contain no toolbar code, payload, or module markers.
-- Rebuilding a workspace dependency such as `manager-react` requires restarting
-  `rakun-bun dev`, since the application source watcher does not watch dependency
-  packages. Partial browser rebuilds keep the original fingerprints for reused
+- Development also watches the installed manager's `dist` JavaScript and CSS.
+  Rebuilding `manager-react` rebuilds the browser bundles and reloads open manager
+  pages automatically. Application-only changes keep the manager page open.
+  In this repository, `bun run preview:bun` builds and watches manager source
+  automatically; installed consumers must run their dependency build themselves.
+  Partial browser rebuilds keep the original fingerprints for reused
   inputs; changed dependencies outside the rebuilt graph invalidate the next
   startup cache. Cache format changes discard older snapshots automatically.
 - The initial development build writes disposable browser-build metadata and

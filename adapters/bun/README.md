@@ -347,6 +347,12 @@ routes for lazy regeneration, and replaces the rendered tree over the
 development WebSocket. A failed rebuild leaves the current application active;
 a browser-side update failure falls back to a page reload.
 
+It also watches the installed manager's `dist` JavaScript and CSS. Rebuilding
+`@rakun-kit/manager-react` updates the served bundles and reloads open manager
+pages without restarting the server. Application-only changes do not reload the
+manager. The repository's `bun run preview:bun` command builds and watches manager
+source automatically.
+
 The first development build stores the browser, navigation, and manager build
 metadata and assets in `.rakun/cache`. Later starts use file metadata as a fast
 path and verify changed candidates against the stored hashes before reusing the
