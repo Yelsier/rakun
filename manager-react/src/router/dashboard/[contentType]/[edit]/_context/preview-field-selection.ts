@@ -28,6 +28,7 @@ export const resolvePreviewFieldSelection = (
 }
 
 let previewFieldRequest = 0
+const labelHighlightTimers = new WeakMap<HTMLElement, number>()
 const editableControlSelector =
   'input:not([type=hidden]):not(:disabled), textarea:not(:disabled), [contenteditable=true], [role=combobox]'
 
@@ -98,10 +99,22 @@ export const revealPreviewField = (fieldIds: string[], scopeSelector: string) =>
       : (box.querySelector<HTMLElement>(editableControlSelector) ??
         box.querySelector<HTMLElement>('button:not(:disabled)'))
     if (!control?.closest('[inert]')) control?.focus({ preventScroll: true })
-    box.classList.remove('rakun-manager-preview-selected')
-    void box.offsetWidth
-    box.classList.add('rakun-manager-preview-selected')
-    window.setTimeout(() => box.classList.remove('rakun-manager-preview-selected'), 2200)
+    const field = target?.closest<HTMLElement>('[data-rakun-manager-field-id]')
+    const labelId = `${field?.dataset.rakunManagerFieldId}-label`
+    const label = Array.from(field?.querySelectorAll<HTMLElement>('[id]') ?? []).find(
+      (element) => element.id === labelId
+    )
+    if (label) {
+      window.clearTimeout(labelHighlightTimers.get(label))
+      label.classList.add('rakun-manager-preview-field-label-selected')
+      labelHighlightTimers.set(
+        label,
+        window.setTimeout(() => {
+          label.classList.remove('rakun-manager-preview-field-label-selected')
+          labelHighlightTimers.delete(label)
+        }, 2200)
+      )
+    }
   }
   window.requestAnimationFrame(() => window.requestAnimationFrame(reveal))
 }

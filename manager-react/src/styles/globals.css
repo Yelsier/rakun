@@ -281,6 +281,14 @@
   animation: rakun-manager-preview-selected var(--manager-motion-normal) var(--manager-motion-ease);
 }
 
+.rakun-manager-preview-field-label {
+  transition: color var(--manager-motion-normal) var(--manager-motion-ease);
+}
+
+.rakun-manager-preview-field-label-selected {
+  color: var(--primary);
+}
+
 /* Visual module fields keep their owners/refs while their portals share the inspector. */
 [data-rakun-visual-inspector] [data-slot='sortable-item-handle'],
 [data-rakun-visual-inspector]

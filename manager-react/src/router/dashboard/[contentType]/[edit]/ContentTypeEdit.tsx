@@ -134,7 +134,10 @@ const FieldLabel = ({
   return (
     <span
       id={labelId}
-      className={cn('flex min-w-0 items-center gap-1 text-sm font-medium leading-5', className)}
+      className={cn(
+        'rakun-manager-preview-field-label flex min-w-0 items-center gap-1 text-sm font-medium leading-5',
+        className
+      )}
     >
       <span className="truncate">{label}</span>
       {isRequired ? (
