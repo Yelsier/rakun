@@ -23,6 +23,16 @@ type DatabaseConnection = {
 const connections = new Map<string, DatabaseConnection>()
 let currentUri: string | null = null
 
+export const getDatabaseConnectionDiagnostics = () => ({
+  closing: Array.from(connections.values()).filter((connection) => connection.closePromise).length,
+  connected: Array.from(connections.values()).filter(
+    (connection) => connection.client && connection.db
+  ).length,
+  connecting: Array.from(connections.values()).filter((connection) => connection.connectPromise)
+    .length,
+  connections: connections.size,
+})
+
 const getConnection = (uri: string): DatabaseConnection => {
   const existing = connections.get(uri)
   if (existing) return existing

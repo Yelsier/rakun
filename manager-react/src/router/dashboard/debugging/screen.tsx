@@ -15,6 +15,13 @@ const cards: Array<{
   anyPermissions?: Permission[]
 }> = [
   {
+    titleKey: 'memoryProfiler.title',
+    icon: <Activity className="size-5" />,
+    link: '/debugging/memory-profiler',
+    tour: 'debugging-link-memory-profiler',
+    permission: 'system.memoryProfiler.read',
+  },
+  {
     titleKey: 'sidebar.apiRoutes',
     icon: <Network className="size-5" />,
     link: '/debugging/api-routes',

@@ -37,6 +37,10 @@ import {
   closeCollaborationService,
   createCollaborationService,
 } from "./collaboration";
+import {
+  createMemoryProfilerConnection,
+  resetMemoryProfilerService,
+} from "./memoryProfiler";
 import { clearAuthRateLimits } from "./api/utils/authRateLimit";
 import { Fields } from "./lib/fields";
 import {
@@ -68,6 +72,7 @@ let eventReset: Promise<void> = Promise.resolve();
 
 const releaseRuntimeServices = (): void => {
   closeCollaborationService();
+  resetMemoryProfilerService();
   clearAuthRateLimits();
   resetMailService();
   resetEventLogService();
@@ -149,6 +154,17 @@ const ensureCollaboration = (): void => {
   createCollaborationService(config);
 };
 
+const ensureMemoryProfiler = (
+  db: Awaited<ReturnType<typeof getMongoService>>,
+): void => {
+  const config = getRakunBootstrapOptions()?.memoryProfiler;
+  if (!config) return;
+  createMemoryProfilerConnection(
+    config,
+    db.rawDB as Parameters<typeof createMemoryProfilerConnection>[1],
+  );
+};
+
 export const ensureRakunInitialized = async () => {
   if (initPromise) {
     await initPromise;
@@ -167,6 +183,7 @@ export const ensureRakunInitialized = async () => {
 
     const db = await getMongoService();
     ensureEventLog(db);
+    ensureMemoryProfiler(db);
     ensureMail();
     if (bootstrapOptions?.eventSystem?.enabled) {
       await createEventIndexes(db.rawDB as Db);
@@ -428,13 +445,21 @@ export {
   createMemoryCollaborationAdapter,
   closeCollaborationService,
   getCollaborationService,
+  getCollaborationDiagnostics,
   type CollaborationAdapter,
+  type CollaborationAdapterDiagnostics,
   type CollaborationPresence,
   type CollaborationPresenceState,
   type CollaborationRoomState,
   type CollaborationService,
   type CollaborationServiceConfig,
+  type CollaborationServiceDiagnostics,
 } from "./collaboration";
+export type * from './memoryProfiler/types'
+export {
+  getRakunRuntimeDiagnostics,
+  type RakunRuntimeDiagnostics,
+} from "./diagnostics";
 export type {
   AccountRecoveryConfig,
   PasswordResetMailProps,

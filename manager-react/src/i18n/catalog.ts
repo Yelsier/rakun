@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 21
+export const MANAGER_CATALOG_VERSION = 22
 
 export const managerMessages = {
   'contentEdit.editorOptions': { defaultMessage: 'Editor options' },
@@ -15,7 +15,9 @@ export const managerMessages = {
   'schedules.editorViewAll': { defaultMessage: 'View calendar' },
   'schedules.editorPublish': { defaultMessage: 'Scheduled publication' },
   'schedules.editorWithdraw': { defaultMessage: 'Scheduled unpublication' },
-  'schedules.editorPartial': { defaultMessage: 'More schedules may be available. Open the calendar to see all definitions.' },
+  'schedules.editorPartial': {
+    defaultMessage: 'More schedules may be available. Open the calendar to see all definitions.',
+  },
   'schedules.delete': { defaultMessage: 'Delete schedule' },
   'schedules.deleteHint': {
     defaultMessage:
@@ -308,6 +310,53 @@ export const managerMessages = {
   'sidebar.users': { defaultMessage: 'Users' },
   'sidebar.apiRoutes': { defaultMessage: 'API Routes' },
   'sidebar.debugging': { defaultMessage: 'Debugging' },
+  'memoryProfiler.title': { defaultMessage: 'Memory profiler' },
+  'memoryProfiler.description': {
+    defaultMessage: 'Capture Bun memory over time and retain each session in the database.',
+  },
+  'memoryProfiler.unavailable': {
+    defaultMessage:
+      'Memory profiling is available only when the application runs with @rakun-kit/bun.',
+  },
+  'memoryProfiler.start': { defaultMessage: 'Start profiling' },
+  'memoryProfiler.stop': { defaultMessage: 'Stop profiling' },
+  'memoryProfiler.started': { defaultMessage: 'Memory profiling started.' },
+  'memoryProfiler.stopped': { defaultMessage: 'Memory profiling stopped.' },
+  'memoryProfiler.startError': { defaultMessage: 'Memory profiling could not be started.' },
+  'memoryProfiler.stopError': { defaultMessage: 'Memory profiling could not be stopped.' },
+  'memoryProfiler.loadError': { defaultMessage: 'Memory profiler data could not be loaded.' },
+  'memoryProfiler.delete': { defaultMessage: 'Delete session' },
+  'memoryProfiler.deleteConfirmTitle': { defaultMessage: 'Delete memory profiler session?' },
+  'memoryProfiler.deleteConfirmDescription': {
+    defaultMessage:
+      'This deletes the session and all of its stored samples. This cannot be undone.',
+  },
+  'memoryProfiler.deleted': { defaultMessage: 'Memory profiler session deleted.' },
+  'memoryProfiler.deleteError': { defaultMessage: 'Memory profiler session could not be deleted.' },
+  'memoryProfiler.active': {
+    defaultMessage: 'Recording every {seconds} seconds',
+    params: { seconds: 'number' },
+  },
+  'memoryProfiler.sessionTitle': { defaultMessage: 'Session · {date}', params: { date: 'string' } },
+  'memoryProfiler.history': { defaultMessage: 'Previous sessions' },
+  'memoryProfiler.historyDescription': {
+    defaultMessage: 'Open a saved session or delete it with all of its samples.',
+  },
+  'memoryProfiler.empty': { defaultMessage: 'There are no memory profiler sessions yet.' },
+  'memoryProfiler.samples': { defaultMessage: '{count} samples', params: { count: 'number' } },
+  'memoryProfiler.sampleCount': { defaultMessage: 'Samples' },
+  'memoryProfiler.status.running': { defaultMessage: 'Running' },
+  'memoryProfiler.status.stopped': { defaultMessage: 'Stopped' },
+  'memoryProfiler.status.interrupted': { defaultMessage: 'Interrupted' },
+  'memoryProfiler.rss': { defaultMessage: 'Total RSS' },
+  'memoryProfiler.jsHeap': { defaultMessage: 'JavaScript heap' },
+  'memoryProfiler.other': { defaultMessage: 'RSS outside live JS' },
+  'memoryProfiler.collaboration': { defaultMessage: 'Collaboration' },
+  'memoryProfiler.cache': { defaultMessage: 'Framework cache' },
+  'memoryProfiler.live': { defaultMessage: 'Live connections' },
+  'memoryProfiler.chart': { defaultMessage: 'RSS evolution' },
+  'memoryProfiler.chartDescription': { defaultMessage: 'Each point is one stored memory sample.' },
+  'memoryProfiler.noSamples': { defaultMessage: 'This session has no samples yet.' },
   'sidebar.settings': { defaultMessage: 'Settings' },
   'sidebar.visitSite': { defaultMessage: 'Visit site' },
   'sidebar.help': { defaultMessage: 'Help' },
@@ -920,13 +969,22 @@ export const managerMessages = {
 
   'visibility.draft': { defaultMessage: 'Draft' },
   'contentEdit.publication': { defaultMessage: 'Publication' },
-  'contentEdit.publicationHint': { defaultMessage: 'This is the live server status. These actions use saved content and keep your unsaved edits.' },
+  'contentEdit.publicationHint': {
+    defaultMessage:
+      'This is the live server status. These actions use saved content and keep your unsaved edits.',
+  },
   'contentEdit.publishSaved': { defaultMessage: 'Publish saved content only' },
   'contentEdit.saveAndPublish': { defaultMessage: 'Save and publish' },
   'contentEdit.unpublish': { defaultMessage: 'Unpublish' },
-  'contentEdit.unpublishHint': { defaultMessage: 'Remove this content from its public routes in all languages? Unsaved edits and scheduled actions are kept.' },
+  'contentEdit.unpublishHint': {
+    defaultMessage:
+      'Remove this content from its public routes in all languages? Unsaved edits and scheduled actions are kept.',
+  },
   'contentEdit.hideContent': { defaultMessage: 'Hide content' },
-  'contentEdit.hiddenHint': { defaultMessage: 'Hidden content remains accessible by its URL. Unpublish to remove public access.' },
+  'contentEdit.hiddenHint': {
+    defaultMessage:
+      'Hidden content remains accessible by its URL. Unpublish to remove public access.',
+  },
   'contentEdit.publicationUpdated': { defaultMessage: 'Publication updated' },
   'contentEdit.couldNotUpdatePublication': { defaultMessage: 'Could not update publication' },
   'visibility.hidden': { defaultMessage: 'Hidden' },

@@ -74,6 +74,13 @@ import {
   listFavoritesOutput,
   listEventLogsInput,
   listEventLogsOutput,
+  getMemoryProfilerSessionInput,
+  listMemoryProfilerSessionsOutput,
+  memoryProfilerSessionIdInput,
+  memoryProfilerSessionOutput,
+  memoryProfilerSessionSummaryOutput,
+  memoryProfilerStatusOutput,
+  deleteMemoryProfilerSessionOutput,
   localeVariantAssignInput,
   localeVariantCreateInput,
   localeVariantCreateOutput,
@@ -283,7 +290,8 @@ export const createManagerOperationContracts = () =>
     "manager.contentCollaboration.sync": defineOperationContract({
       access: "auth",
       kind: "query",
-      description: "Exchange incremental Yjs updates for one editable content document",
+      description:
+        "Exchange incremental Yjs updates for one editable content document",
       input: syncContentCollaborationInput,
       output: syncContentCollaborationOutput,
       method: "post",
@@ -299,7 +307,8 @@ export const createManagerOperationContracts = () =>
     "manager.contentCollaboration.discard": defineOperationContract({
       access: "auth",
       kind: "mutation",
-      description: "Discard shared edits and restore the saved content snapshot",
+      description:
+        "Discard shared edits and restore the saved content snapshot",
       input: discardContentCollaborationInput,
       output: discardContentCollaborationOutput,
       method: "post",
@@ -307,7 +316,8 @@ export const createManagerOperationContracts = () =>
     'manager.templateCollaboration.sync': defineOperationContract({
       access: 'auth',
       kind: 'query',
-      description: 'Exchange incremental Yjs updates for a shared content template',
+      description:
+        'Exchange incremental Yjs updates for a shared content template',
       input: syncTemplateCollaborationInput,
       output: syncTemplateCollaborationOutput,
       method: 'post',
@@ -323,7 +333,8 @@ export const createManagerOperationContracts = () =>
     'manager.templateCollaboration.discard': defineOperationContract({
       access: 'auth',
       kind: 'mutation',
-      description: 'Discard shared edits and restore the saved template snapshot',
+      description:
+        'Discard shared edits and restore the saved template snapshot',
       input: discardTemplateCollaborationInput,
       output: discardTemplateCollaborationOutput,
       method: 'post',
@@ -666,6 +677,53 @@ export const createManagerOperationContracts = () =>
       output: cleanupEventLogsOutput,
       method: "post",
     }),
+    "manager.memoryProfiler.status": defineOperationContract({
+      access: "auth",
+      kind: "query",
+      description:
+        "Get availability and the active Bun memory profiler session",
+      output: memoryProfilerStatusOutput,
+      method: "get",
+    }),
+    "manager.memoryProfiler.list": defineOperationContract({
+      access: "auth",
+      kind: "query",
+      description: "List saved Bun memory profiler sessions",
+      output: listMemoryProfilerSessionsOutput,
+      method: "get",
+    }),
+    "manager.memoryProfiler.get": defineOperationContract({
+      access: "auth",
+      kind: "query",
+      description: "Get a saved Bun memory profiler session and its samples",
+      input: getMemoryProfilerSessionInput,
+      output: memoryProfilerSessionOutput,
+      method: "post",
+    }),
+    "manager.memoryProfiler.start": defineOperationContract({
+      access: "auth",
+      kind: "mutation",
+      description: "Start a persisted Bun memory profiler session",
+      output: memoryProfilerSessionSummaryOutput,
+      method: "post",
+    }),
+    "manager.memoryProfiler.stop": defineOperationContract({
+      access: "auth",
+      kind: "mutation",
+      description: "Stop a persisted Bun memory profiler session",
+      input: memoryProfilerSessionIdInput,
+      output: memoryProfilerSessionSummaryOutput,
+      method: "post",
+    }),
+    "manager.memoryProfiler.delete": defineOperationContract({
+      access: "auth",
+      kind: "mutation",
+      description:
+        "Delete a persisted Bun memory profiler session and all samples",
+      input: memoryProfilerSessionIdInput,
+      output: deleteMemoryProfilerSessionOutput,
+      method: "post",
+    }),
     "manager.backups.list": defineOperationContract({
       access: "auth",
       kind: "query",
@@ -778,7 +836,8 @@ export const createManagerOperationContracts = () =>
     "manager.media.replace": defineOperationContract({
       access: "auth",
       kind: "mutation",
-      description: "Replace an image while preserving its media record and references",
+      description:
+        "Replace an image while preserving its media record and references",
       input: replaceMediaInput,
       output: replaceMediaOutput,
       method: "post",

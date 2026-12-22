@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { AcceptedPlugin } from 'postcss'
-import type { RakunBootstrapOptions } from '@rakun-kit/core'
+import type { RakunBootstrapOptions, RakunRuntimeDiagnostics } from '@rakun-kit/core'
 import type {
   PageInput,
   PageModule,
@@ -65,6 +65,55 @@ export type RakunBunCacheOptions = {
   routeIdleTimeoutMs?: number
   /** Completed on-disk generations retained per static route. Defaults to 2. */
   routeMaxGenerations?: number
+}
+
+export type RakunBunMemoryDiagnostics = {
+  core: RakunRuntimeDiagnostics
+  framework: {
+    compressedAssets: { bytes: number; entries: number }
+    development: {
+      pendingFiles: number
+      rebuildActive: boolean
+      watchers: number
+    }
+    modules: number
+    routes: {
+      bytes: number
+      entries: number
+      latestDiskRoutes: number
+      loading: number
+      regenerating: number
+    }
+    staticPaths: number
+  }
+  jsc: {
+    extraMemorySizeBytes: number
+    heapCapacityBytes: number
+    heapSizeBytes: number
+    objectCount: number
+    protectedObjectCount: number
+  }
+  process: {
+    arrayBuffersBytes: number
+    externalBytes: number
+    heapTotalBytes: number
+    heapUsedBytes: number
+    rssMinusJsHeapBytes: number
+    rssBytes: number
+  }
+  runtime: {
+    committedBytes: number
+    currentBytes: number
+    pageFaults: number
+    peakBytes: number
+    peakCommittedBytes: number
+  }
+  server: {
+    pendingRequests: number
+    pendingWebSockets: number
+  }
+  timestamp: string
+  uptimeSeconds: number
 }
 
 export type RakunBunConfig = {

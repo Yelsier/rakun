@@ -5,6 +5,7 @@ import { getContentSnapshot, initializeContentDocument, replaceContentSnapshot }
 import {
   COLLABORATION_PRESENCE_TTL_MS,
   type CollaborationAdapter,
+  type CollaborationAdapterDiagnostics,
   type CollaborationPresence,
   type CollaborationPresenceState,
   type CollaborationRoomState,
@@ -30,6 +31,15 @@ export type CollaborationSyncResult = {
   presenceChanged: boolean
 }
 
+export type CollaborationServiceDiagnostics = {
+  activeLocks: number
+  adapter?: CollaborationAdapterDiagnostics
+  hydratedRooms: number
+  localConnections: number
+  localParticipants: number
+  localPresenceRooms: number
+}
+
 type CollaborationRoomCacheEntry = {
   lastAccessAt: number
   promise: Promise<CollaborationRoom>
@@ -37,6 +47,7 @@ type CollaborationRoomCacheEntry = {
 
 export interface CollaborationService {
   rawAdapter: CollaborationAdapter
+  diagnostics: () => CollaborationServiceDiagnostics
   sync: (input: {
     roomId: string
     initialSnapshot: Record<string, unknown>
@@ -323,6 +334,25 @@ export const createCollaborationServiceFromAdapter = (
   }
 
   return {
+    diagnostics: () => ({
+      activeLocks: locks.size,
+      adapter: config.adapter.diagnostics?.(),
+      hydratedRooms: rooms.size,
+      localConnections: Array.from(localPresence.values()).reduce(
+        (total, presence) =>
+          total +
+          presence.reduce(
+            (roomTotal, participant) => roomTotal + (participant.connectionIds?.length ?? 0),
+            0
+          ),
+        0
+      ),
+      localParticipants: Array.from(localPresence.values()).reduce(
+        (total, presence) => total + presence.length,
+        0
+      ),
+      localPresenceRooms: localPresence.size,
+    }),
     rawAdapter: config.adapter,
     setPresenceConnection: async (input) =>
       await withLock(input.roomId, async () => await setPresenceConnection(input)),

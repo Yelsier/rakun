@@ -357,6 +357,26 @@ asset; do not add a separate generated stylesheet or CSS watcher.
 - Production assets are compressed on demand with Bun's native gzip support
   when requested through `Accept-Encoding`; compressed bytes use the bounded
   memory cache described above. Development assets remain uncompressed.
+- Set `RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS=10000` to emit an immediate sample
+  and periodic searchable, human-readable `[rakun:memory]` summaries. Set
+  `RAKUN_MEMORY_DIAGNOSTICS_FORMAT=json` for pure structured JSON instead. The feature is disabled
+  when unset or `0`, rejects intervals below one second, and does not force GC.
+  Samples name RSS/live-JSC-heap values and deltas, RSS minus the live JS heap,
+  framework caches, collaboration hydrated and adapter-persisted rooms and
+  bytes, realtime subscribers, MongoDB connections, pending requests, watchers,
+  and rebuild state. Rising `collaborationPersistedRooms` plus
+  `collaborationAdapterMiB` points to the default process-memory collaboration
+  adapter; a flat `jsHeapMiB` with rising `rssMinusJsHeapMiB` instead points to
+  runtime-reserved or native memory not represented by live JS objects. Call
+  `RakunBunApplication.getMemoryDiagnostics()` for raw bytes/counters typed as
+  `RakunBunMemoryDiagnostics` when integrating another monitor.
+- The Debugging > Memory profiler manager screen is Bun-only and stores an
+  immediate sample plus samples every five seconds in MongoDB while a manager
+  user records a session. `system.memoryProfiler.read` opens live/history
+  sessions; `system.memoryProfiler.manage` starts, stops, or deletes them.
+  Sessions are labelled in the UI by start date/time and deletion removes every
+  stored sample. This profiler is wired automatically by the Bun adapter and is
+  independent from `RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS` logs.
 - `await app.stop()` closes the HTTP server and watchers, clears Bun memory
   caches, and calls core `shutdownRakun()`. `startRakunBun()` installs graceful
   `SIGTERM`/`SIGINT` handling, including MongoDB closure.

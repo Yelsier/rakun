@@ -27,6 +27,8 @@ export const getCollaborationService = () => {
   return collaborationService
 }
 
+export const getCollaborationDiagnostics = () => collaborationService?.diagnostics()
+
 export { createMemoryCollaborationAdapter, createCollaborationServiceFromAdapter }
 export {
   getContentSnapshot,
@@ -41,9 +43,14 @@ export {
 } from './rooms'
 export type {
   CollaborationAdapter,
+  CollaborationAdapterDiagnostics,
   CollaborationPresence,
   CollaborationPresenceState,
   CollaborationRoomState,
   CollaborationServiceConfig,
 } from './types'
-export type { CollaborationService, CollaborationSyncResult } from './service'
+export type {
+  CollaborationService,
+  CollaborationServiceDiagnostics,
+  CollaborationSyncResult,
+} from './service'

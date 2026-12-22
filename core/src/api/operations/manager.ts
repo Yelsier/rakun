@@ -68,6 +68,14 @@ import { uiLocalesHandler } from "../routes/manager/uiLocales";
 import { listMigrationsHandler } from "../routes/manager/migrations/list";
 import { listEventLogsHandler } from "../routes/manager/logs/list";
 import { cleanupEventLogsHandler } from "../routes/manager/logs/cleanup";
+import {
+  deleteMemoryProfilerSessionHandler,
+  getMemoryProfilerSessionHandler,
+  listMemoryProfilerSessionsHandler,
+  memoryProfilerStatusHandler,
+  startMemoryProfilerHandler,
+  stopMemoryProfilerHandler,
+} from "../routes/manager/memoryProfiler";
 import { permissionsHandler } from "../routes/manager/permissions";
 import { regenerateRoutesHandler } from "../routes/manager/regenerateRoutes";
 import { previewSlugRedirectsHandler } from "../routes/manager/previewSlugRedirects";
@@ -314,6 +322,24 @@ export const createManagerOperationDefinitions = () => {
     },
     "manager.logs.cleanup": {
       resolve: cleanupEventLogsHandler,
+    },
+    "manager.memoryProfiler.status": {
+      resolve: memoryProfilerStatusHandler,
+    },
+    "manager.memoryProfiler.list": {
+      resolve: listMemoryProfilerSessionsHandler,
+    },
+    "manager.memoryProfiler.get": {
+      resolve: getMemoryProfilerSessionHandler,
+    },
+    "manager.memoryProfiler.start": {
+      resolve: startMemoryProfilerHandler,
+    },
+    "manager.memoryProfiler.stop": {
+      resolve: stopMemoryProfilerHandler,
+    },
+    "manager.memoryProfiler.delete": {
+      resolve: deleteMemoryProfilerSessionHandler,
     },
     "manager.backups.list": {
       resolve: listBackupsHandler,

@@ -254,6 +254,18 @@ own router or link component.
 Use operation names and payloads from Rakun contracts; do not recreate endpoint
 types in host code. Keep `baseUrl` (API) distinct from `basePath` (manager UI).
 
+## Bun memory profiler
+
+When the manager is served by `@rakun-kit/bun`, Debugging includes a Memory
+profiler route. It polls the active session every five seconds and retains only
+the latest 120 samples in the live chart, avoiding an ever-growing diagnostic
+response. The complete history stays in MongoDB and is loaded when an older
+session is opened. It renders RSS evolution and named framework counters, and
+lists historical sessions by their start date/time. `system.memoryProfiler.read` grants inspection;
+`system.memoryProfiler.manage` grants start, stop, and deletion. Other adapters
+return the normal unavailable state because they do not provide Bun runtime
+memory measurements.
+
 ## Link field picker
 
 The `f.link()` editor always shows Title and Destination inputs. A typed or

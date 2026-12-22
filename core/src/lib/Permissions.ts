@@ -7,6 +7,10 @@ import {
   EVENT_LOG_MANAGE_PERMISSION,
   EVENT_LOG_READ_PERMISSION,
 } from "../eventLog/types";
+import {
+  MEMORY_PROFILER_MANAGE_PERMISSION,
+  MEMORY_PROFILER_READ_PERMISSION,
+} from '../memoryProfiler/types'
 
 type ContentPermissionAction = "own" | "readAny" | "updateAny" | "deleteAny";
 
@@ -32,6 +36,8 @@ const builtInPermissions: Permission[] = [
   REVIEW_SELF_APPROVE_PERMISSION,
   EVENT_LOG_READ_PERMISSION,
   EVENT_LOG_MANAGE_PERMISSION,
+  MEMORY_PROFILER_READ_PERMISSION,
+  MEMORY_PROFILER_MANAGE_PERMISSION,
   AUTH_IP_BLOCK_MANAGE_PERMISSION,
 ];
 

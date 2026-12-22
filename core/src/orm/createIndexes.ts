@@ -16,6 +16,10 @@ import {
 import { getContentTypes } from "../lib/Registry";
 import { getPersistedUniqueGroups } from "../lib/routeableContent";
 import { EVENT_LOG_COLLECTION } from "../eventLog/mongo";
+import {
+  MEMORY_PROFILER_SAMPLES_COLLECTION,
+  MEMORY_PROFILER_SESSIONS_COLLECTION,
+} from "../memoryProfiler/mongo";
 
 const LEGACY_INTERNAL_COLLECTIONS = [
   ["_rakun_backups", Backup.name],
@@ -91,6 +95,15 @@ export async function createIndexes(db: Db): Promise<void> {
     db
       .collection(EVENT_LOG_COLLECTION)
       .createIndex({ tags: 1, occurredAt: -1 }),
+    db
+      .collection(MEMORY_PROFILER_SESSIONS_COLLECTION)
+      .createIndex({ startedAt: -1, _id: -1 }),
+    db
+      .collection(MEMORY_PROFILER_SESSIONS_COLLECTION)
+      .createIndex({ runtimeId: 1, status: 1 }),
+    db
+      .collection(MEMORY_PROFILER_SAMPLES_COLLECTION)
+      .createIndex({ sessionId: 1, capturedAt: -1, _id: -1 }),
     db.collection(Backup.name).createIndex({ createdAt: -1 }),
     db
       .collection(BackupDocument.name)

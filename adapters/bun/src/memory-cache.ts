@@ -12,6 +12,11 @@ export type BoundedMemoryCacheOptions<Value> = {
   sizeOf?: (value: Value) => number
 }
 
+export type BoundedMemoryCacheDiagnostics = {
+  bytes: number
+  entries: number
+}
+
 const assertNonNegativeInteger = (name: string, value: number): void => {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new Error(`${name} must be a non-negative safe integer.`)
@@ -45,6 +50,10 @@ export class BoundedMemoryCache<Key, Value> {
 
   get byteSize(): number {
     return this.retainedBytes
+  }
+
+  get diagnostics(): BoundedMemoryCacheDiagnostics {
+    return { bytes: this.retainedBytes, entries: this.entries.size }
   }
 
   get(key: Key): Value | undefined {

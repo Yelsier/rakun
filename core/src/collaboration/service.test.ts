@@ -304,4 +304,35 @@ describe('content collaboration service', () => {
     expect(reloaded.update.byteLength).toBeGreaterThan(0)
     service.dispose()
   })
+
+  test('reports hydrated and process-memory adapter growth', async () => {
+    const adapter = createMemoryCollaborationAdapter()
+    const service = createCollaborationServiceFromAdapter({ adapter })
+    const roomId = 'content:Article:diagnostics'
+    await service.sync({
+      roomId,
+      initialSnapshot: { title: 'diagnostics' },
+      presence: {
+        active: true,
+        clientId: 'client-1',
+        userId: 'user-1',
+        user: 'user@example.com',
+      },
+    })
+
+    expect(service.diagnostics()).toEqual(
+      expect.objectContaining({
+        activeLocks: 0,
+        hydratedRooms: 1,
+        adapter: expect.objectContaining({
+          bytes: expect.any(Number),
+          participants: 1,
+          presenceRooms: 1,
+          rooms: 1,
+        }),
+      })
+    )
+    expect(service.diagnostics().adapter?.bytes).toBeGreaterThan(0)
+    service.dispose()
+  })
 })

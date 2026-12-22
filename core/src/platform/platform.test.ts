@@ -208,9 +208,11 @@ describe('realtime adapters', () => {
     const unsubscribe = realtime.subscribe('content:1', () => {
       changes += 1
     })
+    expect(realtime.diagnostics?.()).toEqual({ subscribers: 1, topics: 1 })
     realtime.publish('content:2')
     realtime.publish('content:1')
     unsubscribe()
+    expect(realtime.diagnostics?.()).toEqual({ subscribers: 0, topics: 0 })
     realtime.publish('content:1')
 
     expect(changes).toBe(1)

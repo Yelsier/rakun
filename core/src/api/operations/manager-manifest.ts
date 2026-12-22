@@ -312,6 +312,36 @@ export const managerOperationManifest = {
     method: "post",
     path: "/manager/logs/cleanup",
   },
+  "manager.memoryProfiler.status": {
+    kind: "query",
+    method: "get",
+    path: "/manager/memoryProfiler/status",
+  },
+  "manager.memoryProfiler.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/memoryProfiler/list",
+  },
+  "manager.memoryProfiler.get": {
+    kind: "query",
+    method: "post",
+    path: "/manager/memoryProfiler/get",
+  },
+  "manager.memoryProfiler.start": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/memoryProfiler/start",
+  },
+  "manager.memoryProfiler.stop": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/memoryProfiler/stop",
+  },
+  "manager.memoryProfiler.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/memoryProfiler/delete",
+  },
   "manager.backups.list": {
     kind: "query",
     method: "get",

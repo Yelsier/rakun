@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
+import { heapStats, memoryUsage as getJscMemoryUsage } from 'bun:jsc'
 
 import {
   ensureRakunBootstrap,
@@ -11,6 +12,7 @@ import {
   getRakunWebStaticPaths,
   getPlatform,
   getRakunBootstrapOptions,
+  getRakunRuntimeDiagnostics,
   handlePublicMediaRequest,
   isRealtimeEndpointRequest,
   recordApiError,
@@ -37,6 +39,7 @@ import type {
   RakunBunBuildResult,
   RakunBunConfig,
   RakunBunDocumentImport,
+  RakunBunMemoryDiagnostics,
   RakunBunWebSource,
   RakunServerModuleRegistry,
   RenderedRoute,
@@ -44,6 +47,32 @@ import type {
 } from './types'
 
 type BunWebSocketData = { kind: 'dev' }
+
+const MEMORY_DIAGNOSTICS_INTERVAL_ENV = 'RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS'
+const MEMORY_DIAGNOSTICS_FORMAT_ENV = 'RAKUN_MEMORY_DIAGNOSTICS_FORMAT'
+
+type MemoryDiagnosticsFormat = 'human' | 'json'
+
+const getMemoryDiagnosticsInterval = (): number => {
+  const raw = process.env[MEMORY_DIAGNOSTICS_INTERVAL_ENV]?.trim()
+  if (!raw || raw === '0') return 0
+  const interval = Number(raw)
+  if (Number.isSafeInteger(interval) && interval >= 1_000) return interval
+  console.warn(`${MEMORY_DIAGNOSTICS_INTERVAL_ENV} must be 0 or an integer of at least 1000.`)
+  return 0
+}
+
+const toMiB = (bytes: number): number => Math.round((bytes / 1024 / 1024) * 100) / 100
+
+const getMemoryDiagnosticsFormat = (): MemoryDiagnosticsFormat => {
+  const format = process.env[MEMORY_DIAGNOSTICS_FORMAT_ENV]?.trim().toLowerCase()
+  if (!format || format === 'human') return 'human'
+  if (format === 'json') return 'json'
+  console.warn(`${MEMORY_DIAGNOSTICS_FORMAT_ENV} must be "human" or "json".`)
+  return 'human'
+}
+
+const formatDelta = (value: number): string => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`
 
 type RakunBunInternalOptions = {
   cwd?: string
@@ -95,9 +124,11 @@ const getWebSource = (config: ResolvedRakunBunConfig): RakunBunWebSource | undef
 const withBunBootstrap = (
   bootstrap: RakunBootstrapOptions,
   config: ResolvedRakunBunConfig,
-  origin: string
+  origin: string,
+  memoryProfiler?: RakunBootstrapOptions['memoryProfiler']
 ): RakunBootstrapOptions => ({
   ...bootstrap,
+  memoryProfiler: bootstrap.memoryProfiler ?? memoryProfiler,
   platform: bootstrap.platform ?? createBunPlatform(),
   revalidate: config.revalidation
     ? {
@@ -107,10 +138,14 @@ const withBunBootstrap = (
     : bootstrap.revalidate,
 })
 
-const applyBootstrap = (config: ResolvedRakunBunConfig, origin: string): void => {
+const applyBootstrap = (
+  config: ResolvedRakunBunConfig,
+  origin: string,
+  memoryProfiler?: RakunBootstrapOptions['memoryProfiler']
+): void => {
   if (!config.bootstrap) return
   const options = typeof config.bootstrap === 'function' ? config.bootstrap() : config.bootstrap
-  ensureRakunBootstrap(withBunBootstrap(options, config, origin))
+  ensureRakunBootstrap(withBunBootstrap(options, config, origin, memoryProfiler))
 }
 
 const getRequestPageInput = (request: Request, path: string): PageInput => ({
@@ -254,6 +289,9 @@ export class RakunBunApplication {
   private readonly onBuildProgress?: (message: string) => void
   private stopping?: Promise<void>
   private readonly processSignalHandlers = new Map<NodeJS.Signals, () => void>()
+  private memoryDiagnosticsTimer?: ReturnType<typeof setInterval>
+  private memoryDiagnosticsFormat: MemoryDiagnosticsFormat = 'human'
+  private previousMemoryDiagnostics?: RakunBunMemoryDiagnostics
 
   constructor(config: RakunBunConfig, internal: RakunBunInternalOptions = {}) {
     this.config = resolveRakunConfig(config, internal.cwd)
@@ -321,6 +359,54 @@ export class RakunBunApplication {
       return
     }
     await this.cache.regenerate(normalized)
+  }
+
+  getMemoryDiagnostics(): RakunBunMemoryDiagnostics {
+    const processMemory = process.memoryUsage()
+    const jsc = heapStats()
+    const runtime = getJscMemoryUsage()
+    return {
+      core: getRakunRuntimeDiagnostics(),
+      framework: {
+        compressedAssets: this.compressedAssets.diagnostics,
+        development: {
+          pendingFiles: this.pendingDevelopmentFiles.size,
+          rebuildActive: Boolean(this.developmentRebuild),
+          watchers: this.watchers.length,
+        },
+        modules: Object.keys(this.registry).length,
+        routes: this.cache.diagnostics,
+        staticPaths: this.staticPaths.size,
+      },
+      jsc: {
+        extraMemorySizeBytes: jsc.extraMemorySize,
+        heapCapacityBytes: jsc.heapCapacity,
+        heapSizeBytes: jsc.heapSize,
+        objectCount: jsc.objectCount,
+        protectedObjectCount: jsc.protectedObjectCount,
+      },
+      process: {
+        arrayBuffersBytes: processMemory.arrayBuffers,
+        externalBytes: processMemory.external,
+        heapTotalBytes: processMemory.heapTotal,
+        heapUsedBytes: processMemory.heapUsed,
+        rssMinusJsHeapBytes: Math.max(0, processMemory.rss - jsc.heapSize),
+        rssBytes: processMemory.rss,
+      },
+      runtime: {
+        committedBytes: runtime.currentCommit,
+        currentBytes: runtime.current,
+        pageFaults: runtime.pageFaults,
+        peakBytes: runtime.peak,
+        peakCommittedBytes: runtime.peakCommit,
+      },
+      server: {
+        pendingRequests: this.server?.pendingRequests ?? 0,
+        pendingWebSockets: this.server?.pendingWebSockets ?? 0,
+      },
+      timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.round(process.uptime()),
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -448,6 +534,7 @@ export class RakunBunApplication {
     })
     this.server = server
     if (this.config.server.development) this.startWatcher()
+    this.startMemoryDiagnostics()
     return this.server
   }
 
@@ -472,14 +559,126 @@ export class RakunBunApplication {
     }
   }
 
+  private startMemoryDiagnostics(): void {
+    this.stopMemoryDiagnostics()
+    const interval = getMemoryDiagnosticsInterval()
+    if (interval === 0) return
+    this.memoryDiagnosticsFormat = getMemoryDiagnosticsFormat()
+    this.reportMemoryDiagnostics()
+    this.memoryDiagnosticsTimer = setInterval(() => this.reportMemoryDiagnostics(), interval)
+    this.memoryDiagnosticsTimer.unref?.()
+  }
+
+  private reportMemoryDiagnostics(): void {
+    const diagnostics = this.getMemoryDiagnostics()
+    const previous = this.previousMemoryDiagnostics
+    const collaboration = diagnostics.core.collaboration
+    const adapter = collaboration?.adapter
+    const payload = {
+      arrayBuffersMiB: toMiB(diagnostics.process.arrayBuffersBytes),
+      authRateLimitBuckets: diagnostics.core.authRateLimit.buckets,
+      collaborationActiveLocks: collaboration?.activeLocks ?? 0,
+      collaborationAdapterMiB: toMiB(adapter?.bytes ?? 0),
+      collaborationConnections:
+        (adapter?.connections ?? 0) + (collaboration?.localConnections ?? 0),
+      collaborationHydratedRooms: collaboration?.hydratedRooms ?? 0,
+      collaborationPersistedRooms: adapter?.rooms ?? 0,
+      collaborationPresenceRooms:
+        (adapter?.presenceRooms ?? 0) + (collaboration?.localPresenceRooms ?? 0),
+      compressedAssetCacheEntries: diagnostics.framework.compressedAssets.entries,
+      compressedAssetCacheMiB: toMiB(diagnostics.framework.compressedAssets.bytes),
+      event: 'rakun.memory',
+      externalMiB: toMiB(diagnostics.process.externalBytes),
+      jscExtraMiB: toMiB(diagnostics.jsc.extraMemorySizeBytes),
+      jsHeapDeltaMiB: previous
+        ? toMiB(diagnostics.jsc.heapSizeBytes - previous.jsc.heapSizeBytes)
+        : 0,
+      jsHeapMiB: toMiB(diagnostics.jsc.heapSizeBytes),
+      jsObjects: diagnostics.jsc.objectCount,
+      modules: diagnostics.framework.modules,
+      mongoConnected: diagnostics.core.mongo.connected,
+      mongoConnections: diagnostics.core.mongo.connections,
+      rssMinusJsHeapDeltaMiB: previous
+        ? toMiB(diagnostics.process.rssMinusJsHeapBytes - previous.process.rssMinusJsHeapBytes)
+        : 0,
+      rssMinusJsHeapMiB: toMiB(diagnostics.process.rssMinusJsHeapBytes),
+      pendingDevelopmentFiles: diagnostics.framework.development.pendingFiles,
+      pendingRequests: diagnostics.server.pendingRequests,
+      pendingWebSockets: diagnostics.server.pendingWebSockets,
+      realtimeSubscribers: diagnostics.core.realtime?.subscribers ?? 0,
+      realtimeTopics: diagnostics.core.realtime?.topics ?? 0,
+      rebuildActive: diagnostics.framework.development.rebuildActive,
+      routeCacheEntries: diagnostics.framework.routes.entries,
+      routeCacheMiB: toMiB(diagnostics.framework.routes.bytes),
+      rssDeltaMiB: previous ? toMiB(diagnostics.process.rssBytes - previous.process.rssBytes) : 0,
+      rssMiB: toMiB(diagnostics.process.rssBytes),
+      runtimeCommittedMiB: toMiB(diagnostics.runtime.committedBytes),
+      runtimeCurrentMiB: toMiB(diagnostics.runtime.currentBytes),
+      runtimePeakMiB: toMiB(diagnostics.runtime.peakBytes),
+      staticPaths: diagnostics.framework.staticPaths,
+      timestamp: diagnostics.timestamp,
+      uptimeSeconds: diagnostics.uptimeSeconds,
+      watchers: diagnostics.framework.development.watchers,
+    }
+    if (this.memoryDiagnosticsFormat === 'json') {
+      console.log(JSON.stringify(payload))
+    } else {
+      console.log(
+        [
+          `[rakun:memory] RSS ${payload.rssMiB.toFixed(2)} MiB (${formatDelta(payload.rssDeltaMiB)})`,
+          `JS ${payload.jsHeapMiB.toFixed(2)} MiB (${formatDelta(payload.jsHeapDeltaMiB)})`,
+          `other ${payload.rssMinusJsHeapMiB.toFixed(2)} MiB (${formatDelta(payload.rssMinusJsHeapDeltaMiB)})`,
+          `buffers ${payload.arrayBuffersMiB.toFixed(2)} MiB`,
+          `collab ${payload.collaborationHydratedRooms} active, ${payload.collaborationPersistedRooms} stored (${payload.collaborationAdapterMiB.toFixed(2)} MiB)`,
+          `cache ${payload.routeCacheEntries} routes (${payload.routeCacheMiB.toFixed(2)} MiB), ${payload.compressedAssetCacheEntries} assets (${payload.compressedAssetCacheMiB.toFixed(2)} MiB)`,
+          `live ${payload.realtimeSubscribers} realtime, ${payload.pendingRequests} req, ${payload.pendingWebSockets} ws`,
+          `mongo ${payload.mongoConnected}/${payload.mongoConnections}`,
+        ].join(' | ')
+      )
+    }
+    this.previousMemoryDiagnostics = diagnostics
+  }
+
+  private stopMemoryDiagnostics(): void {
+    if (this.memoryDiagnosticsTimer) clearInterval(this.memoryDiagnosticsTimer)
+    this.memoryDiagnosticsTimer = undefined
+    this.previousMemoryDiagnostics = undefined
+  }
+
   private async prepareBootstrap(): Promise<void> {
     const protocol = 'http:'
     const host =
       this.config.server.hostname === '0.0.0.0' ? '127.0.0.1' : this.config.server.hostname
-    applyBootstrap(this.config, `${protocol}//${host}:${this.config.server.port}`)
+    applyBootstrap(this.config, `${protocol}//${host}:${this.config.server.port}`, {
+      collect: () => this.getMemoryProfilerMetrics(),
+      runtimeId: process.env.RAILWAY_REPLICA_ID ?? process.env.HOSTNAME ?? `bun-${process.pid}`,
+    })
     if (this.config.bootstrap) {
       await ensureRakunInitialized()
       this.bootstrapPrepared = true
+    }
+  }
+
+  private getMemoryProfilerMetrics() {
+    const diagnostics = this.getMemoryDiagnostics()
+    const collaboration = diagnostics.core.collaboration
+    return {
+      arrayBuffersBytes: diagnostics.process.arrayBuffersBytes,
+      collaborationAdapterBytes: collaboration?.adapter?.bytes ?? 0,
+      collaborationHydratedRooms: collaboration?.hydratedRooms ?? 0,
+      collaborationPersistedRooms: collaboration?.adapter?.rooms ?? 0,
+      compressedAssetCacheBytes: diagnostics.framework.compressedAssets.bytes,
+      compressedAssetCacheEntries: diagnostics.framework.compressedAssets.entries,
+      externalBytes: diagnostics.process.externalBytes,
+      jsHeapBytes: diagnostics.jsc.heapSizeBytes,
+      mongoConnections: diagnostics.core.mongo.connections,
+      pendingRequests: diagnostics.server.pendingRequests,
+      pendingWebSockets: diagnostics.server.pendingWebSockets,
+      realtimeSubscribers: diagnostics.core.realtime?.subscribers ?? 0,
+      routeCacheBytes: diagnostics.framework.routes.bytes,
+      routeCacheEntries: diagnostics.framework.routes.entries,
+      rssBytes: diagnostics.process.rssBytes,
+      rssMinusJsHeapBytes: diagnostics.process.rssMinusJsHeapBytes,
     }
   }
 
@@ -748,6 +947,7 @@ export class RakunBunApplication {
   }
 
   private async stopRuntime(): Promise<void> {
+    this.stopMemoryDiagnostics()
     for (const [signal, handler] of this.processSignalHandlers) {
       process.off(signal, handler)
     }

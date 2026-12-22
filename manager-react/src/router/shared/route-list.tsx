@@ -47,6 +47,11 @@ const ManagerDebuggingHomeScreen = lazy(() =>
     default: module.ManagerDebuggingHomeScreen,
   })),
 );
+const ManagerMemoryProfilerScreen = lazy(() =>
+  import("../dashboard/debugging/memory-profiler").then((module) => ({
+    default: module.ManagerMemoryProfilerScreen,
+  })),
+);
 const ManagerSettingsSecurityScreen = lazy(() =>
   import("../dashboard/debugging/security").then((module) => ({
     default: module.ManagerSettingsSecurityScreen,
@@ -293,6 +298,13 @@ export const managerRouteDefinitions = [
     layout: "dashboard",
     parse: () => ({ kind: "debugging-home" }),
     render: () => <ManagerDebuggingHomeScreen />,
+  }),
+  defineManagerRoute({
+    kind: "debugging-memory-profiler",
+    path: "/debugging/memory-profiler",
+    layout: "dashboard",
+    parse: () => ({ kind: "debugging-memory-profiler" }),
+    render: () => <ManagerMemoryProfilerScreen />,
   }),
   defineManagerRoute({
     kind: "api-routes",
@@ -576,6 +588,7 @@ const managerRoutePreloads: Partial<
   'dashboard-home': ManagerDashboardHomeScreen.preload,
   account: ManagerAccountScreen.preload,
   'debugging-home': ManagerDebuggingHomeScreen.preload,
+  'debugging-memory-profiler': ManagerMemoryProfilerScreen.preload,
   'api-routes': ManagerApiRoutesScreen.preload,
   'debugging-logs': ManagerSettingsLogsScreen.preload,
   'debugging-events': ManagerEventsScreen.preload,

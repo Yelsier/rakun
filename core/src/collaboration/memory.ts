@@ -21,6 +21,10 @@ export const createMemoryCollaborationAdapter = (): CollaborationAdapter => {
   const rooms = new Map<string, CollaborationRoomState>()
   const roomPresence = new Map<string, CollaborationPresenceState[]>()
   let presenceCleanupTimer: ReturnType<typeof setTimeout> | undefined
+  let retainedBytes = 0
+
+  const stateSize = ({ update, savedStateVector }: CollaborationRoomState): number =>
+    update.byteLength + savedStateVector.byteLength
 
   const cancelPresenceCleanup = () => {
     if (!presenceCleanupTimer) return
@@ -53,12 +57,34 @@ export const createMemoryCollaborationAdapter = (): CollaborationAdapter => {
   }
 
   return {
+    diagnostics: () => ({
+      bytes: retainedBytes,
+      connections: Array.from(roomPresence.values()).reduce(
+        (total, presence) =>
+          total +
+          presence.reduce(
+            (roomTotal, participant) => roomTotal + (participant.connectionIds?.length ?? 0),
+            0
+          ),
+        0
+      ),
+      participants: Array.from(roomPresence.values()).reduce(
+        (total, presence) => total + presence.length,
+        0
+      ),
+      presenceRooms: roomPresence.size,
+      rooms: rooms.size,
+    }),
     load: async (roomId) => {
       const state = rooms.get(roomId)
       return state ? cloneState(state) : undefined
     },
     save: async (roomId, state) => {
-      rooms.set(roomId, cloneState(state))
+      const previous = rooms.get(roomId)
+      if (previous) retainedBytes -= stateSize(previous)
+      const cloned = cloneState(state)
+      rooms.set(roomId, cloned)
+      retainedBytes += stateSize(cloned)
     },
     loadPresence: async (roomId) => {
       const presence = roomPresence.get(roomId)
@@ -70,6 +96,8 @@ export const createMemoryCollaborationAdapter = (): CollaborationAdapter => {
       schedulePresenceCleanup()
     },
     delete: async (roomId) => {
+      const state = rooms.get(roomId)
+      if (state) retainedBytes -= stateSize(state)
       rooms.delete(roomId)
       roomPresence.delete(roomId)
       schedulePresenceCleanup()
@@ -78,6 +106,7 @@ export const createMemoryCollaborationAdapter = (): CollaborationAdapter => {
       cancelPresenceCleanup()
       rooms.clear()
       roomPresence.clear()
+      retainedBytes = 0
     },
   }
 }

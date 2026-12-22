@@ -22,12 +22,21 @@ export type CollaborationPresenceState = CollaborationPresence & {
   connectionIds?: string[]
 }
 
+export type CollaborationAdapterDiagnostics = {
+  bytes: number
+  connections: number
+  participants: number
+  presenceRooms: number
+  rooms: number
+}
+
 export interface CollaborationAdapter {
   load: (roomId: string) => Promise<CollaborationRoomState | undefined>
   save: (roomId: string, state: CollaborationRoomState) => Promise<void>
   loadPresence?: (roomId: string) => Promise<CollaborationPresenceState[] | undefined>
   savePresence?: (roomId: string, presence: CollaborationPresenceState[]) => Promise<void>
   delete?: (roomId: string) => Promise<void>
+  diagnostics?: () => CollaborationAdapterDiagnostics
   dispose?: () => void
 }
 

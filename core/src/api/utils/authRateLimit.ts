@@ -93,3 +93,5 @@ export const clearAuthRateLimits = () => {
   attempts.clear();
   cancelCleanup();
 };
+
+export const getAuthRateLimitDiagnostics = () => ({ buckets: attempts.size });

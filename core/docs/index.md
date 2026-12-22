@@ -298,6 +298,31 @@ unsaved changes keep the durability guarantees of the selected adapter. A
 custom adapter may implement synchronous `dispose()` to release its own
 process resources during `shutdownRakun()` or service replacement.
 
+`getRakunRuntimeDiagnostics()` exposes bounded runtime counts for monitoring:
+MongoDB connections/services, realtime subscribers, authentication rate-limit
+buckets, and collaboration rooms, locks, presence, and adapter diagnostics.
+Custom `RealtimeProvider` and `CollaborationAdapter` implementations may expose
+an optional synchronous `diagnostics()` callback; collaboration diagnostics use
+counts and retained opaque byte sizes and must not include document or presence
+payloads. The built-in process-memory collaboration adapter reports both room
+count and serialized Yjs bytes, which distinguishes persistent adapter growth
+from the separately expiring hydrated `Y.Doc` cache.
+
+## Runtime memory profiling
+
+`MemoryProfilerConfig` is an optional bootstrap capability for a persistent
+host to provide a safe, numeric `collect()` memory sample and stable `runtimeId`.
+Core persists sessions and their samples in MongoDB and exposes typed manager
+operations for status, listing, reading, starting, stopping, and deleting them.
+The host owns collection of runtime-specific measurements; core never imports a
+framework runtime to do so. The Bun adapter supplies this capability
+automatically. Sessions have their start timestamp, a status, and stored
+samples; manager copy derives their date/time title locally. Use
+`system.memoryProfiler.read` to inspect sessions and
+`system.memoryProfiler.manage` to control or delete them. These are diagnostic
+records, separate from the audit event log; lifecycle actions alone produce
+safe audit events.
+
 Collaboration sync also carries ephemeral presence for each open browser tab.
 Presence reports the authenticated manager user and the currently focused
 field, expires automatically, and is never included in the saved Yjs snapshot

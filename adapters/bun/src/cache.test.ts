@@ -40,6 +40,15 @@ test('keeps current route when regeneration fails', async () => {
     return route(path, 'next')
   })
   await cache.seed(route('/about', 'current'))
+  expect(cache.diagnostics).toEqual({
+    bytes:
+      Buffer.byteLength('current') +
+      Buffer.byteLength(JSON.stringify(route('/about', 'current').flight)),
+    entries: 1,
+    latestDiskRoutes: 1,
+    loading: 0,
+    regenerating: 0,
+  })
   fail = true
 
   await expect(cache.regenerate('/about')).rejects.toThrow('render failed')

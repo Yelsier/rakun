@@ -2,6 +2,7 @@ import type { DBService } from './dbService'
 import {
   connectDatabase,
   closeDatabase as closeDatabaseConnection,
+  getDatabaseConnectionDiagnostics,
   type MongoConfig,
 } from './database'
 import { createMongoDBService } from './mongoService'
@@ -10,6 +11,12 @@ import { Logger } from '../lib/Logger'
 const dbServices = new Map<string, DBService>()
 const dbServicePromises = new Map<string, Promise<DBService>>()
 let _config: MongoConfig | null = null
+
+export const getMongoDiagnostics = () => ({
+  ...getDatabaseConnectionDiagnostics(),
+  pendingServices: dbServicePromises.size,
+  services: dbServices.size,
+})
 
 export const createMongoConnection = (config: MongoConfig) => {
   _config = config

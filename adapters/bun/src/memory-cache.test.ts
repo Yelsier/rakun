@@ -22,6 +22,7 @@ test('evicts least-recently-used entries by count and bytes', () => {
   expect(cache.get('first')).toBe('11')
   expect(cache.get('third')).toBe('333')
   expect(cache.byteSize).toBe(5)
+  expect(cache.diagnostics).toEqual({ bytes: 5, entries: 2 })
 })
 
 test('purges entries after their idle timeout', () => {
