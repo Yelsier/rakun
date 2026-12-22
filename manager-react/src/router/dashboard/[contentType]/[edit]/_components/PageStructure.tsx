@@ -401,7 +401,10 @@ export const PageStructure = () => {
         </ContextMenu>
         {expanded
           ? children.map((child) => (
-              <ul key={child.id} className="mb-2 ml-6 mt-1 space-y-1 border-l border-border pl-3">
+              <ul
+                key={child.id}
+                className="relative mb-2 ml-6 mt-1 space-y-1 pl-3 before:pointer-events-none before:absolute before:bottom-4 before:left-0 before:top-0 before:border-l before:border-border"
+              >
                 {child.items.map((item) => renderItem(child, item, depth + 1))}
                 <li className="relative min-w-0 before:pointer-events-none before:absolute before:-left-3 before:top-4 before:w-3 before:border-t before:border-border">
                   <Button
