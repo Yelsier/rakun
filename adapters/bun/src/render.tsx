@@ -5,6 +5,7 @@ import { getPageLayout } from '@rakun-kit/core/web'
 import { PageInfoProvider, getRakunBuiltinModuleComponent, runWithPageInfo } from '@rakun-kit/react'
 
 import { RakunPathnameProvider } from './browser'
+import { createPreviewSeoConfig } from './preview-seo'
 import type { RakunModuleMarker } from './client/module-instrumentation'
 import type {
   RakunBuildManifest,
@@ -342,6 +343,13 @@ export const renderRakunRoute = async ({
       const bodyHtml = previewModules
         ? `${pageHtml}<script type="application/json" data-rakun-preview>${serializeScriptValue(
             previewModules
+          )}</script><script type="application/json" data-rakun-preview-seo>${serializeScriptValue(
+            createPreviewSeoConfig(
+              page,
+              config.manager && config.manager.preview
+                ? config.manager.preview.tokenParam
+                : 'rakun_preview'
+            )
           )}</script>`
         : pageHtml
       const head = markHeadElements(await renderNode(<Fragment>{getSeoHead(page)}</Fragment>))

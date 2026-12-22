@@ -1,4 +1,5 @@
 import { instrumentRakunBunModuleRoots, type RakunModuleMarker } from './module-instrumentation'
+import { collectPreviewSeoReport, type PreviewSeoConfig } from '../preview-seo'
 
 const moduleSelector = '[data-rakun-module]'
 const inspectAttribute = 'data-rakun-preview-inspecting'
@@ -31,6 +32,8 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   if (!root || !payload) return undefined
 
   const modules = JSON.parse(payload) as RakunModuleMarker[]
+  const seoPayload = root.querySelector('script[data-rakun-preview-seo]')?.textContent
+  const seoConfig = seoPayload ? (JSON.parse(seoPayload) as PreviewSeoConfig) : undefined
   const modulesByIndex = new Map(modules.map((entry) => [entry.index, entry]))
   instrumentRakunBunModuleRoots(modules, root)
 
@@ -164,7 +167,20 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         moduleIndex?: unknown
         layoutKey?: unknown
         entryType?: unknown
+        requestId?: unknown
       } | null
+      if (
+        message?.type === 'rakun:preview:seo-analysis' &&
+        typeof message.requestId === 'number' &&
+        seoConfig
+      ) {
+        postToParent({
+          type: 'rakun:preview:seo-analysis-result',
+          requestId: message.requestId,
+          report: collectPreviewSeoReport(document, location.href, seoConfig),
+        })
+        return
+      }
       if (message?.type === 'rakun:preview:focus-module') {
         const hasIndex =
           typeof message.moduleIndex === 'number' &&

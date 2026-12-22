@@ -533,7 +533,7 @@ lists its previous reports for the active language and route; selecting one
 restores the saved report, while Back to current report returns to the live
 result. Preview analysis requires the route to have manager preview configured.
 The preview adapter must support Rakun's SEO-analysis bridge messages; the
-official Next adapter does so automatically.
+official Bun and Next adapters do so automatically.
 
 The secondary sidebar exposes a separate SEO screen above the media library for
 users with SEO settings read access. Its Generate report action scans published

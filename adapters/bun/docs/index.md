@@ -54,6 +54,9 @@ The Bun web handler resolves the preview token through Rakun's
 rendered modules on hover and opens their editing section on click. The bridge
 blocks link navigation even when inspection is disabled: ordinary, modified and
 middle clicks on links are intercepted while other page controls stay interactive.
+The preview bridge also supports **SEO → Analysis → Generate report** in development
+and production. It reports the current preview SEO metadata, rendered headings,
+image alt attributes and JSON-LD, including when the preview updates in place.
 Inspection also works in production preview requests. The manager fits a real 1440px desktop
 or 390px mobile viewport into its center canvas. Selecting a tree entry sends
 `rakun:preview:focus-module` with either a `layoutKey` or a zero-based `moduleIndex` within `entryType` (`content` by default, or

@@ -63,7 +63,8 @@ The manager preview is enabled for the same Bun origin by default. Set
 `manager: { preview: false }` to disable it, or provide `webBaseUrl` and
 `tokenParam` when the web application is hosted elsewhere or uses a custom
 preview query parameter. Preview requests with that token are resolved through
-Rakun's `web.previewPage` operation.
+Rakun's `web.previewPage` operation. The same preview bridge powers the
+manager's rendered SEO analysis in development and production.
 
 For field-level preview selection, mark rendered elements with plain HTML
 attributes such as `<h1 data-rakun-field="title">{title}</h1>`. Nested fields use
