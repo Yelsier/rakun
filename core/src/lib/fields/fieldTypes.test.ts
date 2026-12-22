@@ -107,6 +107,64 @@ describe('field type inference', () => {
     ).toEqual({ _tag: 'Translatable', en: 'Example' })
   })
 
+  it('enforces title text limits on input, persistence and output, including legacy values', () => {
+    const title = f.title('h1').min(3).max(5)
+    for (const schema of [title.getInputSchema(), title.getSchema(), title.getOutputSchema()]) {
+      for (const text of ['abc', 'abcde']) {
+        expect(schema.parse({ text: `  ${text}  `, headingLevel: 'h4' })).toEqual({
+          text,
+          headingLevel: 'h4',
+        })
+        expect(schema.parse(text)).toEqual({ text, headingLevel: 'h1' })
+      }
+      for (const text of ['ab', 'abcdef', '    ']) {
+        expect(schema.safeParse({ text, headingLevel: 'h2' }).success).toBe(false)
+        expect(schema.safeParse(text).success).toBe(false)
+      }
+    }
+    expect(
+      f.title().max(5).getInputSchema().safeParse({ text: 'a', headingLevel: 'h2' }).success
+    ).toBe(true)
+    expect(
+      f.title().min(3).getInputSchema().safeParse({ text: 'a long title', headingLevel: 'h2' })
+        .success
+    ).toBe(true)
+    expect(
+      f.title().getInputSchema().safeParse({ text: 'a long title', headingLevel: 'h2' }).success
+    ).toBe(true)
+    expect(title.getConfig()).toMatchObject({ minLength: 3, maxLength: 5 })
+  })
+
+  it('preserves title limits and field modifiers regardless of chaining order', () => {
+    const title = f.title('h3').min(3).optional().max(5).translatable().help('titleHelp')
+    const Content = new ContentType({ name: 'LimitedTitle', fields: { title } })
+    expect(encodeContentTypeForManager(Content).fields.title).toMatchObject({
+      config: { defaultLevel: 'h3', minLength: 3, maxLength: 5 },
+      isRequired: false,
+      isTranslatable: true,
+      help: 'titleHelp',
+    })
+    expect(title.getInputSchema().parse(null)).toBeNull()
+    expect(
+      title
+        .getInputSchema()
+        .parse({ _tag: 'Translatable', en: { text: 'Valid', headingLevel: 'h1' } })
+    ).toEqual({ _tag: 'Translatable', en: { text: 'Valid', headingLevel: 'h1' } })
+    expect(
+      title
+        .getInputSchema()
+        .safeParse({
+          _tag: 'Translatable',
+          en: { text: 'Valid', headingLevel: 'h1' },
+          es: { text: 'Too long', headingLevel: 'h4' },
+        }).success
+    ).toBe(false)
+    expect(f.title().max(10).min(2).max(5).getConfig()).toMatchObject({
+      minLength: 2,
+      maxLength: 5,
+    })
+  })
+
   it('accepts direct URLs and internal route references in link fields', () => {
     const link = Fields.link().required()
 

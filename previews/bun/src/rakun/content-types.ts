@@ -76,7 +76,7 @@ export const Hero = new ContentType({
   },
   fields: {
     eyebrow: f.string().optional(),
-    title: f.title('h1'),
+    title: f.title('h1').min(5).max(60),
     body: f.string().type('Textarea').optional(),
     link: f.link().optional(),
   },

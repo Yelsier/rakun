@@ -1481,6 +1481,26 @@ export const managerMessages = {
   'linkPicker.placeholder': {
     defaultMessage: 'Paste a URL or choose a destination',
   },
+  'titleField.characterCount': {
+    defaultMessage: '{count} characters',
+    params: { count: 'number' },
+  },
+  'titleField.minimumLength': {
+    defaultMessage: 'Min. {count}',
+    params: { count: 'number' },
+  },
+  'titleField.maximumLength': {
+    defaultMessage: 'Max. {count}',
+    params: { count: 'number' },
+  },
+  'titleField.tooShort': {
+    defaultMessage: 'Enter at least {count} characters.',
+    params: { count: 'number' },
+  },
+  'titleField.tooLong': {
+    defaultMessage: 'Enter at most {count} characters.',
+    params: { count: 'number' },
+  },
   'titleField.headingLevel': { defaultMessage: 'Heading level' },
   'linkPicker.title': { defaultMessage: 'Title' },
   'linkPicker.titlePlaceholder': { defaultMessage: 'Link title' },

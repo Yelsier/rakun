@@ -271,7 +271,10 @@ memory measurements.
 `f.title()` renders a single text input joined to a compact H1–H6 selector.
 An optional title with no text is treated as empty, including in working-state
 snapshots. The heading level comes from the field's configured default until
-an editor changes it.
+an editor changes it. Chain `.min(length)` and `.max(length)` on the field to
+validate its trimmed text length. The editor displays a live character count
+and the configured minimum/maximum below the label and above the input, highlighting invalid lengths.
+Save validates each filled translation independently.
 
 ## Link field picker
 

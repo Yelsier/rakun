@@ -10,6 +10,7 @@ import {
   type FieldCapabilities,
   type FieldLike,
   type FieldState,
+  type FieldStateOf,
   type FieldWithModifiers,
   type WithFieldState,
 } from './Field'
@@ -32,12 +33,31 @@ export type TitleMeta = {
   type: 'Title'
   ui: 'Title'
   defaultLevel: HeadingLevel
+  minLength?: number
+  maxLength?: number
   capabilities: FieldCapabilities
 }
 
 export type EncodedTitleField = EncodedField
 
-type TitleFieldCore<State extends FieldState> = FieldLike<
+type TitleOptions = {
+  defaultLevel: HeadingLevel
+  minLength?: number
+  maxLength?: number
+}
+
+type TitleFieldCore<State extends FieldState> = TitleFieldBase<State> & {
+  min: <TThis extends TitleFieldBase<any>>(
+    this: TThis,
+    length: number
+  ) => TitleField<FieldStateOf<TThis>>
+  max: <TThis extends TitleFieldBase<any>>(
+    this: TThis,
+    length: number
+  ) => TitleField<FieldStateOf<TThis>>
+}
+
+type TitleFieldBase<State extends FieldState> = FieldLike<
   TitleValue,
   TitleValue,
   TitleValue,
@@ -50,38 +70,53 @@ export type TitleField<State extends FieldState = DefaultFieldState> = FieldWith
 >
 
 export function titleField(defaultLevel: HeadingLevel = 'h2'): TitleField {
-  return makeTitleField(HeadingLevelSchema.parse(defaultLevel), defaultFieldState)
+  return makeTitleField({ defaultLevel: HeadingLevelSchema.parse(defaultLevel) }, defaultFieldState)
 }
 
 function makeTitleField<State extends FieldState>(
-  defaultLevel: HeadingLevel,
+  options: TitleOptions,
   state: State
 ): TitleField<State> {
+  const { defaultLevel, minLength, maxLength } = options
+  let textSchema = TitleValueSchema.shape.text
+  if (minLength !== undefined) textSchema = textSchema.min(minLength)
+  if (maxLength !== undefined) textSchema = textSchema.max(maxLength)
+
   // Existing string fields can be upgraded without losing their stored text.
   const normalize = (value: unknown) =>
     typeof value === 'string' ? { text: value, headingLevel: defaultLevel } : value
-  const schema = z.preprocess(normalize, TitleValueSchema)
-  const field: TitleFieldCore<State> = createField({
-    meta: {
-      type: 'Title',
-      ui: 'Title',
-      defaultLevel,
-      capabilities: {
-        valueKind: 'object',
-        dynamic: {
-          properties: { text: 'string', headingLevel: 'string' },
-          mapProperties: true,
+  const schema = z.preprocess(normalize, TitleValueSchema.extend({ text: textSchema }))
+  const field: TitleFieldCore<State> = {
+    ...createField({
+      meta: {
+        type: 'Title',
+        ui: 'Title',
+        defaultLevel,
+        minLength,
+        maxLength,
+        capabilities: {
+          valueKind: 'object',
+          dynamic: {
+            properties: { text: 'string', headingLevel: 'string' },
+            mapProperties: true,
+          },
         },
       },
+      state,
+      schemas: sameSchemas(() => schema),
+      runtime: { populate: normalize },
+    }),
+    min: function <TThis extends TitleFieldBase<any>>(this: TThis, length: number) {
+      return makeTitleField({ ...options, minLength: length }, this.state as FieldStateOf<TThis>)
     },
-    state,
-    schemas: sameSchemas(() => schema),
-    runtime: { populate: normalize },
-  })
+    max: function <TThis extends TitleFieldBase<any>>(this: TThis, length: number) {
+      return makeTitleField({ ...options, maxLength: length }, this.state as FieldStateOf<TThis>)
+    },
+  }
 
   return withFieldModifiers({
     field,
     rebuild: <NextState extends FieldState>(nextState: NextState) =>
-      makeTitleField(defaultLevel, nextState) as WithFieldState<TitleFieldCore<State>, NextState>,
+      makeTitleField(options, nextState) as WithFieldState<TitleFieldCore<State>, NextState>,
   })
 }

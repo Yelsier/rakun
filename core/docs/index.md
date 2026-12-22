@@ -398,7 +398,11 @@ level is `h2`; configure a different initial level with `f.title('h1')`.
 Existing string values are normalized to the object shape using that level when
 read or saved. The text must be nonempty for a filled field. `.optional()` and
 `.translatable()` behave like other fields; automatic translation translates
-only the text. Dynamic Data exposes `text` and `headingLevel`.
+only the text. Chain `.min(length)` and `.max(length)` to constrain the text,
+for example `f.title('h1').min(5).max(80)`. Limits apply after trimming whitespace
+and are enforced on input, stored data and web output, including legacy strings.
+The manager displays the current character count and the configured limits.
+Dynamic Data exposes `text` and `headingLevel`.
 Render the result with `<Title {...title} />` from `@rakun-kit/react`.
 
 The `f.link()` manager editor stores a direct `{ href, title }` value or an

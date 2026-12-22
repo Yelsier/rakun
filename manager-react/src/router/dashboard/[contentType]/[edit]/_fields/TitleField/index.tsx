@@ -2,7 +2,7 @@
 
 import type { EncodedTitleField, TitleValue } from '@rakun-kit/core/client'
 import { HeadingLevelSchema } from '@rakun-kit/core/client'
-import type { RefAttributes } from 'react'
+import { useId, type RefAttributes } from 'react'
 
 import type { FieldRef } from '../../ContentTypeEdit'
 import {
@@ -14,6 +14,7 @@ import {
 import { FieldWrapper } from '../shared/FieldWrapper'
 
 import { Input } from '@/components/ui/input'
+import { useFieldAccessibility } from '@/components/field-accessibility'
 import {
   Select,
   SelectContent,
@@ -29,6 +30,11 @@ export default function TitleField({
   ...props
 }: EncodedTitleField & DefaultProps & RefAttributes<FieldRef>) {
   const t = useTranslations()
+  const limitsId = useId()
+  const accessibility = useFieldAccessibility()
+  const minLength = typeof props.config.minLength === 'number' ? props.config.minLength : undefined
+  const maxLength = typeof props.config.maxLength === 'number' ? props.config.maxLength : undefined
+  const hasLimits = minLength !== undefined || maxLength !== undefined
   const defaultLevel = HeadingLevelSchema.safeParse(props.config.defaultLevel).data ?? 'h2'
   const emptyTitle: TitleValue = { text: '', headingLevel: defaultLevel }
 
@@ -78,10 +84,35 @@ export default function TitleField({
     }
     return normalize(state).text.trim() ? state : null
   }
+  const count = value.text.trim().length
+  const getLengthError = (text: string) => {
+    const length = text.trim().length
+    if (minLength !== undefined && length < minLength) {
+      return t('titleField.tooShort', { count: minLength })
+    }
+    if (maxLength !== undefined && length > maxLength) {
+      return t('titleField.tooLong', { count: maxLength })
+    }
+    return null
+  }
+  const lengthError = count > 0 || props.isRequired ? getLengthError(value.text) : null
+
   const getValue = () => {
     const state = getFilledState()
     if (!state && props.isRequired) {
       const message = t('contentEdit.requiredField')
+      addError(id, message)
+      return { _error: message }
+    }
+    const titles = isTranslatableData<unknown>(state)
+      ? Object.entries(state)
+          .filter(([key]) => key !== '_tag')
+          .map(([, item]) => normalize(item))
+      : state
+        ? [normalize(state)]
+        : []
+    const message = titles.map((title) => getLengthError(title.text)).find(Boolean)
+    if (message) {
       addError(id, message)
       return { _error: message }
     }
@@ -90,12 +121,35 @@ export default function TitleField({
 
   return (
     <FieldWrapper id={id} errors={errors} getValue={getValue} getState={getFilledState} ref={ref}>
+      {hasLimits ? (
+        <p
+          id={limitsId}
+          className={
+            lengthError ? 'mb-1.5 text-xs text-destructive' : 'mb-1.5 text-xs text-muted-foreground'
+          }
+        >
+          {t('titleField.characterCount', { count })}
+          {minLength !== undefined
+            ? ` · ${t('titleField.minimumLength', { count: minLength })}`
+            : null}
+          {maxLength !== undefined
+            ? ` · ${t('titleField.maximumLength', { count: maxLength })}`
+            : null}
+        </p>
+      ) : null}
       <div
-        aria-invalid={Boolean(error)}
+        aria-invalid={Boolean(error || lengthError)}
         className="flex h-9 min-w-0 rounded-md border border-input shadow-xs aria-invalid:border-destructive dark:bg-input/30"
       >
         <Input
           type="text"
+          minLength={minLength}
+          aria-describedby={
+            [accessibility['aria-describedby'], hasLimits ? limitsId : undefined]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+          aria-invalid={Boolean(error || lengthError)}
           required={props.isRequired}
           className="h-full flex-1 rounded-r-none border-0 shadow-none focus-visible:ring-inset dark:bg-transparent"
           placeholder={props.dynamicFallbackPlaceholder}

@@ -623,7 +623,7 @@ const ContentTypeEdit = forwardRef<
             return (
               <div key={fieldName} data-rakun-manager-field-id={`${id}.${fieldName}`}>
                 {hideTitle ? null : (
-                  <div className="mb-2 space-y-1">
+                  <div className=" space-y-1">
                     <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-normal">
                       <FieldLabel
                         field={fieldValue}
