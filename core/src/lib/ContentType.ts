@@ -41,7 +41,10 @@ const isStructuredDynamicArray = (field: AnyField) => {
   if (field.meta.ui !== "SimpleList" || !("field" in field)) return false;
 
   const itemField = field.field as AnyField;
-  return itemField.meta.type === "Link" || itemField.meta.type === "Relation";
+  return (
+    itemField.meta.capabilities.dynamic?.mapProperties === true ||
+    itemField.meta.type === "Relation"
+  );
 };
 
 export const Menu = z

@@ -8,6 +8,7 @@ import {
 } from '../Registry'
 import { ITERATOR_FIELD_NAME, SEO_FIELD_NAME, TEMPLATE_FIELD_NAME } from '../systemFields'
 import { Fields, f } from './index'
+import { getListField } from '../utils/getListField'
 import type { DataInput } from '../types'
 
 const TypeRegressionCT = new ContentType({
@@ -68,6 +69,42 @@ describe('field type inference', () => {
         slug: _singleWrappedSlug,
       }).slug
     ).toEqual(_singleWrappedSlug)
+  })
+
+  it('validates title text and the six heading levels, including legacy text', () => {
+    const field = f.title('h1')
+    const value = { text: 'Example', headingLevel: 'h3' }
+    expect(field.getInputSchema().parse(value)).toEqual(value)
+    expect(field.getSchema().parse('Previous title')).toEqual({
+      text: 'Previous title',
+      headingLevel: 'h1',
+    })
+    expect(field.getOutputSchema().parse('Previous title')).toEqual({
+      text: 'Previous title',
+      headingLevel: 'h1',
+    })
+    expect(field.getInputSchema().safeParse({ text: 'Example', headingLevel: 'h7' }).success).toBe(
+      false
+    )
+    expect(field.getInputSchema().safeParse({ text: ' ', headingLevel: 'h2' }).success).toBe(false)
+    expect(f.title().optional().getInputSchema().parse(null)).toBeNull()
+    const contentType = new ContentType({
+      name: 'TitleRegression',
+      fields: { title: field.translatable() },
+    })
+    expect(encodeContentTypeForManager(contentType).fields.title.config).toMatchObject({
+      type: 'Title',
+      ui: 'Title',
+      defaultLevel: 'h1',
+    })
+    expect(
+      contentType
+        .getInputSchema()
+        .parse({ _type: contentType.name, title: { _tag: 'Translatable', en: value } }).title
+    ).toEqual({ _tag: 'Translatable', en: value })
+    expect(
+      getListField({ _id: 'id', title: { _tag: 'Translatable', en: value } }, ['title'])
+    ).toEqual({ _tag: 'Translatable', en: 'Example' })
   })
 
   it('accepts direct URLs and internal route references in link fields', () => {

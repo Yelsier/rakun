@@ -1481,6 +1481,7 @@ export const managerMessages = {
   'linkPicker.placeholder': {
     defaultMessage: 'Paste a URL or choose a destination',
   },
+  'titleField.headingLevel': { defaultMessage: 'Heading level' },
   'linkPicker.title': { defaultMessage: 'Title' },
   'linkPicker.titlePlaceholder': { defaultMessage: 'Link title' },
   'linkPicker.destination': { defaultMessage: 'Destination' },

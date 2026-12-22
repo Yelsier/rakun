@@ -1,3 +1,4 @@
+import { Title } from '@rakun-kit/react'
 import { Link } from '@rakun-kit/bun'
 
 import type { Props } from '../rakun'
@@ -10,7 +11,7 @@ export default function Hero({ eyebrow, title, body, link }: Props<'Hero'>) {
           {eyebrow}
         </p>
       ) : null}
-      <h1 data-rakun-field="title">{title}</h1>
+      <Title {...title} className="preview-hero-title" data-rakun-field="title" />
       {body ? (
         <p className="preview-intro" data-rakun-field="body">
           {body}

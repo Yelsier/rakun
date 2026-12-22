@@ -1,3 +1,4 @@
+import { getTitleText } from '@rakun-kit/core/client'
 import type {
   EncodedListFieldItem,
   EncodedRelationField,
@@ -51,6 +52,8 @@ const formatLabelValue = (
   }
 
   if (isRecord(translated)) {
+    const titleText = getTitleText(translated)
+    if (titleText) return titleText
     if (typeof translated.title === 'string' && translated.title.trim()) {
       return translated.title.trim()
     }

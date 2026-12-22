@@ -882,6 +882,7 @@ Main factories:
 
 ```ts
 f.string()
+f.title()
 f.number()
 f.boolean()
 f.date()
@@ -909,6 +910,7 @@ Common modifiers:
 Notable fields:
 
 - `StringField`: UI `Text`, `Textarea`, `RichText`, `Email`, `Slug`, `Password`, `Id`, `Url`; supports `.min()` and `.max()`.
+- `TitleField`: `f.title()` stores `{ text, headingLevel }` with heading levels `h1` through `h6`. Use `f.title('h1')` for a different default from `h2`. Render it in React using `<Title {...title} />` from `@rakun-kit/react`.
 - `NumberField`: supports `.min()` and `.max()`.
 - `DateField`: supports `.type("Date")`, `.type("DateTime")` and
   `.type("Time")`. Date and datetime writes accept JavaScript `Date` values or

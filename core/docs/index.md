@@ -391,6 +391,16 @@ Date fields support the `Date`, `DateTime` and `Time` manager modes. `Date` and
 ISO datetime strings produced when those values cross JSON and normalizes them
 back to `Date`. `Time` stores an ISO time string.
 
+Use `f.title()` for editable headings. The field stores and returns
+`{ text: string, headingLevel: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' }`.
+The manager presents a text input and a compact heading selector. The default
+level is `h2`; configure a different initial level with `f.title('h1')`.
+Existing string values are normalized to the object shape using that level when
+read or saved. The text must be nonempty for a filled field. `.optional()` and
+`.translatable()` behave like other fields; automatic translation translates
+only the text. Dynamic Data exposes `text` and `headingLevel`.
+Render the result with `<Title {...title} />` from `@rakun-kit/react`.
+
 The `f.link()` manager editor stores a direct `{ href, title }` value or an
 internal `{ routeId, contentTypeId, title }` reference. Web output for these
 values is `{ href, title }`, with internal `href` values localized by route.

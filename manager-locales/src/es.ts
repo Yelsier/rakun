@@ -984,6 +984,7 @@ export const esManagerMessages: ManagerLocalePack['messages'] = {
   'contentEdit.route': 'Ruta',
   'contentEdit.routes': 'Rutas',
   'linkPicker.placeholder': 'Pega una URL o elige un destino',
+  'titleField.headingLevel': 'Nivel de encabezado',
   'linkPicker.title': 'Título',
   'linkPicker.titlePlaceholder': 'Título del enlace',
   'linkPicker.destination': 'Destino',

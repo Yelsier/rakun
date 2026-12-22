@@ -16,6 +16,7 @@ import ContentReferenceField from './_fields/ContentReferenceField'
 import DateField from './_fields/Date'
 import FileField from './_fields/FileField'
 import LinkField from './_fields/LinkField'
+import TitleField from './_fields/TitleField'
 import ListField from './_fields/ListField'
 import MenuField from './_fields/MenuField'
 import NumberField from './_fields/NumberField'
@@ -186,6 +187,7 @@ export const fieldsMap = {
   Boolean: BooleanField,
   List: ListField,
   Link: LinkField,
+  Title: TitleField,
   Menu: MenuField,
   Date: DateField,
   Select: SelectField,

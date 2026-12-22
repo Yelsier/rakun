@@ -9,7 +9,7 @@ import type {
   EncodedRelationField,
   RelationFieldValue,
 } from '@rakun-kit/core/client'
-import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
+import { getListField } from '@rakun-kit/core/client'
 import { useQueries } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
@@ -361,7 +361,7 @@ export const IteratorModulePickerDialog = ({
 
         return (data?.items ?? []).map((item) => {
           const translatedTitle = getTranslation(
-            item[option.labelField] as MaybeTranslatableValue<string>
+            getListField(item, [option.labelField])
           )
           const title = String(translatedTitle || item._id)
 

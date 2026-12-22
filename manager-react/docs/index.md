@@ -266,6 +266,13 @@ lists historical sessions by their start date/time. `system.memoryProfiler.read`
 return the normal unavailable state because they do not provide Bun runtime
 memory measurements.
 
+## Title field
+
+`f.title()` renders a single text input joined to a compact H1–H6 selector.
+An optional title with no text is treated as empty, including in working-state
+snapshots. The heading level comes from the field's configured default until
+an editor changes it.
+
 ## Link field picker
 
 The `f.link()` editor always shows Title and Destination inputs. A typed or

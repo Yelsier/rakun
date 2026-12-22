@@ -15,6 +15,7 @@ import type { EncodedSelectField } from './Select'
 import type { EncodedSelfRelationField } from './SelfRelation'
 import type { EncodedSimpleListField } from './SimpleList'
 import type { EncodedStringField } from './String'
+import type { EncodedTitleField } from './Title'
 
 export const FieldUIType = z.enum([
   'Text',
@@ -36,6 +37,7 @@ export const FieldUIType = z.enum([
   'Id',
   'Url',
   'Link',
+  'Title',
   'Menu',
   'DateTime',
   'Time',
@@ -55,6 +57,7 @@ export const FieldType = z.enum([
   'Boolean',
   'List',
   'Link',
+  'Title',
   'Menu',
   'Date',
   'File',
@@ -398,6 +401,7 @@ export type EncodedFieldUnknown =
   | EncodedSelfRelationField
   | EncodedSimpleListField
   | EncodedStringField
+  | EncodedTitleField
 
 export type WithFieldState<F extends AnyFieldLike, State extends FieldState> = FieldWithModifiers<
   Omit<F, keyof AnyFieldLike | FieldModifierKeys> &

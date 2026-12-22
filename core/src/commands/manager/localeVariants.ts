@@ -1,3 +1,4 @@
+import { getTitleText } from "../../lib/fields/Title";
 import {
   getCommandScope,
   mapSequential,
@@ -203,10 +204,10 @@ const getDocumentLabel = ({
 
   if (defaultLanguage) {
     const translated = getTranslation(value, defaultLanguage, languages);
-    if (translated) return String(translated);
+    if (translated) return String(getTitleText(translated) ?? translated);
   }
 
-  return String(value || document._id || "Untitled");
+  return String(getTitleText(value) || value || document._id || "Untitled");
 };
 
 export const buildLocaleVariantList = async ({

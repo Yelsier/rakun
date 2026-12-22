@@ -1,3 +1,4 @@
+import { Title } from '@rakun-kit/react'
 import { Link } from '@rakun-kit/bun'
 
 import type { Props } from '../rakun'
@@ -6,7 +7,7 @@ export default function ServiceGrid({ title, body, services }: Props<'ServiceGri
   return (
     <section className="preview-section">
       <div className="preview-section-heading">
-        <h2 data-rakun-field="title">{title}</h2>
+        <Title {...title} className="preview-section-title" data-rakun-field="title" />
         {body ? <p data-rakun-field="body">{body}</p> : null}
       </div>
       <div className="preview-service-grid" data-rakun-field="services">

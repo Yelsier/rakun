@@ -1,5 +1,7 @@
 'use client'
 
+import { getListField } from '@rakun-kit/core/client'
+
 import { CheckIcon } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
 import type { EncodedSimpleListField } from '@rakun-kit/core/client'
@@ -161,7 +163,7 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
     const items = (queryData?.items ?? []) as Array<Record<string, unknown> & { _id: string }>
     return items.map((item) => ({
       value: item._id,
-      label: String(getTranslation(item[labelField]) || item._id),
+      label: String(getTranslation(getListField(item, [labelField])) || item._id),
     }))
   }, [queryData?.items, getTranslation, labelField])
 

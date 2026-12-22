@@ -39,6 +39,18 @@ the client `ModuleRenderer` with Next.js, define `(name) => import(...)` inside
 a client module so the function does not cross the server boundary and the
 bundler can see the dynamic import.
 
+## Editable headings
+
+Render an `f.title()` field directly with the `Title` component. It renders
+its `headingLevel` (`h1` through `h6`) with its `text` as content and accepts
+standard HTML heading attributes such as `id`, `className`, and `aria-*`.
+
+```tsx
+import { Title } from '@rakun-kit/react'
+
+<Title {...title} className="headline" id="intro" />
+```
+
 ## Render nested modules on the server
 
 Use `ServerModuleRenderer` inside React Server Components. Unlike

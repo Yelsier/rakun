@@ -161,7 +161,7 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
 
   const grid = (title: string, body: string, selected: Document[]) =>
     inline(ServiceGrid.name, {
-      title,
+      title: { text: title, headingLevel: 'h2' },
       body,
       services: selected.map((service) => existing(Service.name, service)),
     })
@@ -184,7 +184,7 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
       modules: [
         inline(Hero.name, {
           eyebrow: 'Independent studio · Madrid & everywhere',
-          title: 'Thoughtful brands. Useful websites.',
+          title: { text: 'Thoughtful brands. Useful websites.', headingLevel: 'h1' },
           body: 'We help small teams find their voice and build a better presence online. Clear thinking, careful design and just enough technology.',
           link: { href: '/services', title: 'Explore our services' },
         }),
@@ -194,7 +194,7 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
           services.filter((service) => service.featured)
         ),
         inline(Carousel.name, {
-          title: 'A few things we could make together',
+          title: { text: 'A few things we could make together', headingLevel: 'h2' },
           slides: [
             project(
               'A slower kind of stay',
@@ -229,7 +229,7 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
       modules: [
         inline(Hero.name, {
           eyebrow: 'What we do',
-          title: 'The right help, at the right moment.',
+          title: { text: 'The right help, at the right moment.', headingLevel: 'h1' },
           body: 'Start with one small piece or bring us in for the whole journey. Our services work well together, but each can stand on its own.',
         }),
         ...Object.entries(categories).map(([slug, category]) =>
@@ -253,12 +253,12 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
       modules: [
         inline(Hero.name, {
           eyebrow: 'The studio',
-          title: 'Small by choice. Curious by nature.',
+          title: { text: 'Small by choice. Curious by nature.', headingLevel: 'h1' },
           body: 'Forma is a small design and development studio based in Madrid. We work with independent businesses, cultural projects and teams doing useful things.',
         }),
         { name: PageSection.name, value: existing(PageSection.name, section) },
         inline(RichSection.name, {
-          title: 'How we work',
+          title: { text: 'How we work', headingLevel: 'h2' },
           body: richText(
             'We start by listening. Then we make a clear plan, share work early and refine it together. We prefer a few useful pages to an endless sitemap, and simple tools your team can use with confidence. After launch, we stay close enough to help things grow.'
           ),
@@ -276,12 +276,12 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
       modules: [
         inline(Hero.name, {
           eyebrow: 'Say hello',
-          title: 'What are you working on?',
+          title: { text: 'What are you working on?', headingLevel: 'h1' },
           body: 'Tell us a little about your project, your timing and what you have in mind. A short email is a good place to start.',
           link: { href: 'mailto:hello@forma.example', title: 'hello@forma.example' },
         }),
         inline(RichSection.name, {
-          title: 'A useful first conversation',
+          title: { text: 'A useful first conversation', headingLevel: 'h2' },
           body: richText(
             'You do not need a finished brief. A few lines about your team, the challenge and your preferred launch date are enough. We can work out the rest together. This is a fictional studio for the Rakun demo; the example email address does not receive messages.'
           ),

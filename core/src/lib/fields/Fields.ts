@@ -13,9 +13,11 @@ import { selectField } from "./Select";
 import { selfRelationField } from "./SelfRelation";
 import { simpleListField } from "./SimpleList";
 import { stringField } from "./String";
+import { titleField } from "./Title";
 
 export const Fields = {
   string: stringField,
+  title: titleField,
   relation: relationField,
   contentReference: contentReferenceField,
   selfRelation: selfRelationField,

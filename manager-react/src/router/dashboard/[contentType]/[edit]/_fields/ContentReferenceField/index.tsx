@@ -1,3 +1,4 @@
+import { getListField } from '@rakun-kit/core/client'
 import type { RefAttributes } from 'react'
 import type z from 'zod'
 import type { FieldUIType } from '@rakun-kit/core/client'
@@ -49,7 +50,7 @@ export const useContentReferenceOptions = (
   const options = ((queryData?.items ?? []) as Array<Record<string, unknown> & { _id: string }>)
     .map((item) => ({
       value: item._id,
-      label: String(getTranslation(item[labelField]) || item._id),
+      label: String(getTranslation(getListField(item, [labelField])) || item._id),
     }))
 
   return {

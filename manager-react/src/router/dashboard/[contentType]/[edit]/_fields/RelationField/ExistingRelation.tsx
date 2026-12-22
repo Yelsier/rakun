@@ -1,3 +1,4 @@
+import { getListField } from '@rakun-kit/core/client'
 import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
 import type { Id } from '@rakun-kit/core/client'
 import { useState } from 'react'
@@ -75,7 +76,7 @@ const ExistingRelation: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
 
   const values = items.map((item) => ({
     value: item._id,
-    label: getTranslation(item[field]) || item._id,
+    label: getTranslation(getListField(item, [field])) || item._id,
   }))
 
   return (

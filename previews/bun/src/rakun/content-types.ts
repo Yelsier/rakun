@@ -33,7 +33,7 @@ export const LinkSection = new ContentType({
 export const RichSection = new ContentType({
   name: 'RichSection',
   fields: {
-    title: f.string().required(),
+    title: f.title('h2'),
     body: f.string().type('RichText').optional(),
   },
   listFields: ['title'],
@@ -76,7 +76,7 @@ export const Hero = new ContentType({
   },
   fields: {
     eyebrow: f.string().optional(),
-    title: f.string(),
+    title: f.title('h1'),
     body: f.string().type('Textarea').optional(),
     link: f.link().optional(),
   },
@@ -128,7 +128,7 @@ export const ServiceGrid = new ContentType({
     description: 'previewBun.modules.serviceGrid.description',
   },
   fields: {
-    title: f.string(),
+    title: f.title('h2'),
     body: f.string().type('Textarea').optional(),
     services: f.relation(Service, 'existing').multiple(),
   },
@@ -153,7 +153,7 @@ export const Carousel = new ContentType({
     description: 'previewBun.modules.carousel.description',
   },
   fields: {
-    title: f.string(),
+    title: f.title('h2'),
     slides: f.relation(CarouselSlide, 'new').multiple().min(1),
   },
   listFields: ['title'],

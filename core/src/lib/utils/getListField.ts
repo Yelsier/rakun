@@ -1,4 +1,6 @@
 import type { MaybeTranslatableValue } from "../types";
+import { getTitleText } from "../fields/Title";
+import { isTranslatableObject } from "./isTranslatableObject";
 
 export const getListField = (
   data: {
@@ -9,7 +11,13 @@ export const getListField = (
 ): MaybeTranslatableValue<string> => {
   for (const f of fields) {
     if (data[f]) {
-      return data[f] as MaybeTranslatableValue<string>;
+      const value = data[f];
+      if (isTranslatableObject(value)) {
+        return Object.fromEntries(
+          Object.entries(value).map(([key, item]) => [key, getTitleText(item) ?? item]),
+        ) as MaybeTranslatableValue<string>;
+      }
+      return (getTitleText(value) ?? value) as MaybeTranslatableValue<string>;
     }
   }
 

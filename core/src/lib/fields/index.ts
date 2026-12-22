@@ -15,3 +15,4 @@ export * from "./Select";
 export * from "./SelfRelation";
 export * from "./SimpleList";
 export * from "./String";
+export * from "./Title";

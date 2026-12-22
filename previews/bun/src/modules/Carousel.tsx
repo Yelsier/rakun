@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Link } from '@rakun-kit/bun'
-import { useClientT } from '@rakun-kit/react'
+import { Title, useClientT } from '@rakun-kit/react'
 
 import type { Props } from '../rakun'
 
@@ -15,11 +15,11 @@ export default function Carousel({ title, slides }: Props<'Carousel'>) {
   return (
     <section
       className="preview-section"
-      aria-label={title}
+      aria-label={title.text}
       aria-roledescription={t({ key: 'previewBun.carouselRole' })}
     >
       <div className="preview-section-heading preview-carousel-heading">
-        <h2 data-rakun-field="title">{title}</h2>
+        <Title {...title} className="preview-section-title" data-rakun-field="title" />
         {slides.length > 1 ? (
           <div className="preview-carousel-controls">
             <button

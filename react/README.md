@@ -13,6 +13,18 @@ Adapters provide its module metadata and DOM instrumentation; applications
 normally receive it through the Bun or Next integration instead of mounting it
 directly.
 
+## Editable headings
+
+Render an `f.title()` field directly with the `Title` component. It renders
+its `headingLevel` (`h1` through `h6`) with its `text` as content and accepts
+standard HTML heading attributes such as `id`, `className`, and `aria-*`.
+
+```tsx
+import { Title } from '@rakun-kit/react'
+
+<Title {...title} className="headline" id="intro" />
+```
+
 Apps provide a module registry, so framework adapters stay open:
 
 ```tsx

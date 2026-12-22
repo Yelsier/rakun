@@ -44,6 +44,7 @@ export * from "./lib/fields/Select";
 export * from "./lib/fields/SelfRelation";
 export * from "./lib/fields/SimpleList";
 export * from "./lib/fields/String";
+export * from "./lib/fields/Title";
 export {
   isIteratorItemVisible,
   isIteratorVisibilityValueEmpty,
