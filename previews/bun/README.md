@@ -46,8 +46,8 @@ The contact address uses the reserved `.example` domain and does not receive mai
 Running `bun preview:bun:seed` again updates the demo pages, services and
 categories in place, including their module content. It preserves unrelated
 records and an existing manager password. Seed outcomes are recorded in the
-persistent event log. Use `seed:layout` below when you only want the shared
-header and footer without resetting page content.
+persistent event log. The seed also updates manager permissions and configures
+the shared header and footer.
 
 The media library uses Bun local storage in `.rakun/media` (outside the build
 output). Override the directory with `RAKUN_MEDIA_DIR` and the private URL signing
@@ -61,12 +61,10 @@ Edit these shared records from the page editor or **Layout → Headers / Footers
 Their independent Save action updates the shared record. The content Template is
 still available for shared body modules.
 
-For an existing preview database, run `bun run preview:bun:seed-layout`.
-It fills unassigned route slots, removes the old demo header/footer from the
-content template and preserves page content, other shared modules, existing
-layout selections and edits to shared records. Outcomes are recorded in the
-persistent event log. Databases with legacy `TemplateContent` slots must first
-run the repository's `migrate:template-content` command.
+The seed fills unassigned route slots, removes the old demo header/footer from
+the content template and preserves other shared modules, existing layout
+selections and edits to shared records. Databases with legacy `TemplateContent`
+slots must first run the repository's `migrate:template-content` command.
 
 The development revalidation token defaults to `preview-bun-token` and can be
 replaced with `RAKUN_REVALIDATE_TOKEN`.

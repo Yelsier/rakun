@@ -1,16 +1,10 @@
-import { MongoClient } from 'mongodb'
 import type { Db, Document } from 'mongodb'
 import {
-  ensureRakunBootstrap,
-  ensureRakunInitialized,
-  getPermissionList,
   ITERATOR_FIELD_NAME,
   recordEvent,
-  shutdownRakun,
   TEMPLATE_ORDER_FIELD_NAME,
 } from '@rakun-kit/core'
 
-import { bootstrap } from './rakun.config'
 import { Footer, Header, Page } from './src/rakun'
 
 export const seedPreviewLayout = async (db: Db) => {
@@ -160,12 +154,6 @@ export const seedPreviewLayout = async (db: Db) => {
           }
         )
     }
-    await db
-      .collection('ManagerRole')
-      .updateOne(
-        { name: 'Bun Preview Admin' },
-        { $set: { permissions: getPermissionList(), updatedAt: new Date() } }
-      )
     const result = { documents, removedTemplateModules: removedKeys.size }
     await log('succeeded', result)
     console.log(`Seeded header and footer layout slots; preserved content on ${documents} pages`)
@@ -173,20 +161,5 @@ export const seedPreviewLayout = async (db: Db) => {
   } catch (error) {
     await log('failed')
     throw error
-  }
-}
-
-if (import.meta.main) {
-  const mongoUri = bootstrap.mongo?.MONGO_URI
-  if (!mongoUri) throw new Error('preview-bun requires bootstrap.mongo.MONGO_URI')
-  const client = new MongoClient(mongoUri)
-  try {
-    ensureRakunBootstrap(bootstrap)
-    await ensureRakunInitialized()
-    await client.connect()
-    await seedPreviewLayout(client.db())
-  } finally {
-    await client.close()
-    await shutdownRakun()
   }
 }
