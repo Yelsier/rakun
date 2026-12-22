@@ -141,7 +141,11 @@ diagnostics. Navigation respects the host `basePath`.
 
 Content with a page route and configured `preview` opens a three-column workspace:
 page structure, scaled live preview, and the selected module inspector. Content
-without preview retains the form editor. No host configuration change is needed.
+without a page route uses the shared centered form layout and its maximum width,
+without the editor frame or section sidebar. A form with only Info shows its
+fields directly, without tabs. Types with additional sections such as history
+keep horizontal section navigation. Routed content without preview retains the
+section editor. No host configuration change is needed.
 
 The preview keeps an actual 1440px desktop or 390px mobile viewport and fits it
 visually to the canvas; narrowing the manager does not change the website's
