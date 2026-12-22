@@ -1,4 +1,5 @@
 import { instrumentRakunBunModuleRoots, type RakunModuleMarker } from './module-instrumentation'
+import { createRakunPreviewPatcher } from '@rakun-kit/react/preview'
 import { collectPreviewSeoReport, type PreviewSeoConfig } from '../preview-seo'
 
 const moduleSelector = '[data-rakun-module]'
@@ -39,7 +40,13 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
 
   const parentOrigin = new URL(document.referrer || location.href).origin
   const postToParent = (message: object) => window.parent.postMessage(message, parentOrigin)
-  const announceReady = () => postToParent({ type: 'rakun:preview:ready' })
+  const patcher = createRakunPreviewPatcher(root)
+  const announceReady = () =>
+    postToParent({
+      type: 'rakun:preview:ready',
+      href: location.href,
+      capabilities: ['text-patches', 'value-patches'],
+    })
   const events = new AbortController()
   const { signal } = events
 
@@ -231,6 +238,13 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         root.toggleAttribute(inspectAttribute, inspecting)
         if (!inspecting) clearOutline()
       }
+      if (message?.type === 'rakun:preview:patch') {
+        postToParent({
+          type: 'rakun:preview:patch-result',
+          requestId: message.requestId,
+          applied: patcher.apply(message),
+        })
+      }
       if (message?.type === 'rakun:preview:update' && typeof message.href === 'string') {
         if (!URL.canParse(message.href, location.href)) return
         const url = new URL(message.href, location.href)
@@ -246,6 +260,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   return () => {
     window.clearTimeout(selectionTimeout)
     events.abort()
+    patcher.dispose()
     root.removeAttribute(inspectAttribute)
     style.remove()
     outline.remove()

@@ -579,6 +579,7 @@ export const EditPageProvider = ({
     ]
   )
   const previewState = useContentPreview({
+    contentType,
     canPreview,
     contentTypeName: contentType.name,
     contentTypeId,

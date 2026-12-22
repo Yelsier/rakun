@@ -12,4 +12,20 @@ describe('Title', () => {
       renderToStaticMarkup(<Title {...title} className="headline" id="intro" aria-label="Intro" />)
     ).toBe('<h4 class="headline" id="intro" aria-label="Intro">A &lt; heading</h4>')
   })
+
+  it('marks explicitly bound titles for local preview updates', () => {
+    expect(
+      renderToStaticMarkup(<Title text="Heading" headingLevel="h2" data-rakun-field="title" />)
+    ).toContain('data-rakun-preview="title"')
+    expect(
+      renderToStaticMarkup(
+        <Title
+          text="Heading"
+          headingLevel="h2"
+          data-rakun-field="title"
+          data-rakun-preview="server"
+        />
+      )
+    ).toContain('data-rakun-preview="server"')
+  })
 })

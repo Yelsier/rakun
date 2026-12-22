@@ -146,8 +146,23 @@ without preview retains the form editor. No host configuration change is needed.
 The preview keeps an actual 1440px desktop or 390px mobile viewport and fits it
 visually to the canvas; narrowing the manager does not change the website's
 breakpoints. Resizing panels, selecting modules, and changing inspector sections
-keep the field editors mounted. Preview updates are debounced after field changes.
+keep the field editors mounted. Preview updates are debounced by 150 ms after field changes.
 The preview can use browser fullscreen without creating a second iframe.
+
+With the official Bun and Next bridges, eligible content and Template values
+are sent directly to the iframe over `postMessage`. Hydrated client modules
+update their props without remounting, so select-driven styles, booleans,
+numbers, dates, link labels, RichText and pure lists use their normal renderer.
+Server modules use explicit text, link, attribute, class, visibility or style
+bindings. See the React manual for the complete field matrix and examples.
+The manager checks encoded field visibility/type and `hasGetHook` metadata;
+private fields, slug transforms, custom editors and output hooks keep the server
+path. It advances its preview baseline
+only after the iframe acknowledges the entire batch. Dynamic Data binding edits,
+affected dynamic dependencies, missing bindings, locale fallbacks and structural
+changes use the normal API snapshot flow. Legacy hosts retain that flow too.
+An explicit refresh and SEO analysis always render through the server. These
+visual updates do not replace collaboration synchronization, Save, or validation.
 
 The tree follows rendered order and identifies page content, shared template
 entries and layout slots with accessible source labels.

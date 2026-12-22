@@ -7,12 +7,16 @@ import { useSession } from '@/state/session'
 import type { ContentTypeRouteMeta } from '../edit.types'
 import { buildSeoChecks, getSeoScore } from '../_components/seo-analysis'
 import { shouldDeferPreviewError } from './preview-validation'
+import { usePreviewPatches } from './usePreviewPatches'
+import type { PreviewWorkingSnapshot } from './preview-patches'
+import type { EncodedContentType } from '@rakun-kit/core/client'
 
 import { useManagerMutation } from '@/client/react'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import type { ManagerPreviewConfig } from '@/router/shared/types'
 
 type UseContentPreviewParams = {
+  contentType: EncodedContentType
   canPreview: boolean
   contentTypeName: string
   contentTypeId?: string
@@ -198,6 +202,7 @@ const buildPreviewFrameUrl = ({
 }
 
 export const useContentPreview = ({
+  contentType,
   canPreview,
   contentTypeName,
   contentTypeId,
@@ -217,7 +222,14 @@ export const useContentPreview = ({
   const { hasPermissions } = useSession()
   const canSaveSeoAudit = hasPermissions(['content.SeoSettings.own'])
   const previewFrameRef = useRef<HTMLIFrameElement>(null)
+  const {
+    invalidate: invalidatePatches,
+    expectRender,
+    receive: receivePatchMessage,
+    tryPatch,
+  } = usePreviewPatches(previewFrameRef, contentType)
   const previewRequestId = useRef(0)
+  const previewApiRequest = useRef<Promise<unknown> | null>(null)
   const previewBridgeReady = useRef(false)
   const pendingModuleFocus = useRef<PreviewFocusTarget | null>(null)
   const focusModule = useCallback(
@@ -392,6 +404,10 @@ export const useContentPreview = ({
       }
       if (event.source !== previewFrameRef.current?.contentWindow) return
 
+      if (event.data && typeof event.data === 'object') {
+        receivePatchMessage(event.data, preview?.tokenParam ?? defaultPreviewTokenParam)
+      }
+
       const selectMessage = readPreviewModuleSelectMessage(event.data)
 
       if (selectMessage) {
@@ -497,9 +513,17 @@ export const useContentPreview = ({
     previewRoute,
     languageCode,
     saveSeoAudit,
+    receivePatchMessage,
   ])
 
   useEffect(() => clearPreviewBridgeFallback, [clearPreviewBridgeFallback])
+
+  useEffect(
+    () => () => {
+      previewRequestId.current += 1
+    },
+    []
+  )
 
   useEffect(() => clearSeoAnalysisTimeout, [clearSeoAnalysisTimeout])
 
@@ -520,9 +544,33 @@ export const useContentPreview = ({
       setPreviewError(null)
 
       const requestId = ++previewRequestId.current
+      const snapshot: PreviewWorkingSnapshot = JSON.parse(
+        JSON.stringify({
+          identity: JSON.stringify([
+            contentTypeName,
+            contentTypeId,
+            languageCode,
+            previewRoute.key,
+          ]),
+          data,
+          templateModules,
+          languageCode,
+        })
+      )
 
       try {
-        const result = await createPreview({
+        if (automatic && previewOpen && previewBridgeReady.current) {
+          const applied = await tryPatch(snapshot, requestId)
+          if (requestId !== previewRequestId.current) return true
+          if (applied) {
+            setPreviewWaitingForFields(false)
+            return true
+          }
+        }
+        invalidatePatches()
+        await previewApiRequest.current?.catch(() => undefined)
+        if (requestId !== previewRequestId.current) return true
+        const request = createPreview({
           contentType: contentTypeName,
           documentId: contentTypeId,
           data,
@@ -530,10 +578,15 @@ export const useContentPreview = ({
           languageCode,
           routeKey: previewRoute.key,
         })
+        previewApiRequest.current = request
+        const result = await request.finally(() => {
+          if (previewApiRequest.current === request) previewApiRequest.current = null
+        })
 
         if (requestId !== previewRequestId.current) return true
 
         setPreviewWaitingForFields(false)
+        expectRender(result.token, snapshot)
         updatePreviewFrame({
           forceUrl: !previewOpen || !previewUrl,
           path: result.path,
@@ -567,6 +620,9 @@ export const useContentPreview = ({
       readTemplateModules,
       t,
       updatePreviewFrame,
+      expectRender,
+      invalidatePatches,
+      tryPatch,
     ]
   )
 
@@ -583,15 +639,22 @@ export const useContentPreview = ({
     clearSeoAnalysisTimeout()
 
     const requestId = ++previewRequestId.current
+    invalidatePatches()
 
     try {
-      const result = await createPreview({
+      await previewApiRequest.current?.catch(() => undefined)
+      if (requestId !== previewRequestId.current) return
+      const request = createPreview({
         contentType: contentTypeName,
         documentId: contentTypeId,
         data,
         templateModules,
         languageCode,
         routeKey: previewRoute.key,
+      })
+      previewApiRequest.current = request
+      const result = await request.finally(() => {
+        if (previewApiRequest.current === request) previewApiRequest.current = null
       })
 
       if (requestId !== previewRequestId.current) return
@@ -628,6 +691,7 @@ export const useContentPreview = ({
     readTemplateModules,
     t,
     updatePreviewFrame,
+    invalidatePatches,
   ])
 
   useEffect(() => {

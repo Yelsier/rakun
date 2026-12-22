@@ -77,6 +77,7 @@ export const encodeContentTypeForManager = <T extends ContentType>(
       ? removeSchemaFromField(ct.fields[ITERATOR_FIELD_NAME], true)
       : undefined,
     hasSeo: ct.hasSeo,
+    hasGetHook: !!ct.hooks?.onGet,
     routes,
     isInternal: ct.isInternal,
     fields: Object.fromEntries(

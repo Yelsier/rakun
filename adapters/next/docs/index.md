@@ -279,7 +279,25 @@ only for dynamic routes because Next treats that prop as request-time data.
 Mount manager previews on a separate dynamic route.
 
 Preview pages rendered with `RakunPageRenderer` install the Rakun preview
-bridge automatically. Besides live snapshot updates and module selection, the
+bridge. Eligible content and Template text edits are patched locally after the
+manager's 150 ms debounce, without navigating or requesting another API snapshot.
+Bind a direct text element with `data-rakun-field="description"` and
+`data-rakun-preview="text"`; `Title` from `@rakun-kit/react` needs only
+`data-rakun-field="title"`. The iframe acknowledges whole batches. Dynamic Data
+binding changes, affected dynamic dependencies, missing bindings and structural
+changes retain server rendering. See the React manual for binding requirements,
+nested paths and text attribute support.
+
+In preview, the instrumenter also registers already loaded client module
+elements that retain their original module props across the RSC boundary.
+Eligible value changes clone that client element with updated props, preserving
+its identity and state. This covers selects, numbers, booleans, dates, links,
+RichText and pure lists. Evaluated server components continue using explicit
+DOM bindings or server rendering. Server bindings also cover links, class maps,
+attributes, visibility and supported styles; see the React manual's field
+matrix. A field or module marked `data-rakun-preview="server"` opts out.
+
+Besides live snapshot updates and module selection, the
 bridge blocks link navigation, including modified and middle clicks, even when
 module inspection is disabled. Other page controls remain interactive. The
 bridge can return a sanitized on-page SEO snapshot to the manager. It combines

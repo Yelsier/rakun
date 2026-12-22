@@ -1003,6 +1003,7 @@ export const EncodedContentTypeSchema = z.object({
   schemaVersion: z.number().optional(),
   versioning: z.union([z.boolean(), z.object({ maxVersions: z.number().optional() })]).optional(),
   documentVisibility: z.boolean().optional(),
+  hasGetHook: z.boolean().optional(),
   dynamicData: DynamicDataOptionsSchema.optional(),
   dynamicDataSource: z.boolean().optional(),
   permissions: z

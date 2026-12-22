@@ -130,6 +130,14 @@ for service-to-service traffic rather than its public TCP proxy URL.
 
 Do not import React, Next, Express or Vite into core configuration modules.
 
+Manager content-type metadata includes the derived `hasGetHook` boolean, also
+on nested inline content types. It reports whether `hooks.onGet` transforms
+output without exposing the hook function. Official managers retain server
+preview resolution for these types, slug normalization, private fields,
+custom editors, Dynamic Data and references requiring population. Plain values
+can otherwise update locally in a compatible preview renderer. Older metadata
+without this flag keeps the server path. This flag is not a bootstrap option.
+
 For durable event processing, adapter defaults, authenticated external ticks,
 host shutdown, separate persistent workers and shared backlog monitoring, read
 [execution.md](execution.md). Next supplies a protected task endpoint; Express

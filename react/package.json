@@ -46,6 +46,12 @@
     "react-dom": "^19.2.0"
   },
   "exports": {
+    "./preview": {
+      "types": "./dist/esm/preview.d.ts",
+      "import": "./dist/esm/preview.js",
+      "require": "./dist/cjs/preview.js",
+      "default": "./dist/esm/preview.js"
+    },
     ".": {
       "types": "./dist/esm/index.d.ts",
       "import": "./dist/esm/index.js",

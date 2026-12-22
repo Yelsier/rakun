@@ -1,6 +1,7 @@
-import type { ComponentType } from 'react'
+import { useEffect, type ComponentType } from 'react'
 import { hydrateRoot } from 'react-dom/client'
 import { PageInfoProvider } from '@rakun-kit/react'
+import { registerRakunPreviewModule } from '@rakun-kit/react/preview'
 
 import { RakunPathnameProvider } from '../browser'
 import { registerRakunClientRoot } from './events'
@@ -30,6 +31,7 @@ export const hydrateRakunModule = (
 ): void => {
   const page = getPagePayload()
   if (!page) return
+  const { info, literals } = page
   for (const element of document.querySelectorAll<HTMLElement>('[data-rakun-client]')) {
     if (
       element.dataset.rakunClient !== name ||
@@ -42,17 +44,34 @@ export const hydrateRakunModule = (
     const props = page.modules[Number(element.dataset.rakunClientIndex)]
     if (!props) continue
     element.dataset.rakunHydrated = 'true'
-    const root = hydrateRoot(
-      element,
-      <RakunPathnameProvider pathname={window.location.pathname}>
-        <PageInfoProvider value={page.info} literals={page.literals} serialize={false}>
-          <Component {...props} />
-        </PageInfoProvider>
-      </RakunPathnameProvider>,
-      {
-        identifierPrefix: element.dataset.rakunIdentifierPrefix,
-      }
-    )
+    function HydratedModule({ value }: { value: Record<string, unknown> }) {
+      useEffect(() => {
+        const entryType = element.dataset.rakunEntryType
+        const moduleIndex = Number(element.dataset.rakunModuleIndex)
+        const index = Number(element.dataset.rakunIndex)
+        if (
+          (entryType !== 'content' && entryType !== 'template') ||
+          !Number.isSafeInteger(moduleIndex) ||
+          !Number.isSafeInteger(index)
+        )
+          return
+        return registerRakunPreviewModule(
+          { entryType, moduleIndex, moduleType: name, index },
+          props,
+          (next) => root.render(<HydratedModule value={next} />)
+        )
+      }, [])
+      return (
+        <RakunPathnameProvider pathname={window.location.pathname}>
+          <PageInfoProvider value={info} literals={literals} serialize={false}>
+            <Component {...value} />
+          </PageInfoProvider>
+        </RakunPathnameProvider>
+      )
+    }
+    const root = hydrateRoot(element, <HydratedModule value={props} />, {
+      identifierPrefix: element.dataset.rakunIdentifierPrefix,
+    })
     registerRakunClientRoot(root)
   }
 }

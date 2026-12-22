@@ -58,6 +58,24 @@ The Bun web handler resolves the preview token through Rakun's
 rendered modules on hover and opens their editing section on click. The bridge
 blocks link navigation even when inspection is disabled: ordinary, modified and
 middle clicks on links are intercepted while other page controls stay interactive.
+The preview bridge supports local text patches after the manager's 150 ms
+debounce. Bind direct text with `data-rakun-field="description"` and
+`data-rakun-preview="text"`; `Title` from `@rakun-kit/react` needs only
+`data-rakun-field="title"`. These changes update the iframe without another API
+snapshot or HTML replacement, retaining client component state. Dynamic Data
+binding edits, affected dynamic dependencies and unsupported changes keep the
+normal server path. See the React manual for nested paths, text attributes and
+binding restrictions. This works in development and production previews.
+
+Already hydrated client modules also register a local props renderer. Eligible
+select, number, boolean, date, link, RichText and pure-list changes rerender the
+same React root with new props, preserving component state and recomputing
+classes and conditional markup without fetching HTML. Registration happens
+after hydration and is removed when navigation unmounts the root. Server
+modules can additionally bind links, attributes, class maps, visibility and
+styles; see the React manual's field matrix. No component is imported or loaded
+merely to satisfy a local patch.
+
 The preview bridge also supports **SEO → Analysis → Generate report** in development
 and production. It reports the current preview SEO metadata, rendered headings,
 image alt attributes and JSON-LD, including when the preview updates in place.

@@ -72,6 +72,12 @@ dot paths, including zero-based array positions (`slides.0.title`). Select modul
 then highlights the marked element and opens/focuses its field in the manager.
 Unmarked areas retain whole-module selection. See [the manual](docs/index.md).
 
+For local text updates, add `data-rakun-preview="text"` to a direct text binding.
+`<Title {...title} data-rakun-field="title" />` enables its text binding
+automatically. Eligible edits reach the iframe after 150 ms without another
+preview API request; Dynamic Data and unsupported changes use server rendering.
+See the React manual for the binding contract and text attribute support.
+
 ## API + manager with a separate frontend
 
 Set `web: false` to keep the API and manager in Bun and render the public site

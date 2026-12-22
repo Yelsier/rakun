@@ -16,6 +16,9 @@ export default function Carousel({ title, slides }: Props<'Carousel'>) {
     <section
       className="preview-section"
       aria-label={title.text}
+      data-rakun-field="title"
+      data-rakun-preview="title"
+      data-rakun-preview-attribute="aria-label"
       aria-roledescription={t({ key: 'previewBun.carouselRole' })}
     >
       <div className="preview-section-heading preview-carousel-heading">
@@ -55,12 +58,22 @@ export default function Carousel({ title, slides }: Props<'Carousel'>) {
           </div>
           <div className="preview-slide-copy">
             {slide.eyebrow ? (
-              <p className="preview-eyebrow" data-rakun-field={`slides.${index}.eyebrow`}>
+              <p
+                className="preview-eyebrow"
+                data-rakun-field={`slides.${index}.eyebrow`}
+                data-rakun-preview="text"
+              >
                 {slide.eyebrow}
               </p>
             ) : null}
-            <h3 data-rakun-field={`slides.${index}.title`}>{slide.title}</h3>
-            {slide.body ? <p data-rakun-field={`slides.${index}.body`}>{slide.body}</p> : null}
+            <h3 data-rakun-field={`slides.${index}.title`} data-rakun-preview="text">
+              {slide.title}
+            </h3>
+            {slide.body ? (
+              <p data-rakun-field={`slides.${index}.body`} data-rakun-preview="text">
+                {slide.body}
+              </p>
+            ) : null}
             {slide.link ? (
               <Link href={slide.link.href} data-rakun-field={`slides.${index}.link`}>
                 {slide.link.title} <span aria-hidden="true">↗</span>

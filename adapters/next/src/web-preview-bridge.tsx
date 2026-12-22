@@ -1,5 +1,6 @@
 import Script from 'next/script'
 import type { PageOutput } from '@rakun-kit/core/contracts'
+import { createRakunPreviewPatcher } from '@rakun-kit/react/preview'
 
 import {
   rakunPreviewInspectorMessageType,
@@ -76,13 +77,19 @@ export const RakunPreviewBridge = ({
   const postToParent = (message) => {
     window.parent?.postMessage(message, parentOrigin);
   };
+  const announceReady = () => postToParent({
+    type: readyMessageType,
+    href: window.location.href,
+    capabilities: ["text-patches", "value-patches"],
+  });
 
   if (window[bridgeKey]) {
-    postToParent({ type: readyMessageType });
+    announceReady();
     return;
   }
 
   window[bridgeKey] = true;
+  const patcher = (${createRakunPreviewPatcher.toString()})(document);
 
   const moduleSelector = "[data-rakun-module]";
   const inspectClassName = "rakun-preview-module-inspecting";
@@ -472,6 +479,15 @@ export const RakunPreviewBridge = ({
     if (event.source !== window.parent) return;
     if (event.origin !== parentOrigin) return;
 
+    if (event.data?.type === "rakun:preview:patch") {
+      postToParent({
+        type: "rakun:preview:patch-result",
+        requestId: event.data.requestId,
+        applied: patcher.apply(event.data),
+      });
+      return;
+    }
+
     if (event.data?.type === focusMessageType) {
       const message = event.data;
       const hasLayout = typeof message.layoutKey === "string";
@@ -537,13 +553,14 @@ export const RakunPreviewBridge = ({
   });
 
   window.addEventListener("pagehide", () => {
+    patcher.dispose();
     window.clearTimeout(selectionTimeout);
     selectedModule = null;
     hoveredModule = null;
     hideOverlay();
   });
 
-  postToParent({ type: readyMessageType });
+  announceReady();
 })();
 `
 

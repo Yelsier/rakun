@@ -10,7 +10,11 @@ export const Title = forwardRef<HTMLHeadingElement, TitleProps>(function Title(
   ref
 ) {
   return (
-    <Heading ref={ref} {...props}>
+    <Heading
+      ref={ref}
+      data-rakun-preview={'data-rakun-field' in props ? 'title' : undefined}
+      {...props}
+    >
       {text}
     </Heading>
   )

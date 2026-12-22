@@ -81,9 +81,7 @@ export const getPreviewContentModuleIndexes = (
   const templateIds = new Set(templateModuleIds)
   let contentModuleIndex = 0
 
-  return modules.map((module) =>
-    templateIds.has(module._id) ? undefined : contentModuleIndex++
-  )
+  return modules.map((module) => (templateIds.has(module._id) ? undefined : contentModuleIndex++))
 }
 
 export const resolveRakunDevToolbarOptions = (
@@ -183,7 +181,12 @@ export async function RakunPageRenderer({
         }
 
         return (
-          <RakunModuleInstrumentation key={key} __rakunModuleBoundary meta={instrumentationMeta}>
+          <RakunModuleInstrumentation
+            key={key}
+            __rakunModuleBoundary
+            meta={instrumentationMeta}
+            module={previewConfig ? module : undefined}
+          >
             <Component {...module} />
           </RakunModuleInstrumentation>
         )

@@ -265,6 +265,10 @@ routes; doing so for a static route would opt it into dynamic rendering. Keep
 preview rendering in a separate dynamic route.
 
 `RakunPageRenderer` automatically adds the preview bridge to preview pages.
+Direct text bindings (`data-rakun-field` plus `data-rakun-preview="text"`) and
+`Title` with `data-rakun-field` support local preview updates after 150 ms,
+without a new preview API request. Dynamic Data and unsupported edits keep
+server rendering; see the React manual for binding requirements.
 The bridge supports live updates, module selection, and the manager's rendered
 SEO report. The report combines resolved Rakun SEO metadata with the rendered
 heading, image, and JSON-LD structure, sanitizes the preview token, and ignores

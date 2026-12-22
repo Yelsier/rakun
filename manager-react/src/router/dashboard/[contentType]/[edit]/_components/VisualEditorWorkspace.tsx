@@ -141,7 +141,7 @@ export const VisualEditorWorkspace = () => {
           return
         last = state
         void page.previewState.handlePreview({ automatic: true })
-      }, 700)
+      }, 150)
     }
     window.addEventListener('rakun-manager:field-change', changed)
     return () => {
