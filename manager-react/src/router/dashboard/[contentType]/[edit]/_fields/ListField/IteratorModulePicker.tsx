@@ -38,6 +38,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { decodeCamelCase } from '@/helpers/decodeCamelCase'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
 import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
@@ -517,38 +518,49 @@ export const IteratorModulePickerDialog = ({
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-6">
             <div className="grid shrink-0 gap-3">
-              <SearchInput
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('modules.searchModules')}
-              />
-              {sharedTemplate ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={templateCheckboxId}
-                      checked={addToTemplate}
-                      onCheckedChange={(checked) => {
-                        setAddToTemplate(checked === true)
-                        setSelectedCategory(ALL_CATEGORIES)
-                      }}
-                      aria-describedby={`${templateCheckboxId}-description`}
-                    />
-                    <label
-                      htmlFor={templateCheckboxId}
-                      className="manager-field-action flex cursor-pointer items-center text-sm leading-5"
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <SearchInput
+                  className="sm:flex-1"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={t('modules.searchModules')}
+                />
+                {sharedTemplate ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <label
+                        htmlFor={templateCheckboxId}
+                        className="manager-field-action flex min-h-9 shrink-0 cursor-pointer items-center gap-2 text-sm leading-5"
+                      >
+                        <Checkbox
+                          id={templateCheckboxId}
+                          checked={addToTemplate}
+                          onCheckedChange={(checked) => {
+                            setAddToTemplate(checked === true)
+                            setSelectedCategory(ALL_CATEGORIES)
+                          }}
+                          aria-describedby={`${templateCheckboxId}-description`}
+                        />
+                        <span>{t('contentEdit.addTemplateModule')}</span>
+                      </label>
+                    </TooltipTrigger>
+                    <p
+                      id={`${templateCheckboxId}-description`}
+                      className="sr-only"
                     >
-                      {t('contentEdit.addTemplateModule')}
-                    </label>
-                  </div>
-                  <p
-                    id={`${templateCheckboxId}-description`}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {t('modules.sharedTemplateDescription')}
-                  </p>
-                </div>
-              ) : null}
+                      {t('modules.sharedTemplateDescription')}
+                    </p>
+                    <TooltipContent
+                      side="bottom"
+                      align="end"
+                      sideOffset={6}
+                      className="max-w-64 text-wrap"
+                    >
+                      {t('modules.sharedTemplateDescription')}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+              </div>
               {categories.length > 1 ? (
                 <div className="flex flex-wrap gap-2">
                   <Button
