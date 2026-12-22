@@ -219,15 +219,20 @@ export const useContentPreview = ({
   const previewFrameRef = useRef<HTMLIFrameElement>(null)
   const previewRequestId = useRef(0)
   const previewBridgeReady = useRef(false)
-  const focusedModule = useRef<PreviewFocusTarget | null>(null)
+  const pendingModuleFocus = useRef<PreviewFocusTarget | null>(null)
   const focusModule = useCallback(
     (target: PreviewFocusTarget) => {
-      focusedModule.current = target
+      pendingModuleFocus.current = target
       if (!preview || !previewBridgeReady.current) return
-      previewFrameRef.current?.contentWindow?.postMessage(
+      const frameWindow = previewFrameRef.current?.contentWindow
+      if (!frameWindow) return
+
+      frameWindow.postMessage(
         { type: 'rakun:preview:focus-module', ...target },
         new URL(preview.webBaseUrl.toString(), window.location.origin).origin
       )
+      // Only selections made while the bridge is unavailable need to be replayed.
+      pendingModuleFocus.current = null
     },
     [preview]
   )
@@ -469,7 +474,7 @@ export const useContentPreview = ({
       previewBridgeReady.current = true
       clearPreviewBridgeFallback()
       postPreviewInspectorMessage(previewInspectorEnabled)
-      if (focusedModule.current) focusModule(focusedModule.current)
+      if (pendingModuleFocus.current) focusModule(pendingModuleFocus.current)
       postSeoAnalysisMessage()
     }
 

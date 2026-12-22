@@ -188,6 +188,8 @@ The optional preview selection mode intercepts module clicks only while enabled.
 Next and Bun bridges also accept the additive `rakun:preview:focus-module`
 message from their authorized parent to scroll/highlight a module selected in the
 tree. The outline disappears after 1.5 seconds; the inspector keeps its selection.
+Field changes and preview refreshes do not repeat the selection highlight or scroll.
+Selections made while the preview is loading are applied once when it is ready.
 Custom/older hosts can omit this capability; tree and inspector still work.
 Preview hosts can also send an optional module-relative `fieldPath` with
 `rakun:preview:select-module`. Bun derives it from the nearest
