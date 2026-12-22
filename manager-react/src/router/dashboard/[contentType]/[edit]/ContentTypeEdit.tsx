@@ -170,12 +170,12 @@ const FieldTags = ({
   const t = useTranslations()
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
-      {children}
       {isTranslatable ? (
         <FieldMetaIcon label={t('contentEdit.translatableField')}>
           <Languages aria-hidden="true" size={16} />
         </FieldMetaIcon>
       ) : null}
+      {children}
     </div>
   )
 }

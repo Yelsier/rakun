@@ -357,6 +357,11 @@ explicit, backward-compatible modifier. Other modifiers include `.multiple()`,
 Special manager editors are selected with `.type(...)`, for example `Slug`,
 `RichText`, `Email`, `Password` and `Image`.
 
+Use `f.select(['draft', 'published']).segmented()` to display options as
+horizontal segments in the manager. It also works with `.multiple()` and its
+item limits. This changes presentation only: single selections remain strings,
+multiple selections remain arrays, and field modifiers can be chained in any order.
+
 Plugin field factories created with `createPluginField` must declare
 serializable `meta.capabilities`. `valueKind` (`string`, `richText`, `number`,
 `boolean`, `date`, `object`, `array`, or `unknown`) drives Dynamic Data type

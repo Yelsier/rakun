@@ -30,7 +30,8 @@ The seeded manager login is
 - **Service grid**: an ordered selection of existing services. Editing a service
   or category updates the related cards wherever they appear.
 - **Project carousel**: three fictional projects with inline slides, editable
-  text, a color selector, optional links and previous/next buttons. Its artwork
+  text, a segmented color selector (`f.select(...).segmented()`), optional links
+  and previous/next buttons. Its artwork
   uses CSS, so the seed needs no downloads or external image services.
 - The existing page section, rich text, link and counter modules remain
   available. The Studio page includes the rich text editor and client counter.

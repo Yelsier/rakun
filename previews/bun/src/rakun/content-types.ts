@@ -141,7 +141,7 @@ export const CarouselSlide = new ContentType({
     eyebrow: f.string().optional(),
     title: f.string(),
     body: f.string().type('Textarea').optional(),
-    tone: f.select(['sage', 'sand', 'lavender']),
+    tone: f.select(['sage', 'sand', 'lavender']).segmented(),
     link: f.link().optional(),
   },
 }).hideFromManager()

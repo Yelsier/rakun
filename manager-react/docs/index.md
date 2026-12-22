@@ -513,6 +513,13 @@ label. Activating it opens the guidance in a popover, including inside iterator
 and nested blocks modules. The manager resolves a translation key through its
 active locale and falls back to displaying the supplied string directly.
 
+Select fields configured with core `.segmented()` show their options as a
+horizontal button group instead of a dropdown. Both single and multiple
+selections support keyboard navigation; multiple selections retain their item
+limits. Optional single selections can be cleared by pressing the selected
+segment again. Required single selections stay selected. Long groups scroll
+horizontally inside narrow panels.
+
 ## Route SEO analysis
 
 The SEO tab of routeable content has separate Metadata and Analysis views.

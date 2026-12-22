@@ -22,6 +22,10 @@ Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,
 `RakunBootstrapOptions` as the other Rakun adapters; the other fields belong to
 the Bun framework.
 
+When rebuilding this package in a workspace, its `build` and `build:esm` scripts
+restore the CLI's executable permission so existing `rakun-bun` links keep working
+after `dist` is recreated.
+
 ```ts
 import type { RakunBunConfig } from '@rakun-kit/bun'
 import { createRakunBootstrap } from './src/rakun/bootstrap'

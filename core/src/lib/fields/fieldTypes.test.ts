@@ -262,6 +262,57 @@ describe('field type inference', () => {
     expect(time.getInputSchema().safeParse('not-a-time').success).toBe(false)
   })
 
+  it('preserves segmented select presentation, values and modifiers in either chaining order', () => {
+    const Segmented = new ContentType({
+      name: 'SegmentedSelect',
+      fields: {
+        tone: f.select(['sage', 'sand']).optional().segmented().translatable(),
+        tags: f.select(['one', 'two', 'three']).segmented().multiple().min(1).max(2),
+        reverse: f.select(['one', 'two']).multiple().max(1).segmented().optional(),
+        dropdown: f.select(['one', 'two']),
+      },
+    })
+    const encoded = encodeContentTypeForManager(Segmented)
+    expect(encoded.fields.tone).toMatchObject({
+      segmented: true,
+      isRequired: false,
+      isTranslatable: true,
+      config: { ui: 'Select', segmented: true },
+    })
+    expect(encoded.fields.tags).toMatchObject({
+      segmented: true,
+      isMultiple: true,
+      minItems: 1,
+      maxItems: 2,
+      config: { ui: 'MultiSelect' },
+    })
+    expect(encoded.fields.reverse).toMatchObject({
+      segmented: true,
+      isMultiple: true,
+      isRequired: false,
+      maxItems: 1,
+    })
+    expect(encoded.fields.dropdown.config.segmented).toBeUndefined()
+
+    const single: DataInput<typeof Segmented>['tone'] = { _tag: 'Translatable', en: 'sage' }
+    const multiple: DataInput<typeof Segmented>['tags'] = ['one', 'two']
+    expect(Segmented.fields.tone.getInputSchema().parse(single)).toEqual(single)
+    expect(
+      Segmented.fields.tone.getInputSchema().safeParse({ _tag: 'Translatable', en: 'other' })
+        .success
+    ).toBe(false)
+    for (const schema of [
+      Segmented.fields.tags.getInputSchema(),
+      Segmented.fields.tags.getSchema(),
+      Segmented.fields.tags.getOutputSchema(),
+    ]) {
+      expect(schema.parse(multiple)).toEqual(multiple)
+      expect(schema.safeParse([]).success).toBe(false)
+      expect(schema.safeParse(['one', 'two', 'three']).success).toBe(false)
+      expect(schema.safeParse(['other']).success).toBe(false)
+    }
+  })
+
   it('limits arrays and multiple fields by item count', () => {
     const LimitedItem = new ContentType({
       name: 'LimitedItem',
