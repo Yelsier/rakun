@@ -137,6 +137,19 @@ Deep links support `/debugging/events?correlationId=...`,
 `/debugging/logs?correlationId=...`. Legacy `/schedules?jobId=...` opens execution
 diagnostics. Navigation respects the host `basePath`.
 
+## User role permissions
+
+Settings → User Roles groups permissions into collapsible sections and resource
+rows. Search matches resource names, full permission identifiers and translated
+labels, ignoring case and accents. Matching resources keep all their actions
+visible so content read/write dependencies can be edited together.
+
+Selection counts reflect the current form. The global checkbox affects every
+available permission, including while searching; a resource checkbox affects all
+of that resource's actions. Searching or collapsing sections preserves unsaved
+selections. Custom permissions keep their complete identifiers; permissions
+without a resource namespace appear under Other permissions.
+
 ## Visual page editor
 
 Content with a page route and configured `preview` opens a three-column workspace:

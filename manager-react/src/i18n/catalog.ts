@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 22
+export const MANAGER_CATALOG_VERSION = 24
 
 export const managerMessages = {
   'contentEdit.editorOptions': { defaultMessage: 'Editor options' },
@@ -2264,7 +2264,38 @@ export const managerMessages = {
   'settings.roles.deleteConfirm': {
     defaultMessage: 'Are you sure you want to delete this role?',
   },
-  'settings.roles.toggleAll': { defaultMessage: 'Toggle all' },
+  'settings.roles.toggleAll': { defaultMessage: 'Select all permissions' },
+  'settings.roles.permissions': { defaultMessage: 'Permissions' },
+  'settings.roles.allResourcePermissions': { defaultMessage: 'All permissions for this resource' },
+  'settings.roles.individualPermissions': { defaultMessage: 'Individual permissions' },
+  'settings.roles.search': { defaultMessage: 'Search resources or permissions...' },
+  'settings.roles.clearSearch': { defaultMessage: 'Clear permission search' },
+  'settings.roles.selectedCount': {
+    defaultMessage: '{selected} of {total} selected',
+    params: { selected: 'number', total: 'number' },
+  },
+  'settings.roles.selectResource': {
+    defaultMessage: 'Select all permissions for {resource}',
+    params: { resource: 'string' },
+  },
+  'settings.roles.expandAll': { defaultMessage: 'Expand all' },
+  'settings.roles.collapseAll': { defaultMessage: 'Collapse all' },
+  'settings.roles.sectionContent': { defaultMessage: 'Content' },
+  'settings.roles.sectionSystem': { defaultMessage: 'System' },
+  'settings.roles.sectionReview': { defaultMessage: 'Review and approval' },
+  'settings.roles.sectionAuth': { defaultMessage: 'Security' },
+  'settings.roles.sectionOther': { defaultMessage: 'Other permissions' },
+  'settings.roles.actionOwn': { defaultMessage: 'Manage own' },
+  'settings.roles.actionReadAny': { defaultMessage: 'Read any' },
+  'settings.roles.actionUpdateAny': { defaultMessage: 'Edit any' },
+  'settings.roles.actionDeleteAny': { defaultMessage: 'Delete any' },
+  'settings.roles.actionRead': { defaultMessage: 'Read' },
+  'settings.roles.actionManage': { defaultMessage: 'Manage' },
+  'settings.roles.actionConfigure': { defaultMessage: 'Configure' },
+  'settings.roles.actionSelfApprove': { defaultMessage: 'Self-approve' },
+  'settings.roles.noResults': { defaultMessage: 'No resources or permissions match your search.' },
+  'settings.roles.noPermissions': { defaultMessage: 'No permissions available.' },
+  'settings.roles.loadError': { defaultMessage: 'Could not load permissions.' },
   'settings.roles.updated': { defaultMessage: 'Role updated successfully!' },
   'settings.roles.created': { defaultMessage: 'Role created successfully!' },
   'settings.roles.deleted': { defaultMessage: 'Role deleted successfully!' },
