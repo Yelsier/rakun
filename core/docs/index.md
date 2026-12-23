@@ -585,15 +585,26 @@ optional are grouped under the conventional `## Optional` heading and retain
 their section titles as third-level headings.
 
 The authenticated `manager.localeVariants.list` result exposes `path` on a
-language assignment only when its exact document is published and has a route
-map. This is the supported manager-facing way to build a contextual View page
-action; do not query hidden `RouteMap` records from manager UI code.
+language assignment when its exact document is published or hidden and has a
+route map. Hidden documents use their generated identifier-based path. This is
+the supported manager-facing way to build a contextual View page action; do not
+query hidden `RouteMap` records from manager UI code.
 
 For routeable content types with document visibility, only explicit
 `published` and `hidden` values are eligible for the route map or public page
 resolution. A legacy document with no `_visibility` is treated as a draft;
 this fail-closed check also prevents an obsolete `RouteMap` entry from exposing
 its content.
+
+Hidden documents use their identifier instead of their slug, including the
+configured home page. Hiding a document does not create a redirect to this
+identifier path: its former slug URL returns not found, and a hidden home page
+leaves its language root (`/`, `/es/`, etc.) not found as well. Route changes
+continue to invalidate both old and new paths through the normal route events.
+Public page resolution also rejects a hidden document at a stale slug or home
+route still stored in `RouteMap`; hidden content is served only at a path ending
+in its document identifier. Regenerate routes to replace obsolete map entries
+and update the manager's contextual page link.
 
 The public `web.staticPaths` query returns `{ path, ttl }` entries only for
 route-map records whose configured page route has `dynamic: false`. Framework

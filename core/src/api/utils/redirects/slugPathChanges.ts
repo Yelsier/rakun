@@ -150,6 +150,7 @@ export const computeSlugPathChanges = async ({
     _id: current._id,
     ...(assumePublished ? { _visibility: 'published', _trashed: false } : {}),
   }
+  if (merged._visibility === 'hidden') return []
 
   const route = routes.find((item) => item.contentType === contentType && item.hasPage)
   if (!route) return []

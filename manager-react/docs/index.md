@@ -424,9 +424,10 @@ The authenticated sidebar places Visit site at the top-right of its logo block.
 It opens the validated SEO `siteUrl` in a new tab and falls back to `/` on the
 current manager host when the setting is empty. Custom dashboard layout
 renderers receive `siteUrl` in their layout props and should preserve an
-equivalent action. On a published routed document, the edit toolbar also shows
-View page for the exact selected language and locale variant. Draft, hidden,
-trashed, and route-less documents do not show that contextual action.
+equivalent action. On a published or hidden routed document, the edit toolbar also
+shows View page for the exact selected language and locale variant. Hidden
+documents open their generated identifier-based route. Draft, trashed, and
+route-less documents do not show that contextual action.
 
 ## Content and template tabs
 

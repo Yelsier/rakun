@@ -140,8 +140,15 @@ type PageContentData = Record<string, unknown> & {
 export const isPublicPageContent = (
   contentType: Pick<ContentType, 'documentVisibility'>,
   data: PageContentData,
+  path: string,
 ) => {
   if (data._trashed === true || data._visibility === 'trash') return false
+  if (
+    data._visibility === 'hidden' &&
+    !normalizePagePath(path).endsWith(`/${data._id}/`)
+  ) {
+    return false
+  }
 
   return contentType.documentVisibility
     ? data._visibility === 'published' || data._visibility === 'hidden'
@@ -532,7 +539,7 @@ export const getPage = async (input: PageInput): Promise<PageOutput> => {
 
     if (!data) return NotFoundResponse
 
-    if (!isPublicPageContent(contentType, data)) {
+    if (!isPublicPageContent(contentType, data, path)) {
       return NotFoundResponse
     }
 

@@ -93,6 +93,11 @@ const prepareRoutes = defineSubscription({
         for (const previous of event.data.previousRoutes) {
           const route = nextByIdentity.get(routeIdentity(previous))
           if (!route || route.path === previous.path || livePaths.has(previous.path)) continue
+          const contentType = getContentTypeByName(route.contentType)
+          if (!contentType) continue
+          const document = await transaction.db.get(contentType, route.contentTypeId)
+          // Hidden routes must not be discoverable through their former public URL.
+          if (document._visibility === 'hidden') continue
           await createSlugChangeRedirects({
             changes: [{ from: previous.path, to: route.path, languageId: route.languageId }],
             user: actor as ManagerUserSchema,

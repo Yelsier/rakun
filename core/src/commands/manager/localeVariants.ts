@@ -42,6 +42,7 @@ import { routeSignature } from "../../api/utils/routes/routeDefinitions";
 import {
   assertRouteMapEntriesAvailable,
   generateRouteMapItems,
+  isVisibleForRouteMap,
   loadRouteData,
 } from "../../api/utils/routes/routeMapHelpers";
 import { prepareLocaleVariantRemoval } from "../../api/utils/localeVariants";
@@ -69,14 +70,14 @@ const SYSTEM_CLONE_FIELDS = new Set([
   "updatedBy",
 ]);
 
-export const getPublishedRoutePath = ({
+export const getPublicRoutePath = ({
   documentVisibility,
   document,
   languageId,
   routeMaps,
 }: {
   documentVisibility: boolean;
-  document: { _id: string; _visibility?: unknown };
+  document: { _id: string; _visibility?: unknown; _trashed?: unknown };
   languageId: string;
   routeMaps: Array<{
     contentTypeId: string;
@@ -84,7 +85,7 @@ export const getPublishedRoutePath = ({
     path: string;
   }>;
 }) => {
-  if (documentVisibility && document._visibility !== "published") {
+  if (!isVisibleForRouteMap(document, documentVisibility)) {
     return undefined;
   }
 
@@ -303,7 +304,7 @@ export const buildLocaleVariantList = async ({
         if (!language) return null;
         const document = documentById.get(String(assignment.documentId));
         const path = document
-          ? getPublishedRoutePath({
+          ? getPublicRoutePath({
               documentVisibility: Boolean(contentTypeRecord.documentVisibility),
               document,
               languageId: assignment.languageId,

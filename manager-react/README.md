@@ -191,9 +191,10 @@ from the sitemap.
 
 Authenticated manager layouts place a Visit site action at the top-right of the
 logo block. It opens SEO `siteUrl` in a new tab, falling back to `/` on the
-manager host until that setting is configured. A published document with a
-resolved page route also gets a contextual View page button in its edit toolbar;
-the URL follows the selected manager language and locale variant.
+manager host until that setting is configured. A published or hidden document
+with a resolved page route also gets a contextual View page button in its edit toolbar;
+the URL follows the selected manager language and locale variant. Hidden
+documents open their generated identifier-based route.
 
 Routeable content splits its SEO tab into Metadata and Analysis. Generate
 report renders the current unsaved form through the configured preview and

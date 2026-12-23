@@ -16,18 +16,38 @@ const PublicPage = new ContentType({
 describe("web page nested iterator filtering", () => {
   it('does not serve legacy documents without visibility as published pages', () => {
     expect(
-      isPublicPageContent(PublicPage, {
-        _id: 'legacy-page',
-        _type: PublicPage.name,
-      }),
+      isPublicPageContent(
+        PublicPage,
+        { _id: 'legacy-page', _type: PublicPage.name },
+        '/legacy-page/',
+      ),
     ).toBe(false)
     expect(
-      isPublicPageContent(PublicPage, {
-        _id: 'published-page',
-        _type: PublicPage.name,
-        _visibility: 'published',
-      }),
+      isPublicPageContent(
+        PublicPage,
+        {
+          _id: 'published-page',
+          _type: PublicPage.name,
+          _visibility: 'published',
+        },
+        '/',
+      ),
     ).toBe(true)
+  })
+
+  it('rejects obsolete home and slug routes for hidden documents', () => {
+    const hidden = {
+      _id: 'hidden-page-id',
+      _type: PublicPage.name,
+      _visibility: 'hidden',
+    }
+
+    for (const path of ['/', '/es/', '/home/', '/es/home/', '/contact/']) {
+      expect(isPublicPageContent(PublicPage, hidden, path)).toBe(false)
+    }
+    for (const path of ['/hidden-page-id', '/es/hidden-page-id/', '/pages/hidden-page-id/']) {
+      expect(isPublicPageContent(PublicPage, hidden, path)).toBe(true)
+    }
   })
 
   it("preserves dates inside nested iterator values", () => {

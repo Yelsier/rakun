@@ -190,7 +190,10 @@ export const buildRoutePath = (
   homeGroupId?: string,
 ): string => {
   const languagePrefix = getLanguagePathPrefix(language);
-  if (isHomePageRouteItem({ item, route, routeSettings, homeGroupId })) {
+  if (
+    item._visibility !== "hidden" &&
+    isHomePageRouteItem({ item, route, routeSettings, homeGroupId })
+  ) {
     return `/${languagePrefix}/`.replace(/\/\/+/g, "/");
   }
 

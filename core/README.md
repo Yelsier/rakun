@@ -1090,14 +1090,23 @@ there is no usable title. Server adapters can call `getRakunWebLlmsTxt`
 directly after initialization.
 
 `manager.localeVariants.list` includes an optional `path` on each language
-assignment when that exact assigned document is published and has a generated
-page route. Manager clients can use it for a contextual public-page link without
-granting editors direct access to internal `RouteMap` records.
+assignment when that exact assigned document is published or hidden and has a
+generated page route. Hidden documents use their generated identifier-based path.
+Manager clients can use it for a contextual public-page link without granting
+editors direct access to internal `RouteMap` records.
 
 Routeable content with document visibility is public only when `_visibility`
 is explicitly `published` or `hidden`. Missing visibility is treated as draft,
 both while generating route maps and when resolving a public page, so legacy or
 incomplete records fail closed even if an obsolete route-map entry remains.
+
+Hiding a document replaces its slug route with an identifier route without
+creating a redirect. The former public URL returns not found. This also applies
+to the configured home page: hiding it leaves `/` and its assigned language
+roots not found, while its identifier routes remain accessible.
+Public page resolution enforces this rule even when an obsolete slug or home
+entry remains in the route map. Regenerating routes updates those stored paths
+and the manager's contextual page link.
 
 Main helpers:
 

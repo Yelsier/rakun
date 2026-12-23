@@ -20,9 +20,11 @@ import {
   ManagerRole,
   ManagerUser,
   Media,
+  Page,
   Redirect,
   RouteMap,
   RouteLocaleVariant,
+  RouteSettings,
 } from '../internal-content-types'
 import type { ManagerUserSchema } from '../internal-content-types/ManagerUser'
 import type { RakunRequestContext } from '../api/context'
@@ -50,6 +52,8 @@ import {
 } from './index'
 import { observeOperation } from './lifecycle'
 import { mongoTestUri } from '../../test-utils/mongo'
+import { getPage, NotFoundResponse } from '../api/routes/web/page'
+import { computeSlugPathChanges } from '../api/utils/redirects/slugPathChanges'
 import type { StorageAdapter } from '../media'
 
 const Article = new ContentType({
@@ -96,6 +100,14 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('built-in domain commands (re
       literals: {},
       contentTypes: [Article, Templated],
       routes: [
+        {
+          key: 'pages',
+          contentType: Page.name,
+          field: 'slug',
+          hasPage: true,
+          dynamic: false,
+          defaultBasePath: '',
+        },
         {
           key: 'articles',
           contentType: Article.name,
@@ -192,6 +204,19 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('built-in domain commands (re
     }
   }
   const count = (name: string) => raw.collection(name).countDocuments()
+  const createPage = (slug: string) =>
+    createContent({
+      ctx,
+      input: {
+        contentType: Page.name,
+        data: {
+          _type: Page.name,
+          title: { _tag: 'Translatable', en: slug },
+          slug: { _tag: 'Translatable', en: slug },
+          _visibility: 'published',
+        },
+      },
+    }) as Promise<{ _id: string }>
 
   it('commits content, assignments, routes and pending deliveries before any external effect', async () => {
     const article = await create('first')
@@ -219,6 +244,90 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('built-in domain commands (re
     await flush()
     expect(requests).toContain('/articles/old/')
     expect(requests).toContain('/articles/new/')
+  })
+
+  it('hides a page without redirecting its public slug to the identifier route', async () => {
+    const page = await createPage('contact')
+    expect((await getPage({ path: '/contact' })).info?._id).toBe(page._id)
+    expect(
+      await computeSlugPathChanges({
+        contentType: Page.name,
+        documentId: page._id,
+        data: { _visibility: 'hidden' },
+      })
+    ).toEqual([])
+
+    await updateContent({
+      ctx,
+      input: { contentType: Page.name, id: page._id, data: { _visibility: 'hidden' } },
+    })
+
+    expect(await count(Redirect.name)).toBe(0)
+    expect(await getPage({ path: '/contact' })).toEqual(NotFoundResponse)
+    expect((await getPage({ path: `/${page._id}/` })).info?._id).toBe(page._id)
+    await flush()
+    expect(requests).toContain('/contact/')
+    expect(requests).toContain(`/${page._id}/`)
+
+    await raw.collection(RouteMap.name).updateOne(
+      { path: `/${page._id}/` },
+      { $set: { path: '/contact/' } }
+    )
+    expect(await getPage({ path: '/contact/' })).toEqual(NotFoundResponse)
+  })
+
+  it('returns not found at every locale root when the configured home page is hidden', async () => {
+    const page = await createPage('home')
+    await db.create(Language, {
+      _type: Language.name,
+      code: 'es',
+      name: 'Spanish',
+      default: false,
+    })
+    await assignContentLocales({
+      ctx,
+      input: { contentType: Page.name, documentId: page._id, languageCodes: ['es'] },
+    })
+    await runDomainCommand(ctx, async (db) => {
+      await db.upsert(
+        RouteSettings,
+        { key: 'default' },
+        {
+          _type: RouteSettings.name,
+          key: 'default',
+          homePage: { _id: page._id, contentType: Page.name, type: 'existing' },
+        }
+      )
+    })
+    expect((await getPage({ path: '/' })).info?._id).toBe(page._id)
+    expect((await getPage({ path: '/es/' })).info?._id).toBe(page._id)
+    const redirectsBeforeHiding = await db.getAll(Redirect)
+
+    await updateContent({
+      ctx,
+      input: { contentType: Page.name, id: page._id, data: { _visibility: 'hidden' } },
+    })
+
+    expect(await db.getAll(Redirect)).toEqual(redirectsBeforeHiding)
+    expect(await getPage({ path: '/' })).toEqual(NotFoundResponse)
+    expect(await getPage({ path: '/es/' })).toEqual(NotFoundResponse)
+    expect((await getPage({ path: `/${page._id}/` })).info?._id).toBe(page._id)
+    expect((await getPage({ path: `/es/${page._id}/` })).info?._id).toBe(page._id)
+    await flush()
+    expect(requests).toContain('/')
+    expect(requests).toContain('/es/')
+
+    // Simulate maps persisted before hidden home pages stopped using locale roots.
+    await raw.collection(RouteMap.name).updateOne(
+      { path: `/${page._id}/` },
+      { $set: { path: '/' } }
+    )
+    await raw.collection(RouteMap.name).updateOne(
+      { path: `/es/${page._id}/` },
+      { $set: { path: '/es/' } }
+    )
+    expect(await getPage({ path: '/' })).toEqual(NotFoundResponse)
+    expect(await getPage({ path: '/es/' })).toEqual(NotFoundResponse)
   })
 
   it('rolls back URL conflicts, events and jobs while recording API errors outside the transaction', async () => {
