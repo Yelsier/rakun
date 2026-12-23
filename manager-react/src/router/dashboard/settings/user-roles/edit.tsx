@@ -3,19 +3,19 @@
 import { ManagerPage, FormActions } from '@/components/manager-page'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
 import type { ManagerRoleRecord } from './columns'
+import { PermissionsEditor } from './permissions-editor'
+
+import Loading from '@/components/loading'
+import { PageState } from '@/components/page-state'
 
 import { useManagerMutation, useManagerQuery } from '@/client/react'
 import { useManagerNavigation } from '@/state/navigation'
-import { decodeCamelCase } from '@/helpers/decode-camel-case'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Form,
   FormControl,
@@ -25,9 +25,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 
 const formSchema = z.object({
@@ -55,30 +52,6 @@ export const EditRole = ({ defaultValues }: { defaultValues?: ManagerRoleRecord 
       _type: 'ManagerRole',
     },
   })
-
-  const groupedPermissions = useMemo(() => {
-    return (permissionsQuery.data ?? []).reduce(
-      (acc, permission) => {
-        const [section, type, specific] = permission.split('.')
-
-        if (!section || !type || !specific) {
-          acc.loose.push(permission)
-          return acc
-        }
-
-        const group = `${section}.${type}`
-        if (!acc.groups[group]) {
-          acc.groups[group] = []
-        }
-        acc.groups[group]?.push(specific)
-        return acc
-      },
-      {
-        groups: {} as Record<string, string[]>,
-        loose: [] as string[],
-      }
-    )
-  }, [permissionsQuery.data])
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -136,124 +109,40 @@ export const EditRole = ({ defaultValues }: { defaultValues?: ManagerRoleRecord 
                 </FormItem>
               )}
             />
-            <div className="flex items-center gap-2">
-              <Switch
-                id="toggle-all"
-                checked={
-                  (form.getValues('permissions')?.length ?? 0) ===
-                  (permissionsQuery.data?.length ?? 0)
-                }
-                onCheckedChange={(checked) => {
-                  form.setValue('permissions', checked ? permissionsQuery.data || [] : [])
-                }}
-              />
-              <Label htmlFor="toggle-all" className="text-lg font-bold">
-                {t('settings.roles.toggleAll')}
-              </Label>
-            </div>
-            <Separator className="my-8" />
-            <div className="flex flex-wrap gap-6">
-              {Object.entries(groupedPermissions.groups).map(([group, permissions]) => (
-                <div className="w-full" key={group}>
-                  <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
-                    <Switch
-                      aria-label={decodeCamelCase(group).replaceAll('.', ' ')}
-                      checked={permissions.every((permission) =>
-                        form.watch('permissions')?.includes(`${group}.${permission}`)
-                      )}
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          form.setValue(
-                            'permissions',
-                            Array.from(
-                              new Set([
-                                ...(form.getValues('permissions') || []),
-                                ...permissions.map((permission) => `${group}.${permission}`),
-                              ])
-                            )
-                          )
-                        } else {
-                          form.setValue(
-                            'permissions',
-                            (form.getValues('permissions') || []).filter(
-                              (value) =>
-                                !permissions.some(
-                                  (permission) => value === `${group}.${permission}`
-                                )
-                            )
-                          )
-                        }
-                      }}
+            <FormField
+              control={form.control}
+              name="permissions"
+              render={({ field }) => (
+                <FormItem className="space-y-4">
+                  <h2 className="manager-section-title">{t('settings.roles.permissions')}</h2>
+                  {permissionsQuery.isPending ? (
+                    <Loading compact />
+                  ) : permissionsQuery.isError ? (
+                    <PageState
+                      variant="error"
+                      actions={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void permissionsQuery.refetch()}
+                        >
+                          {t('common.retry')}
+                        </Button>
+                      }
+                    >
+                      {t('settings.roles.loadError')}
+                    </PageState>
+                  ) : (
+                    <PermissionsEditor
+                      permissions={permissionsQuery.data ?? []}
+                      value={field.value ?? []}
+                      onChange={field.onChange}
                     />
-                    {decodeCamelCase(group).replaceAll('.', ' ')}
-                  </h3>
-                  <Card>
-                    <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                      {permissions.map((permission) => {
-                        const fullPermission = `${group}.${permission}`
-                        const disabledWrite =
-                          group.startsWith('content.') &&
-                          permission !== 'own' &&
-                          permission !== 'readAny' &&
-                          !form.watch('permissions')?.includes(`${group}.own`) &&
-                          !form.watch('permissions')?.includes(`${group}.readAny`)
-
-                        return (
-                          <FormField
-                            key={fullPermission}
-                            control={form.control}
-                            name="permissions"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel
-                                  htmlFor={fullPermission}
-                                  className="flex min-w-0 items-start gap-2 break-words leading-5"
-                                >
-                                  <FormControl>
-                                    <Checkbox
-                                      id={fullPermission}
-                                      disabled={disabledWrite}
-                                      checked={field.value?.includes(fullPermission)}
-                                      onCheckedChange={(checked) => {
-                                        if (checked) {
-                                          field.onChange([...(field.value || []), fullPermission])
-                                          return
-                                        }
-
-                                        let finalList =
-                                          field.value?.filter(
-                                            (value) => value !== fullPermission
-                                          ) || []
-
-                                        if (permission === 'own' || permission === 'readAny') {
-                                          if (
-                                            !finalList.includes(`${group}.own`) &&
-                                            !finalList.includes(`${group}.readAny`)
-                                          ) {
-                                            finalList = finalList.filter(
-                                              (value) =>
-                                                value !== `${group}.updateAny` &&
-                                                value !== `${group}.deleteAny`
-                                            )
-                                          }
-                                        }
-
-                                        field.onChange(finalList)
-                                      }}
-                                    />
-                                  </FormControl>
-                                  <span className="min-w-0">{permission}</span>
-                                </FormLabel>
-                              </FormItem>
-                            )}
-                          />
-                        )
-                      })}
-                    </CardContent>
-                  </Card>
-                </div>
-              ))}
-            </div>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           </div>
         </form>
       </Form>
