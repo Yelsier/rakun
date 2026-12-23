@@ -1,208 +1,208 @@
 # DESIGN AUDIT RESULTS
 
-Documento histórico de la revisión del 11 de diciembre de 2026. Los estados,
-medidas y propuestas siguientes corresponden a esa revisión y no se mantienen
-con cada ajuste de UI. La referencia actual de principios compartidos es
-[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md); comprobar los hallazgos contra el código
-actual antes de tratarlos como tareas pendientes.
+Historical document from the December 11, 2026 review. The states,
+measurements, and proposals below reflect that review and are not maintained
+with every UI adjustment. The current reference for shared principles is
+[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md); check findings against the current code
+before treating them as outstanding tasks.
 
-**Overall Assessment:** El manager comparte primitivas, pero cada pantalla decide su propia composición: la posición de las acciones, los títulos, los márgenes y la jerarquía cambian entre tareas equivalentes. La solución es documentar y aplicar patrones de pantalla sobre los componentes actuales; hay además problemas verificables de contraste, accesibilidad y adaptación móvil que deben resolverse primero.
+**Overall Assessment:** The manager shares primitives, but each screen chooses its own composition: action placement, titles, margins, and hierarchy vary between equivalent tasks. The solution is to document and apply screen patterns over existing components; there are also verifiable contrast, accessibility, and mobile-layout problems that should be resolved first.
 
-Auditoría: 11 de diciembre de 2026. Estado: propuesta pendiente de aprobación; no se ha modificado la interfaz.
+Audit: December 11, 2026. Status: proposal pending approval; the interface has not been changed.
 
 ────────────────────────────────────────────
 
 ## PHASE 1 — Critical
 
-Jerarquía, usabilidad, responsive y consistencia que afectan al uso.
+Hierarchy, usability, responsive behavior, and consistency that affect usage.
 
-- **P1.1 · Acciones de página:** Roles guarda antes del formulario y a la derecha; SEO y llms.txt guardan al final y a la izquierda; Cuenta integra Guardar en la fila de campos → utilizar un encabezado compartido con título a la izquierda y acción de página a la derecha; los formularios de un único recurso mantendrán esa acción visible mientras se desplazan los campos → el usuario debe encontrar la misma acción en el mismo sitio. En Cuenta, Guardar pertenece exclusivamente a Perfil: mantenerlo en la cabecera de esa sección, sin insinuar que guarda MFA o sesiones.
-- **P1.2 · Acciones en listados:** Contenido mezcla pestañas, búsqueda y creación; Usuarios, Idiomas y Roles muestran un botón aislado; Redirecciones y Robots intercalan tarjeta descriptiva, botón y tabla; Paths alinea también la búsqueda al extremo derecho → cabecera común para título/acción, barra secundaria para filtros/búsqueda y pie común para paginación → evita aprender una composición distinta en cada listado. No añadir buscadores a pantallas que no los tienen.
-- **P1.3 · Contraste del primario:** axe reproduce aproximadamente **2,49:1** para texto blanco sobre el verde principal, tanto en botones como en navegación activa clara → separar el verde de marca del color semántico de acción y exigir al menos 4,5:1 en texto normal, también en hover → el defecto está en un token compartido y se propaga por toda la aplicación. La propuesta de color y los ratios se detallan más abajo.
-- **P1.4 · Explorador de API en móvil:** `ApiTest` utiliza `grid-cols-[20rem_minmax(0,1fr)]` sin adaptación; a 390 px la lista consume casi toda la pantalla y el detalle queda recortado → apilar lista y detalle por debajo del breakpoint de escritorio, con altura acotada para la lista y desplazamiento vertical para el detalle → ambas superficies deben poder leerse y operarse. Conservar selección, búsqueda y playground existentes.
-- **P1.5 · Permisos en móvil:** `EditRole` mantiene cuatro columnas a cualquier ancho; la captura móvil muestra etiquetas de permisos que se comprimen y se solapan → una columna en móvil, dos en tablet y cuatro en escritorio, con cada checkbox y texto como unidad flexible → permite leer y activar permisos sin ambigüedad. No cambiar las dependencias entre permisos ni sus identificadores.
-- **P1.6 · Semántica y teclado compartidos:** hay campos y switches sin nombre accesible, un botón de ojo sin nombre en Paths, enlaces dentro de botones y paginación basada en anchors sin `href` con clic en el `li` → asociar etiquetas y controles, dar nombre a todas las acciones y utilizar un único elemento interactivo enfocable por acción → el mismo diseño debe funcionar con teclado y lector de pantalla. axe confirma `label`, `button-name`, `link-name`, `nested-interactive` y referencias ARIA sin destino en la lista de contenido.
-- **P1.7 · Jerarquía de navegación y acciones:** Ajustes presenta diez accesos de navegación como botones primarios verdes con iconos de 80 px; Depuración repite la receta → representar estos destinos como enlaces de navegación de peso neutro y reservar el primario para ejecutar la tarea principal → elegir una sección no debe competir visualmente con Guardar o Crear.
-- **P1.8 · Cabecera del editor:** Guardar comparte la fila con estado colaborativo y tiene Descartar a su derecha; el encabezado global añade idioma, variante y presencia → mantener el contexto global arriba y una barra de documento debajo, con utilidades a la izquierda y Guardar/opciones de guardado como último grupo a la derecha → la acción principal debe conservar un ancla reconocible cuando la barra se envuelve en móvil. Preservar todas las opciones, confirmaciones, permisos y estados pendientes.
+- **P1.1 · Page actions:** Roles saves before the form on the right; SEO and llms.txt save at the bottom on the left; Account integrates Save into the field row → use a shared header with the title on the left and page action on the right; single-resource forms keep that action visible while fields scroll → users should find the same action in the same place. In Account, Save belongs exclusively to Profile: keep it in that section's header without suggesting it saves MFA or sessions.
+- **P1.2 · List actions:** Content mixes tabs, search, and creation; Users, Languages, and Roles show an isolated button; Redirects and Robots interleave a descriptive card, button, and table; Paths also aligns search to the far right → use a shared title/action header, secondary filter/search toolbar, and common pagination footer → avoid learning a different composition for each list. Do not add search to screens that lack it.
+- **P1.3 · Primary contrast:** axe reproduces approximately **2.49:1** for white text on the primary green, both on buttons and active navigation in light mode → separate brand green from the semantic action color and require at least 4.5:1 for normal text, including hover → the defect lies in a shared token and propagates throughout the application. The color proposal and ratios are detailed below.
+- **P1.4 · Mobile API explorer:** `ApiTest` uses `grid-cols-[20rem_minmax(0,1fr)]` without adaptation; at 390 px the list consumes almost the entire screen and details are clipped → stack list and details below the desktop breakpoint, with bounded list height and vertical scrolling for details → both surfaces must be readable and operable. Preserve existing selection, search, and playground.
+- **P1.5 · Mobile permissions:** `EditRole` keeps four columns at every width; the mobile screenshot shows compressed, overlapping permission labels → use one column on mobile, two on tablet, and four on desktop, with each checkbox and text forming a flexible unit → permissions should be readable and unambiguous to activate. Do not change permission dependencies or identifiers.
+- **P1.6 · Shared semantics and keyboard:** some fields and switches lack accessible names, the eye button in Paths is unnamed, links sit inside buttons, and pagination uses anchors without `href` with clicks on the `li` → associate labels with controls, name every action, and use one focusable interactive element per action → the same design must work with keyboard and screen readers. axe confirms `label`, `button-name`, `link-name`, `nested-interactive`, and unresolved ARIA references in the content list.
+- **P1.7 · Navigation and action hierarchy:** Settings presents ten navigation destinations as primary green buttons with 80 px icons; Debugging repeats the pattern → represent these destinations as neutral navigation links and reserve primary styling for the main task → choosing a section should not compete visually with Save or Create.
+- **P1.8 · Editor header:** Save shares a row with collaboration status and has Discard to its right; the global header adds language, variant, and presence → keep global context above a document toolbar, with utilities on the left and Save/save options as the last group on the right → the primary action should retain a recognizable anchor when the toolbar wraps on mobile. Preserve all options, confirmations, permissions, and pending states.
 
-**Review:** Estas correcciones establecen la estructura y eliminan barreras comprobadas. Aprobar primero el contrato de acciones, el token de contraste y los dos cambios responsive; migrar después las pantallas a esa estructura, manteniendo sus operaciones actuales.
+**Review:** These corrections establish structure and remove confirmed barriers. Approve the action contract, contrast token, and two responsive changes first; then migrate screens to that structure while preserving current operations.
 
 ────────────────────────────────────────────
 
 ## PHASE 2 — Refinement
 
-Espaciado, tipografía, alineación, iconografía y densidad.
+Spacing, typography, alignment, iconography, and density.
 
-- **P2.1 · Márgenes y anchuras:** predominan `container mx-auto ... py-10`, pero unas pantallas añaden `px-4`, otras no; Media y API parten de otro contenedor; el editor suma sus propios insets → utilizar una receta de página y variantes explícitas `list`, `form` y `workspace`, con un solo propietario del padding → alinear títulos, tablas y acciones sin márgenes dobles.
-- **P2.2 · Títulos y encabezados:** Sistema, Logs y Políticas usan `h1`; otros títulos son `CardTitle`, que renderiza un `div`; Usuarios/Idiomas/Roles dependen del breadcrumb; el dashboard utiliza dos `h1` de sección → un título principal por ruta y secciones con nivel inferior, con escala tipográfica común → la jerarquía debe ser reconocible visualmente y en el árbol accesible. El breadcrumb sigue siendo navegación.
-- **P2.3 · Tipografía:** se incluyen Inter y Space Grotesk, pero `--font-sans` declara Open Sans y no se define `--font-heading` → adoptar Inter empaquetada como familia de interfaz y definir explícitamente la familia de encabezados; reservar mono a código e identificadores → el resultado debe ser reproducible en hosts que no instalen fuentes adicionales.
-- **P2.4 · Campos del editor y ajustes:** las etiquetas se presentan con peso de sección y cada campo incorpora metadatos/controles de Dynamic Data, incluido el estado repetido «Not linked» → distinguir título de sección, label de campo, ayuda y metadatos; convertir el estado sin vínculo en un control compacto de peso terciario, visible y enfocable → reducir repetición sin eliminar la capacidad de configurar vínculos. Conservar acceso táctil, tooltip y nombre accesible; no esconder la única entrada detrás de hover.
-- **P2.5 · Colores semánticos:** editor, historial, errores y estados incorporan familias `blue`, `purple`, `emerald`, `amber`, `red` y opacidades locales → centralizar tokens de estado y pares foreground/background para claro y oscuro → un mismo estado debe tener el mismo aspecto sin depender de la pantalla. Conservar texto e icono además del color.
-- **P2.6 · Botones, iconos y menús:** conviven alturas de control distintas y overrides como `h-8 w-8 p-0!`; Crear/Subir no comparten jerarquía y las acciones de fila varían → utilizar tamaños comunes y una receta de menú de fila; iconos Lucide con escala de acción y navegación definida → estabilizar alineación y densidad. Mantener el editor compacto y ampliar el área táctil en dispositivos de puntero grueso.
-- **P2.7 · Diálogos:** Redirecciones, Robots y edición de imagen fuerzan `w-screen` y distintos `max-w-*!`; hay formularios con Cancelar y otros con cierre únicamente; Políticas presenta primero la acción principal y después Cancelar → definir tamaños de diálogo y un pie común que ordene las acciones existentes como secundaria y principal → el usuario debe reconocer la misma jerarquía. No introducir flujos nuevos: donde solo existe cierre, se conserva esa acción.
-- **P2.8 · Tablas y datos secundarios:** el botón enmarcado para copiar cada ID tiene más peso visual que parte del contenido; las cabeceras de acciones están vacías y los listados de diagnóstico usan pies diferentes → presentar ID como acción terciaria monoespaciada, etiquetar cabeceras para lector y dar a los pies la misma alineación → priorizar el nombre del recurso y su acción. Conservar copia, redimensionado, scroll horizontal y paginación por cursor donde ya existan.
+- **P2.1 · Margins and widths:** `container mx-auto ... py-10` predominates, but some screens add `px-4` and others do not; Media and API start from another container; the editor adds its own insets → use one page recipe and explicit `list`, `form`, and `workspace` variants, with a single padding owner → align titles, tables, and actions without doubled margins.
+- **P2.2 · Titles and headings:** System, Logs, and Policies use `h1`; other titles are `CardTitle`, which renders a `div`; Users/Languages/Roles rely on the breadcrumb; the dashboard uses two section `h1`s → use one main title per route and lower-level section headings with a shared type scale → hierarchy should be recognizable visually and in the accessibility tree. The breadcrumb remains navigation.
+- **P2.3 · Typography:** Inter and Space Grotesk are bundled, but `--font-sans` declares Open Sans and `--font-heading` is undefined → adopt bundled Inter for interface text and explicitly define the heading family; reserve monospace for code and identifiers → results should be reproducible on hosts without extra fonts installed.
+- **P2.4 · Editor and settings fields:** labels carry section-level weight, and each field includes Dynamic Data metadata/controls, including repeated “Not linked” status → distinguish section titles, field labels, help, and metadata; make unlinked status a compact tertiary control that remains visible and focusable → reduce repetition without removing link configuration. Preserve touch access, tooltip, and accessible name; do not hide the only entry point behind hover.
+- **P2.5 · Semantic colors:** editor, history, errors, and states use `blue`, `purple`, `emerald`, `amber`, `red`, and local opacity values → centralize status tokens and light/dark foreground/background pairs → the same state should look the same across screens. Preserve text and icons alongside color.
+- **P2.6 · Buttons, icons, and menus:** control heights vary, with overrides such as `h-8 w-8 p-0!`; Create/Upload do not share hierarchy and row actions vary → use shared sizes and a row-menu recipe; Lucide icons with defined action and navigation scales → stabilize alignment and density. Keep the editor compact and enlarge touch targets on coarse-pointer devices.
+- **P2.7 · Dialogs:** Redirects, Robots, and image editing force `w-screen` and different `max-w-*!` values; some forms have Cancel while others only close; Policies places the primary action before Cancel → define dialog sizes and a common footer that orders existing actions as secondary then primary → users should recognize the same hierarchy. Do not introduce new flows: where only close exists, retain it.
+- **P2.8 · Tables and secondary data:** the framed copy button for every ID carries more visual weight than some content; action headers are empty and diagnostic lists use different footers → present IDs as tertiary monospace actions, label headers for screen readers, and align footers consistently → prioritize the resource name and its action. Preserve copying, resizing, horizontal scrolling, and cursor pagination where present.
 
-**Review:** Aplicar después de estabilizar las estructuras evita pulir estilos que después se moverían. Priorizar componentes compartidos y migrar por familia de pantalla, sin una sustitución global indiscriminada de clases.
+**Review:** Applying this after structure stabilizes avoids polishing styles that will later move. Prioritize shared components and migrate by screen family, without indiscriminate global class replacement.
 
 ────────────────────────────────────────────
 
 ## PHASE 3 — Polish
 
-Estados, modo oscuro y movimiento.
+States, dark mode, and motion.
 
-- **P3.1 · Carga:** conviven un skeleton de página completa, tablas con skeleton propio, texto «Loading…» y fallbacks detallados de arranque → emplear variantes de carga que mantengan las dimensiones de cabecera, filtros y contenido final, con `aria-busy` y estado anunciado → reducir saltos y explicar la espera. Reutilizar el buen patrón de tabla y el fallback del runtime.
-- **P3.2 · Vacíos:** existen filas «No results», párrafos simples, tarjetas y un vacío SEO con borde discontinuo → compartir jerarquía de título, descripción y acción disponible, manteniendo compactos los vacíos de sección → ayudar al siguiente paso sin inflar la pantalla. No añadir CTA a usuarios sin permiso ni nuevas acciones a un vacío.
-- **P3.3 · Errores y permisos:** `ErrorMessage` y `UnauthorizedMessage` comparten intención, pero emplean borde rojo literal y distinta densidad; algunas pantallas vuelven a Loading si no reciben datos → unificar la presentación de errores/permisos usando tokens y mensajes seguros → una misma incidencia debe ser identificable y legible. La recuperación de queries atascadas y cualquier cambio en payloads/error handling requieren trabajo funcional separado.
-- **P3.4 · Oscuro:** hay tokens de tema y se comprobaron Ajustes, SEO, Contenido, Media y API en oscuro; eso no garantiza todos los componentes y estados → completar la matriz con menús, errores, selección, previews y estados semánticos → cerrar discrepancias que el tema global no resuelve por sí solo.
-- **P3.5 · Movimiento y foco:** diálogos, overlays y selección de preview tienen transiciones propias; `tour` y `scroll-spy` ya contemplan reducción de movimiento, pero no existe una política global equivalente para todos los patrones → unificar duración/easing y añadir variantes reducidas a las animaciones afectadas, manteniendo indicadores estáticos de foco y selección → facilitar orientación sin movimiento innecesario.
+- **P3.1 · Loading:** full-page skeletons, table-specific skeletons, “Loading…” text, and detailed startup fallbacks coexist → use loading variants that preserve final header, filter, and content dimensions, with `aria-busy` and announced status → reduce jumps and explain the wait. Reuse the good table pattern and runtime fallback.
+- **P3.2 · Empty states:** “No results” rows, plain paragraphs, cards, and a dashed-border SEO empty state coexist → share title, description, and available-action hierarchy, keeping section empty states compact → support the next step without inflating the screen. Do not add CTAs for users without permission or new actions to an empty state.
+- **P3.3 · Errors and permissions:** `ErrorMessage` and `UnauthorizedMessage` share intent but use literal red borders and different density; some screens return to Loading when no data arrives → unify error/permission presentation using tokens and safe messages → the same issue should be recognizable and readable. Recovering stuck queries and any payload/error-handling changes require separate functional work.
+- **P3.4 · Dark mode:** theme tokens exist, and Settings, SEO, Content, Media, and API were checked in dark mode; that does not cover every component and state → complete the matrix with menus, errors, selection, previews, and semantic states → close discrepancies the global theme does not resolve alone.
+- **P3.5 · Motion and focus:** dialogs, overlays, and preview selection have their own transitions; `tour` and `scroll-spy` already account for reduced motion, but there is no equivalent global policy for every pattern → unify duration/easing and add reduced-motion variants to affected animations, retaining static focus and selection indicators → support orientation without unnecessary motion.
 
-**Review:** Son mejoras sobre una interfaz ya ordenada. Los fallos de accesibilidad detectados pertenecen a Fase 1; esta fase completa la consistencia de estados y la experiencia visual de detalle.
+**Review:** These improvements build on an already organized interface. Detected accessibility failures belong to Phase 1; this phase completes state consistency and visual detail.
 
 ────────────────────────────────────────────
 
 ## DESIGN_SYSTEM UPDATES REQUIRED
 
-No se han encontrado `DESIGN_SYSTEM.md`, `FRONTEND_GUIDELINES.md`, `APP_FLOW.md`, `PRD.md`, `TECH_STACK.md`, `progress.txt` o `LESSONS.md` en el repositorio. La referencia vigente es `AGENTS.md`, `manager-react/AGENTS.md`, los manuales de core/manager, el router y los componentes. No se presupone que los documentos ausentes existan.
+No `DESIGN_SYSTEM.md`, `FRONTEND_GUIDELINES.md`, `APP_FLOW.md`, `PRD.md`, `TECH_STACK.md`, `progress.txt`, or `LESSONS.md` were found in the repository. The current references are `AGENTS.md`, `manager-react/AGENTS.md`, core/manager manuals, the router, and components. Missing documents are not assumed to exist.
 
-Crear `manager-react/design/DESIGN_SYSTEM.md` **después de aprobar esta propuesta**, documentando tokens, recetas y excepciones. Mantener `globals.css` como fuente de valores y Tailwind/componentes como implementación. Las siguientes son propuestas, no cambios activos:
+Create `manager-react/design/DESIGN_SYSTEM.md` **after this proposal is approved**, documenting tokens, recipes, and exceptions. Keep `globals.css` as the value source and Tailwind/components as the implementation. The following are proposals, not active changes:
 
-| Token o receta | Definición propuesta |
+| Token or recipe | Proposed definition |
 | --- | --- |
-| `--manager-space-unit` | Alias de `--spacing`; conservar la base existente de 0,25 rem. |
-| `--manager-page-inline` | 4 unidades en móvil y 6 desde `md`. Un único propietario del padding entre layout y página. |
-| `--manager-page-block`, `--manager-section-gap` | 6 unidades. Sustituye la elección arbitraria entre `py-10`, `gap-4`, `gap-6` y padding duplicado a nivel de página. |
-| `--manager-control-gap`, `--manager-field-gap` | 2 y 4 unidades, respectivamente. Las agrupaciones complejas conservan su propio espaciado de sección. |
-| `--manager-content-max`, `--manager-form-max` | 80 rem para listados y 64 rem para formularios administrativos. `workspace` ocupa el espacio disponible. |
-| `--manager-font-body`, `--manager-font-heading` | `'Inter Variable', ui-sans-serif, system-ui, sans-serif`. No introducir una segunda familia de encabezados en esta pasada. |
-| `type.page`, `type.section`, `type.field`, `type.meta` | Página: 1,5 rem/2 rem, 600; sección: 1,125 rem/1,5 rem, 600; campo: 0,875 rem/1,25 rem, 500; metadatos: 0,75 rem/1 rem, 400. |
-| `--manager-control-height`, `--manager-control-height-compact`, `--manager-touch-target` | 9, 8 y 11 unidades. Objetivo táctil de 44 px en controles accionables de pantallas/paneles, sin agrandar indiscriminadamente tablas de escritorio. |
-| `--manager-icon-action`, `--manager-icon-navigation` | 4 y 5 unidades. Sustituir iconos de 80 px de los hubs por escala de navegación. |
-| `--manager-radius-control`, `--manager-radius-surface` | Alias de los radios existentes `--radius-md` y `--radius-lg`. Reservar un único tratamiento para superficies equivalentes. |
-| `--manager-brand` | Conservar el verde actual `#2abb67` para marca/decoración; no asumir que admite texto blanco pequeño. |
-| `--primary`, claro | Propuesta `#166534` con `--primary-foreground: #fff`: contraste calculado 7,13:1; el hover actual con 90 % sobre blanco queda aproximadamente en 5,67:1. Verificar de nuevo sobre fondos reales antes de aceptar. |
-| `--sidebar-primary`, `--sidebar-primary-foreground` | Usar el par de acción accesible también en la selección de navegación; validar el par específico en oscuro. |
-| `status.{draft,hidden,published,success,warning,error,offline}` | Cada estado define foreground, background y border por tema, además de icono/texto. `error` puede reutilizar `destructive`; no crear nuevas paletas locales en las pantallas. |
-| `motion.fast`, `motion.normal`, `motion.ease` | 150 ms, 200 ms y `ease-out`; reducción de movimiento elimina la transición decorativa, conserva cambios de estado/foco. |
-| `PageHeader` | Un título principal, descripción opcional y slot de acciones; apilado en móvil; utilidades antes que acción principal. No colocar aquí guardados de otras secciones. |
-| `ListToolbar` | Filtros/pestañas al inicio, búsqueda flexible; wrap controlado, sin mover Crear dentro de esta fila. Omitir slots inexistentes. |
-| `FormActions` | Guardar al extremo final del encabezado de un formulario completo; para formularios independientes dentro de una página, cabecera de esa sección. Diálogos usan el pie común. |
-| `WorkspaceToolbar` | Controles de contexto/visualización al inicio, estado secundario y acción principal al final. Incluye la variante de editor y Media. |
-| `SettingsLink` | Un único enlace neutro por destino, icono de navegación, texto y señal de avance. Una columna móvil, dos tablet, tres escritorio. |
-| `DialogLayout` | Tamaños `standard`, `wide`, `workspace`; ancho máximo limitado por viewport menos dos insets; altura limitada por viewport; cuerpo desplazable y acciones visibles en formularios largos. |
-| `PageState` | Variantes de carga, vacío, error y permiso; reutiliza las acciones existentes y la traducción del manager. No añade comportamiento de red. |
+| `--manager-space-unit` | Alias of `--spacing`; preserve the existing 0.25 rem base. |
+| `--manager-page-inline` | 4 units on mobile and 6 from `md`. A single padding owner between layout and page. |
+| `--manager-page-block`, `--manager-section-gap` | 6 units. Replaces arbitrary choices between `py-10`, `gap-4`, `gap-6`, and duplicated page-level padding. |
+| `--manager-control-gap`, `--manager-field-gap` | 2 and 4 units respectively. Complex groups retain their own section spacing. |
+| `--manager-content-max`, `--manager-form-max` | 80 rem for lists and 64 rem for administrative forms. `workspace` fills available space. |
+| `--manager-font-body`, `--manager-font-heading` | `'Inter Variable', ui-sans-serif, system-ui, sans-serif`. Do not introduce a second heading family in this pass. |
+| `type.page`, `type.section`, `type.field`, `type.meta` | Page: 1.5 rem/2 rem, 600; section: 1.125 rem/1.5 rem, 600; field: 0.875 rem/1.25 rem, 500; metadata: 0.75 rem/1 rem, 400. |
+| `--manager-control-height`, `--manager-control-height-compact`, `--manager-touch-target` | 9, 8, and 11 units. A 44 px touch target for actionable screen/panel controls, without indiscriminately enlarging desktop tables. |
+| `--manager-icon-action`, `--manager-icon-navigation` | 4 and 5 units. Replace 80 px hub icons with the navigation scale. |
+| `--manager-radius-control`, `--manager-radius-surface` | Aliases of existing `--radius-md` and `--radius-lg`. Use one treatment for equivalent surfaces. |
+| `--manager-brand` | Preserve current green `#2abb67` for branding/decoration; do not assume it supports small white text. |
+| `--primary`, light | Proposed `#166534` with `--primary-foreground: #fff`: calculated contrast 7.13:1; current 90% hover over white is approximately 5.67:1. Recheck against actual backgrounds before acceptance. |
+| `--sidebar-primary`, `--sidebar-primary-foreground` | Use the accessible action pair for navigation selection too; validate the specific dark-mode pair. |
+| `status.{draft,hidden,published,success,warning,error,offline}` | Each state defines foreground, background, and border per theme, plus icon/text. `error` may reuse `destructive`; do not create new screen-local palettes. |
+| `motion.fast`, `motion.normal`, `motion.ease` | 150 ms, 200 ms, and `ease-out`; reduced motion removes decorative transitions and preserves state/focus changes. |
+| `PageHeader` | One main title, optional description, and action slot; stacked on mobile; utilities before the primary action. Do not place other sections' save actions here. |
+| `ListToolbar` | Filters/tabs at the start, flexible search; controlled wrapping, without moving Create into this row. Omit nonexistent slots. |
+| `FormActions` | Save at the end of a full form's header; for independent forms within a page, use that section's header. Dialogs use the common footer. |
+| `WorkspaceToolbar` | Context/view controls at the start, secondary status and primary action at the end. Includes editor and Media variants. |
+| `SettingsLink` | One neutral link per destination, navigation icon, text, and forward cue. One mobile column, two on tablet, three on desktop. |
+| `DialogLayout` | `standard`, `wide`, and `workspace` sizes; maximum width bounded by viewport minus two insets; viewport-bounded height; scrollable body and visible actions in long forms. |
+| `PageState` | Loading, empty, error, and permission variants; reuses existing actions and manager translations. Adds no network behavior. |
 
-Estos cambios deben aprobarse y documentarse en el sistema antes de implementarlos. Mantener los componentes nuevos internos en esta primera pasada; cualquier exportación pública posterior requiere revisar `package.json`, README y manual del paquete.
+These changes must be approved and documented in the system before implementation. Keep new components internal in this first pass; any later public export requires reviewing `package.json`, README, and the package manual.
 
 ────────────────────────────────────────────
 
 ## IMPLEMENTATION NOTES FOR BUILD AGENT
 
-### Contrato de acciones
+### Action contract
 
-| Familia | Acción principal | Acciones secundarias | Posición |
+| Family | Primary action | Secondary actions | Position |
 | --- | --- | --- | --- |
-| Listado CRUD | Crear/Añadir existente | Filtros, búsqueda, selección | Crear en `PageHeader`; filtros en `ListToolbar`; selección en barra contextual. |
-| Ajustes de un recurso | Guardar existente | Controles del formulario | `FormActions` en encabezado estable del recurso. |
-| Cuenta | Guardar perfil | Cambiar contraseña, MFA y sesiones conservan su ámbito | Guardar en cabecera de Perfil; resto en su sección. |
-| Contenido | Guardar y menú de guardado | Volver, estado, comentarios, traducción, descartar | `WorkspaceToolbar`; Descartar antes de Guardar, que cierra el grupo de acciones. |
-| Media | Subir | Crear carpeta, optimización, vista, filtros | Variante `WorkspaceToolbar`; conservar la distinción entre biblioteca completa y picker modal. |
-| Diagnóstico/SEO | La acción de tarea existente | Filtros, navegación de resultados, limpieza | Acción principal en cabecera; limpieza mantiene tratamiento destructivo y confirmación. |
-| Hubs | Ninguna acción global | Enlaces a secciones | `SettingsLink`, sin una parrilla de botones primarios. |
-| Diálogo | Confirmar/Guardar existente | Cancelar/cerrar existentes | Pie común. Orden DOM secundaria → principal; en móvil la receta existente puede mostrar primero la principal mediante apilado inverso. |
+| CRUD list | Existing Create/Add | Filters, search, selection | Create in `PageHeader`; filters in `ListToolbar`; selection in a contextual bar. |
+| Single-resource settings | Existing Save | Form controls | `FormActions` in a stable resource header. |
+| Account | Save profile | Change password, MFA, and sessions retain their scope | Save in the Profile header; other actions in their own section. |
+| Content | Save and save menu | Back, status, comments, translation, discard | `WorkspaceToolbar`; Discard before Save, which closes the action group. |
+| Media | Upload | Create folder, optimization, view, filters | `WorkspaceToolbar` variant; preserve the distinction between the full library and modal picker. |
+| Diagnostics/SEO | Existing task action | Filters, result navigation, cleanup | Primary action in the header; cleanup retains destructive treatment and confirmation. |
+| Hubs | No global action | Section links | `SettingsLink`, without a grid of primary buttons. |
+| Dialog | Existing Confirm/Save | Existing Cancel/close | Common footer. Secondary → primary DOM order; on mobile, the existing recipe may show primary first through reverse stacking. |
 
-### Cambios precisos por archivo
+### Precise changes by file
 
-Todas las recetas y tokens siguientes deben proceder del `DESIGN_SYSTEM.md` aprobado; no copiar valores sueltos en cada pantalla.
+All recipes and tokens below must come from the approved `DESIGN_SYSTEM.md`; do not copy isolated values into each screen.
 
-| Archivo/componente | Cambio ejecutable |
+| File/component | Actionable change |
 | --- | --- |
-| `src/styles/globals.css` | Registrar los tokens aprobados; cambiar el par claro de acción y sidebar; sustituir Open Sans por `--manager-font-body` y definir `--font-heading` desde `--manager-font-heading`. Conservar los pares oscuros que ya pasan contraste. |
-| `src/components/ui/button.tsx` | Mapear tamaños a tokens de control y objetivo táctil; mantener variantes, `asChild`, `loading`, tipos y eventos. Validar default/hover/focus/disabled/loading por tema. |
-| `src/layouts.tsx` | Fijar responsabilidad del padding y la receta `workspace`; evitar que layout y pantalla sumen el mismo inset. Mantener el scroll interno del editor y los slots públicos. |
-| `src/components/manager-page.tsx` (nuevo, interno) | Implementar composición `PageHeader`, `ListToolbar`, `FormActions` y variantes de contenedor sobre primitivas existentes. No incluir consultas, permisos o mutaciones en estas piezas. |
-| `src/router/dashboard/users/screen.tsx`, `settings/languages/screen.tsx`, `settings/user-roles/screen.tsx` | Wrapper local y botón `self-end` → receta `list` + `PageHeader`. Conservar tablas, datos, diálogos y permisos actuales. |
-| `src/router/dashboard/[contentType]/(list)/list.tsx` | Sacar Crear de `ContentListToolbar` y colocarlo en el encabezado. Mantener Active/Trash y búsqueda en `ListToolbar`; no modificar el estado de selección o filtros. |
-| `src/router/dashboard/settings/redirects/screen.tsx`, `settings/robots/screen.tsx` | Tarjeta descriptiva superior y fila aparte de botón → `PageHeader` con descripción y acción. Conservar tabla/paginación y todos los campos del diálogo. |
-| `src/router/dashboard/settings/routes/screen.tsx`, `routes/paths/screen.tsx` | Adoptar cabecera común. Guardar Home page sigue siendo una acción de sección; Paths conserva Regenerate como acción de página. Search utiliza el slot de búsqueda de la barra secundaria. |
-| `src/router/dashboard/settings/seo/screen.tsx`, `settings/llms/screen.tsx` | Botón `w-fit` al final de `CardContent` → `FormActions` del recurso; conservar `formRef`, `saveSettings`, loading, validación y permisos. |
-| `src/router/dashboard/settings/user-roles/edit.tsx` | Botón suelto antes de los campos → `FormActions`; `grid-cols-4` → columnas de la receta responsive aprobada; cada permiso usa label flexible asociado al checkbox. Mantener todos los handlers actuales. |
-| `src/router/dashboard/account/screen.tsx` | Guardar actualmente dentro de la fila de campos → acción de la cabecera de Perfil. Cambio de contraseña pasa a peso secundario. No trasladar un Guardar global por encima de MFA/sesiones. |
-| `src/router/dashboard/settings/review-policies/screen.tsx` | Adoptar cabecera/espaciado; ordenar Cancelar antes de Crear/Actualizar cuando Cancelar exista. Sustituir textos UI literales ingleses por claves estáticas en catálogo y packs completos. No convertir el formulario inline en modal. |
-| `src/router/dashboard/settings/screen.tsx`, `debugging/screen.tsx` | Tarjeta con icono de 80 px y botón primario → `SettingsLink`, con la misma ruta y permiso; aplicar columnas de la receta. No eliminar destinos. |
-| `src/router/dashboard/debugging/api-routes/ApiTest.tsx` | Grid fijo de dos columnas → receta apilada hasta el breakpoint de escritorio; lista con altura máxima y detalle con anchura mínima cero. Conservar `selectedName` y el árbol completo. |
-| `src/router/dashboard/[contentType]/[edit]/_components/EditToolbar.tsx` | Reordenar JSX del grupo derecho: estado → Descartar → grupo Guardar/opciones. Aplicar `WorkspaceToolbar`; mantener `data-tour`, callbacks, loading, tooltips y condiciones. |
-| `src/router/dashboard/[contentType]/[edit]/ContentTypeEdit.tsx` y `_fields/*` | `FieldLabel` visual no debe sustituir el label del control: proporcionar identificadores estables y asociación label/control/help/error a través del contrato interno existente; propagar a inputs, switches, selects y RichText. Conservar valores, validación y bindings. |
-| `src/router/dashboard/[contentType]/(list)/columns.tsx` | `Button` que contiene `ManagerLink` → `Button asChild` que estiliza ese mismo enlace; revisar también Crear en la lista y ojo en Paths para que haya un solo elemento enfocable. |
-| `src/components/PaginationController.tsx`, `ui/pagination.tsx` | Clic en `PaginationItem` con anchors sin href → botones semánticos con los mismos callbacks; estado disabled en límites, `aria-current` en página actual y labels traducidos en selector. Conservar cálculo, número de filas y cambios de página. |
-| `src/components/LanguageSelector.tsx`, `router/dashboard/settings/routes/paths/columns.tsx`, `ui/data-table.tsx` | Nombrar controles de idioma, vista y paginación; cabeceras vacías de acciones/selección reciben texto solo para lector. No añadir texto visible innecesario a iconos compactos. |
-| `src/components/boolean-indicator.tsx` y metadatos de campo | `aria-label` en `span` genérico → texto accesible real y icono decorativo, o rol apropiado cuando corresponda. Traducir Yes/No mediante catálogo; no alterar el booleano. |
-| `src/components/media/previews/toolbar/PreviewsToolbar.tsx` | Aplicar variante `WorkspaceToolbar`; Subir toma jerarquía primaria, Optimización/Vista peso secundario. Mantener los controles actuales en biblioteca y selector. |
-| `src/components/ui/dialog.tsx` y diálogos de usuarios/idiomas/redirects/robots/media | Centralizar tamaño, insets, scroll del cuerpo y pie. Retirar overrides `w-screen/max-w-*!` cuando la variante compartida los sustituya; no cambiar el contenido o las condiciones de cierre. |
-| `src/router/dashboard/screen.tsx`, `settings/literals/screen.tsx`, `seo/screen.tsx`, `debugging/{logs,security}/screen.tsx`, `settings/system/screen.tsx` | Aplicar títulos y recetas de página/sección; mantener favoritos/notificaciones y formularios/resultados existentes. Literals conserva el guardado del literal seleccionado; no convertirlo en guardado global del catálogo. Logs conserva paginación por cursor. |
-| `src/components/{loading,error,unauthorized}.tsx`, `manager-loading-fallback.tsx` | Aplicar variantes de `PageState` y tokens. No mostrar detalles técnicos nuevos ni introducir reintentos inexistentes. |
+| `src/styles/globals.css` | Register approved tokens; change the light action and sidebar pair; replace Open Sans with `--manager-font-body` and define `--font-heading` from `--manager-font-heading`. Preserve dark pairs that already pass contrast. |
+| `src/components/ui/button.tsx` | Map sizes to control and touch-target tokens; preserve variants, `asChild`, `loading`, types, and events. Validate default/hover/focus/disabled/loading per theme. |
+| `src/layouts.tsx` | Establish padding ownership and the `workspace` recipe; prevent layout and screen from adding the same inset. Preserve editor internal scrolling and public slots. |
+| `src/components/manager-page.tsx` (new, internal) | Implement `PageHeader`, `ListToolbar`, `FormActions`, and container-variant composition over existing primitives. Do not include queries, permissions, or mutations in these pieces. |
+| `src/router/dashboard/users/screen.tsx`, `settings/languages/screen.tsx`, `settings/user-roles/screen.tsx` | Local wrapper and `self-end` button → `list` recipe + `PageHeader`. Preserve current tables, data, dialogs, and permissions. |
+| `src/router/dashboard/[contentType]/(list)/list.tsx` | Move Create from `ContentListToolbar` to the header. Keep Active/Trash and search in `ListToolbar`; do not change selection or filter state. |
+| `src/router/dashboard/settings/redirects/screen.tsx`, `settings/robots/screen.tsx` | Top descriptive card and separate button row → `PageHeader` with description and action. Preserve table/pagination and every dialog field. |
+| `src/router/dashboard/settings/routes/screen.tsx`, `routes/paths/screen.tsx` | Adopt the common header. Saving Home page remains a section action; Paths keeps Regenerate as a page action. Search uses the secondary toolbar's search slot. |
+| `src/router/dashboard/settings/seo/screen.tsx`, `settings/llms/screen.tsx` | `w-fit` button at the bottom of `CardContent` → resource `FormActions`; preserve `formRef`, `saveSettings`, loading, validation, and permissions. |
+| `src/router/dashboard/settings/user-roles/edit.tsx` | Isolated button before fields → `FormActions`; `grid-cols-4` → approved responsive recipe columns; each permission uses a flexible label associated with its checkbox. Preserve all current handlers. |
+| `src/router/dashboard/account/screen.tsx` | Save currently within the field row → Profile header action. Change password becomes secondary. Do not move a global Save above MFA/sessions. |
+| `src/router/dashboard/settings/review-policies/screen.tsx` | Adopt header/spacing; place Cancel before Create/Update when Cancel exists. Replace hardcoded English UI copy with static catalog and complete-locale-pack keys. Do not turn the inline form into a modal. |
+| `src/router/dashboard/settings/screen.tsx`, `debugging/screen.tsx` | Card with 80 px icon and primary button → `SettingsLink`, with the same route and permission; apply recipe columns. Do not remove destinations. |
+| `src/router/dashboard/debugging/api-routes/ApiTest.tsx` | Fixed two-column grid → stacked recipe until the desktop breakpoint; list with maximum height and details with zero minimum width. Preserve `selectedName` and the full tree. |
+| `src/router/dashboard/[contentType]/[edit]/_components/EditToolbar.tsx` | Reorder right-group JSX: status → Discard → Save/options group. Apply `WorkspaceToolbar`; preserve `data-tour`, callbacks, loading, tooltips, and conditions. |
+| `src/router/dashboard/[contentType]/[edit]/ContentTypeEdit.tsx` and `_fields/*` | Visual `FieldLabel` must not replace the control label: provide stable identifiers and label/control/help/error associations through the existing internal contract; propagate to inputs, switches, selects, and RichText. Preserve values, validation, and bindings. |
+| `src/router/dashboard/[contentType]/(list)/columns.tsx` | `Button` containing `ManagerLink` → `Button asChild` styling that same link; also review Create in the list and the eye in Paths so each action has only one focusable element. |
+| `src/components/PaginationController.tsx`, `ui/pagination.tsx` | Click on `PaginationItem` with anchors without href → semantic buttons with the same callbacks; disabled state at boundaries, `aria-current` on the current page, and translated selector labels. Preserve calculations, row counts, and page changes. |
+| `src/components/LanguageSelector.tsx`, `router/dashboard/settings/routes/paths/columns.tsx`, `ui/data-table.tsx` | Name language, view, and pagination controls; empty action/selection headers receive screen-reader-only text. Do not add unnecessary visible text to compact icons. |
+| `src/components/boolean-indicator.tsx` and field metadata | `aria-label` on a generic `span` → actual accessible text and decorative icon, or an appropriate role where applicable. Translate Yes/No through the catalog; do not alter the boolean. |
+| `src/components/media/previews/toolbar/PreviewsToolbar.tsx` | Apply `WorkspaceToolbar` variant; Upload receives primary hierarchy, Optimization/View secondary weight. Preserve current library and picker controls. |
+| `src/components/ui/dialog.tsx` and user/language/redirect/robot/media dialogs | Centralize size, insets, body scrolling, and footer. Remove `w-screen/max-w-*!` overrides when the shared variant replaces them; do not change content or closing conditions. |
+| `src/router/dashboard/screen.tsx`, `settings/literals/screen.tsx`, `seo/screen.tsx`, `debugging/{logs,security}/screen.tsx`, `settings/system/screen.tsx` | Apply page/section titles and recipes; preserve existing favorites/notifications and forms/results. Literals retains saving of the selected literal; do not turn it into global catalog saving. Logs retains cursor pagination. |
+| `src/components/{loading,error,unauthorized}.tsx`, `manager-loading-fallback.tsx` | Apply `PageState` variants and tokens. Do not show new technical details or introduce nonexistent retries. |
 
-### Cobertura de pantallas y límites de la evidencia
+### Screen coverage and evidence limitations
 
-Se revisaron router, componentes y los recorridos locales de la preview Express. La captura automatizada utiliza Chromium headless con perfil independiente, sin controlar ratón/teclado de escritorio ni usar la sesión personal de Opera. Las dependencias de auditoría están fuera del repositorio. La base Mongo de prueba es `rakun_design_audit`; no se reseteó la base habitual de desarrollo.
+The router, components, and local Express preview flows were reviewed. Automated capture uses headless Chromium with an independent profile, without controlling desktop mouse/keyboard or using the personal Opera session. Audit dependencies are outside the repository. The test Mongo database is `rakun_design_audit`; the regular development database was not reset.
 
-Se registraron 87 recorridos correspondientes a 29 rutas de prueba, a 390 × 844, 834 × 1112 y 1440 × 1000, además de capturas de diálogos, pestañas, autenticación y cinco superficies en oscuro. Las capturas son de viewport; los formularios largos también se revisaron en código, y el botón Guardar inferior de SEO/llms.txt se verificó en su JSX. Un contador de elementos que exceden el viewport **no prueba por sí solo un fallo responsive**: las tablas permiten scroll horizontal deliberadamente. El recorte de API y el solapamiento de permisos se comprobaron visualmente. Los identificadores de sesión de la cuenta de prueba se sustituyen en la evidencia guardada; esto no modifica el producto.
+87 flows across 29 test routes were recorded at 390 × 844, 834 × 1112, and 1440 × 1000, plus screenshots of dialogs, tabs, authentication, and five dark-mode surfaces. Screenshots cover the viewport; long forms were also reviewed in code, and the bottom Save button in SEO/llms.txt was verified in JSX. Counting elements that exceed the viewport **does not alone prove a responsive defect**: tables deliberately allow horizontal scrolling. API clipping and permission overlap were visually verified. Test-account session identifiers are replaced in saved evidence; this does not change the product.
 
-| Ruta/superficie | Revisión | Resultado y fase |
+| Route/surface | Review | Result and phase |
 | --- | --- | --- |
-| `/` dashboard | Visual + código | Dos títulos de sección al mismo nivel principal; mantener vacíos compactos. P2.2/P3.2. |
-| `/settings` | Visual + código | Hubs con muchas acciones verdes equivalentes e iconos grandes. P1.7. |
-| `/debugging` | Visual + código | Mismo patrón de navegación sobredimensionada. P1.7. |
-| `/users`, crear/editar usuario | Visual de listado/crear + código | Cabecera ausente, tabla común, formulario modal con Save; alinear receta y semántica. P1.2/P1.6/P2.7. |
-| `/settings/languages`, crear/editar idioma | Visual de listado/crear + código | Mismo patrón de listado; unificar pie, labels y estados. P1.2/P1.6. |
-| `/settings/user-roles` | Visual + código | Botón sin encabezado; edición está en menú. P1.2. |
-| `/settings/user-roles/create`, `/settings/user-roles/:id` | Visual + código | Guardar superior; permisos a cuatro columnas. La edición comparte `EditRole`. P1.1/P1.5. |
-| `/settings/routes` y módulos de layout | Visual de página + código de diálogo | Acción global Paths y guardado independiente Home page; no fusionar sus ámbitos. P1.2/P2.7. |
-| `/settings/routes/paths` | Visual + código | Búsqueda y Regenerate a la derecha; ojo sin nombre accesible. P1.2/P1.6. |
-| `/settings/redirects` y crear regla | Visual + código | Descripción en tarjeta, botón en otra fila, diálogo ancho. P1.2/P2.7. |
-| `/settings/robots` y crear regla | Visual + código | Mismo patrón con otro tamaño de diálogo. P1.2/P2.7. |
-| `/settings/seo` | Visual + código + axe claro/oscuro | Guardado inferior izquierdo, metadatos de campo repetidos y controles sin labels. P1.1/P1.6/P2.4. |
-| `/settings/llms` | Visual + código | Mismo guardado inferior; preservar edición de secciones y enlaces. P1.1/P2.4. |
-| `/settings/literals` | Visual del estado sin literales + código completo | Toolbar en tarjeta, namespaces en otra, lista y detalle; guardado por literal. P2.1/P2.4/P3.2. |
-| `/settings/system` | Visual + código | `h1` y acción alineada: referencia parcial útil para la cabecera; conservar confirmación de restauración. P2.1/P2.2. |
-| `/settings/review-policies` | Visual + código | Formulario inline y listado; orden de acciones y textos ingleses locales. P2.7. |
-| `/seo` | Visual del vacío/historial + código | Acción en CardHeader: otro patrón para cabecera; buen vacío reutilizable. P1.2/P3.2. |
-| `/debugging/logs` | Visual + código | Filtros, detalles en drawer y cursor; unificar espaciado sin sustituir el modelo de paginación. P2.1/P2.8. |
-| `/debugging/security` | Visual + código | Dos secciones de diagnóstico; conservar jerarquía local y acciones de desbloqueo. P2.2/P3.2. |
-| `/debugging/api-routes` | Visual + código + axe oscuro | Recorte confirmado en móvil; label ausente en textarea del playground. P1.4/P1.6. |
-| `/account` | Visual + código | Perfil con acción mezclada con campos; MFA/sesiones son tareas independientes. P1.1/P2.2. |
-| `/media` | Visual del vacío + código + axe oscuro | Workspace ya diferenciado; toolbar muy fragmentada. P2.6/P3.2. |
-| `/:contentType` | Visual con Page/Article + código compartido | Barra Active/Trash/búsqueda/Crear y acciones masivas; semántica interactiva anidada. P1.2/P1.6. |
-| `/:contentType/create` | Visual con Page/Article/ConditionalDemo + código | Editor compartido, campos largos/condicionales, RichText y relaciones. P1.6/P2.4. |
-| `/:contentType/:id` | Visual con Page/Article + código | Barra superior, pestañas Info/Content/Template/SEO/Variantes y layout; conservar workspace y colaboración. P1.8/P2.4. |
-| `/login` | Visual + código | Mantener frame compacto y primario a todo el ancho; corregir token de contraste. P1.3/P3.1. |
-| `/login/callback` | Visual del estado de error + código | Mantener retorno a login y estilo del frame de autenticación. P3.3. |
-| `/mfa` | Visual de TOTP y desafío expirado con parámetros de prueba + código | No se completó un MFA real ni se cambiaron credenciales; revisar también recuperación/WebAuthn por código. P3.1/P3.3. |
-| `/forgot-password`, `/reset-password` | Código; preview redirige a login al estar desactivada recuperación | No se afirma validación visual de estos formularios. Frame, campos, éxito, token inválido y footer revisados en origen. |
-| Comentarios/revisiones, historial, Dynamic Data, módulos y pickers | Código; algunas pestañas del editor capturadas | Mantener flujos; aplicar recetas compartidas, jerarquía de acciones, tokens y accesibilidad. Estados con datos complejos pendientes de fixture específica. |
-| Media con archivos, recorte, poster de vídeo, mover/eliminar/reimportar | Código; biblioteca local vacía | No se subieron ni modificaron archivos para producir estos estados. Validación visual con fixtures pendiente. |
+| `/` dashboard | Visual + code | Two section titles at the main heading level; keep empty states compact. P2.2/P3.2. |
+| `/settings` | Visual + code | Hubs with many equivalent green actions and large icons. P1.7. |
+| `/debugging` | Visual + code | Same oversized navigation pattern. P1.7. |
+| `/users`, create/edit user | List/create visuals + code | Missing header, shared table, modal form with Save; align recipe and semantics. P1.2/P1.6/P2.7. |
+| `/settings/languages`, create/edit language | List/create visuals + code | Same list pattern; unify footer, labels, and states. P1.2/P1.6. |
+| `/settings/user-roles` | Visual + code | Button without a header; editing is in a menu. P1.2. |
+| `/settings/user-roles/create`, `/settings/user-roles/:id` | Visual + code | Top Save; four-column permissions. Editing shares `EditRole`. P1.1/P1.5. |
+| `/settings/routes` and layout modules | Page visuals + dialog code | Global Paths action and independent Home page saving; do not merge their scopes. P1.2/P2.7. |
+| `/settings/routes/paths` | Visual + code | Search and Regenerate on the right; unnamed eye action. P1.2/P1.6. |
+| `/settings/redirects` and rule creation | Visual + code | Description in a card, button in another row, wide dialog. P1.2/P2.7. |
+| `/settings/robots` and rule creation | Visual + code | Same pattern with another dialog size. P1.2/P2.7. |
+| `/settings/seo` | Visual + code + light/dark axe | Bottom-left save, repeated field metadata, and unlabeled controls. P1.1/P1.6/P2.4. |
+| `/settings/llms` | Visual + code | Same bottom save; preserve section and link editing. P1.1/P2.4. |
+| `/settings/literals` | No-literals state visuals + full code | Toolbar in a card, namespaces in another, list and details; per-literal saving. P2.1/P2.4/P3.2. |
+| `/settings/system` | Visual + code | Aligned `h1` and action: useful partial header reference; retain restore confirmation. P2.1/P2.2. |
+| `/settings/review-policies` | Visual + code | Inline form and list; action order and local English text. P2.7. |
+| `/seo` | Empty/history visuals + code | Action in CardHeader: another header pattern; useful reusable empty state. P1.2/P3.2. |
+| `/debugging/logs` | Visual + code | Filters, drawer details, and cursor; unify spacing without replacing the pagination model. P2.1/P2.8. |
+| `/debugging/security` | Visual + code | Two diagnostic sections; preserve local hierarchy and unlock actions. P2.2/P3.2. |
+| `/debugging/api-routes` | Visual + code + dark axe | Confirmed mobile clipping; playground textarea lacks a label. P1.4/P1.6. |
+| `/account` | Visual + code | Profile action mixed with fields; MFA/sessions are independent tasks. P1.1/P2.2. |
+| `/media` | Empty-state visuals + code + dark axe | Already a distinct workspace; very fragmented toolbar. P2.6/P3.2. |
+| `/:contentType` | Page/Article visuals + shared code | Active/Trash/search/Create toolbar and bulk actions; nested interactive semantics. P1.2/P1.6. |
+| `/:contentType/create` | Page/Article/ConditionalDemo visuals + code | Shared editor, long/conditional fields, RichText, and relations. P1.6/P2.4. |
+| `/:contentType/:id` | Page/Article visuals + code | Top toolbar, Info/Content/Template/SEO/Variants tabs, and layout; preserve workspace and collaboration. P1.8/P2.4. |
+| `/login` | Visual + code | Keep compact frame and full-width primary action; fix the contrast token. P1.3/P3.1. |
+| `/login/callback` | Error-state visuals + code | Preserve return to login and authentication-frame styling. P3.3. |
+| `/mfa` | TOTP and expired-challenge visuals with test parameters + code | No real MFA was completed or credentials changed; also review recovery/WebAuthn in code. P3.1/P3.3. |
+| `/forgot-password`, `/reset-password` | Code; preview redirects to login because recovery is disabled | No visual validation is claimed for these forms. Frame, fields, success, invalid token, and footer reviewed in source. |
+| Comments/reviews, history, Dynamic Data, modules, and pickers | Code; some editor tabs captured | Preserve flows; apply shared recipes, action hierarchy, tokens, and accessibility. Complex-data states await a dedicated fixture. |
+| Media with files, crop, video poster, move/delete/reimport | Code; local library empty | No files were uploaded or modified to produce these states. Visual validation with fixtures pending. |
 
-Los aliases `/api-routes`, `/settings/logs` y `/settings/security` apuntan a las mismas pantallas y no necesitan recetas distintas. Rutas aportadas por plugins y composiciones particulares del host no forman parte del inventario incorporado.
+The `/api-routes`, `/settings/logs`, and `/settings/security` aliases point to the same screens and do not need separate recipes. Plugin-provided routes and host-specific compositions are outside the built-in inventory.
 
-La preview Express no configura el iframe de previsualización web del editor. La composición con preview, el split de escritorio y el overlay de tablet se revisaron en `edit.tsx` y en el manual del paquete; su comprobación visual en un host con preview habilitada queda pendiente. Tampoco se verificaron todas las combinaciones de permisos, datos extensos, fallos de red o publicación. Estos límites no impiden corregir los patrones estructurales confirmados, pero deben cerrarse antes de dar por terminada una implementación de todas las fases.
+The Express preview does not configure the editor's web-preview iframe. Preview composition, desktop split, and tablet overlay were reviewed in `edit.tsx` and the package manual; visual verification on a preview-enabled host remains pending. Not every combination of permissions, extensive data, network failures, or publication was verified. These limitations do not prevent fixing confirmed structural patterns, but must be addressed before declaring every implementation phase complete.
 
-### Validación y secuencia de ejecución
+### Validation and execution sequence
 
-- La auditoría ejecutó capturas con Playwright y análisis axe sobre pantallas de escritorio y cinco superficies en oscuro. Un pase automático no equivale a conformidad completa con WCAG, revisión de lector real o prueba de toda combinación de estados.
-- Antes de implementar: aprobar los tokens y patrones; documentarlos en `DESIGN_SYSTEM.md`; reflejar en `manager-react/AGENTS.md` dónde vive esa referencia. No inventar `PRD` o flujos para justificar cambios.
-- Fase 1: primitives/acciones accesibles y contraste → API/permisos responsive → cabeceras/listados/formularios → barra del editor. Revisar resultados antes de pasar a Fase 2.
-- Fase 2: tipografía/espaciado → hubs/campos/tablas → Media/diálogos. Revisar resultados antes de pasar a Fase 3.
-- Fase 3: estados/movimiento/oscuro y matriz pendiente. Registrar los cambios realizados y las lecciones, sin dar por implementadas fases posteriores.
-- Comprobar tamaños móvil/tablet/escritorio y un ancho móvil estrecho; verificar zoom, texto largo y que Guardar no quede recortado. Mantener scroll horizontal de tablas, contenido interno del editor y visibilidad del foco.
-- Probar teclado en Crear/Guardar, pestañas, paginación, menús y diálogos: foco de entrada, orden Tab, Enter/Espacio, Escape y devolución de foco al disparador. No ejecutar mutaciones de negocio para probar solo presentación.
-- Tras cambios de CSS ejecutar `bun run -F @rakun-kit/manager-react build:css` y el build del paquete. Si se añaden exports, tipos compartidos o contratos, aplicar la validación ampliada exigida por AGENTS. No se requiere build del producto para este documento de auditoría.
-- Actualizar `manager-react/docs/index.md` en la misma implementación cuando cambie la forma de configurar, componer u operar el paquete publicado; README/exports si corresponde. Este documento no modifica APIs ni comportamiento del producto.
-- Cualquier modificación de recuperación de queries, operaciones API, colaboración, publicación, permisos o datos pertenece al trabajo funcional. Esta propuesta preserva esos comportamientos; las correcciones de semántica accesible sí están dentro del alcance visual/interactivo.
+- The audit captured screenshots with Playwright and ran axe on desktop screens and five dark-mode surfaces. An automated pass does not imply full WCAG compliance, actual screen-reader review, or testing of every state combination.
+- Before implementation: approve tokens and patterns; document them in `DESIGN_SYSTEM.md`; record that reference's location in `manager-react/AGENTS.md`. Do not invent a `PRD` or flows to justify changes.
+- Phase 1: primitives/accessible actions and contrast → responsive API/permissions → headers/lists/forms → editor toolbar. Review results before Phase 2.
+- Phase 2: typography/spacing → hubs/fields/tables → Media/dialogs. Review results before Phase 3.
+- Phase 3: states/motion/dark mode and the remaining matrix. Record implemented changes and lessons without claiming later phases are complete.
+- Check mobile/tablet/desktop sizes and a narrow mobile width; verify zoom, long text, and that Save is not clipped. Preserve horizontal table scrolling, editor internal content, and focus visibility.
+- Test keyboard interaction for Create/Save, tabs, pagination, menus, and dialogs: initial focus, Tab order, Enter/Space, Escape, and focus return to the trigger. Do not run business mutations solely to test presentation.
+- After CSS changes, run `bun run -F @rakun-kit/manager-react build:css` and the package build. If exports, shared types, or contracts are added, apply the broader validation required by AGENTS. No product build is required for this audit document.
+- Update `manager-react/docs/index.md` in the same implementation when published-package configuration, composition, or operation changes; update README/exports where applicable. This document changes no APIs or product behavior.
+- Any changes to query recovery, API operations, collaboration, publication, permissions, or data belong to functional work. This proposal preserves those behaviors; accessible-semantic corrections are within its visual/interaction scope.
 
-Evidencia local y capturas: `.codex/design-audit/manager-2026-12-11/` en la raíz del workspace (directorio ignorado por Git; no contiene credenciales ni el estado de autenticación del navegador). El informe es el entregable versionable; las capturas quedan como soporte local de revisión.
+Local evidence and screenshots: `.codex/design-audit/manager-2026-12-11/` at the workspace root (Git-ignored directory; contains no credentials or browser authentication state). The report is the versionable deliverable; screenshots remain local review evidence.
 
-## Seguimiento de movimiento · 13 de diciembre de 2026
+## Motion follow-up · December 13, 2026
 
-[ANIMATION_AUDIT.md](./ANIMATION_AUDIT.md) revisa el movimiento tras la
-implementación de diseño: conserva los tokens aprobados, detalla seis hallazgos
-y una oportunidad adicional. Es una auditoría estática con selección de planes
-pendiente; no acredita correcciones ni validación visual de animaciones.
+[ANIMATION_AUDIT.md](./ANIMATION_AUDIT.md) reviews motion after design
+implementation: it preserves approved tokens and details six findings and
+one additional opportunity. It is a static audit with plan selection pending;
+it does not certify fixes or visual animation validation.

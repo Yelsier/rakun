@@ -1,363 +1,352 @@
-# Rakun: transacciones, eventos, tareas y programaciones
+# Rakun: transactions, events, tasks, and schedules
 
-Plan acordado durante el grilling. Las entregas 1, 2, 3, 4, 5 y 6 están implementadas;
-los webhooks y los límites de backups pendientes se describen más abajo. Este
-documento describe el objetivo completo, no solo las funcionalidades ya disponibles.
+Plan agreed during the design review. Deliveries 1, 2, 3, 4, 5, and 6 are implemented;
+remaining webhook and backup limitations are described below. This document
+covers the full target, beyond the features already available.
 
-## Estado de implementación
+## Implementation status
 
-- Entrega 1 completada: contrato portable `DBService.transaction`, implementación
-  Mongo, propagación a operaciones y versiones, protecciones de uso y manuales.
-- Verificación: 18 pruebas nuevas correctas (13 contra un replica set temporal),
-  pruebas de tipos y build completo del monorepo correctos.
-- Suite de core con aislamiento: 350 pruebas correctas y tres fallos existentes
-  reproducidos también sobre `HEAD` anterior a los cambios (dos fixtures de
-  relaciones y un caso de permisos de idiomas). La ejecución sin aislamiento
-  además arrastra mocks entre archivos; estos problemas quedan fuera de esta
-  entrega.
-- Entrega 2 completada: registros tipados/versionados de eventos, suscripciones y
-  tareas desde bootstrap y plugins; repositorio portable ligado a la transacción
-  ORM; suscriptores transaccionales y entregas durables independientes; ejecutor
-  con leases renovables, recuperación, confirmación por propietario, cinco
-  intentos, backoff con jitter y errores permanentes.
-- Incluye estados, resultados JSON explícitos, cancelación de pendientes,
-  reintento manual conservando identidad, control de solapamiento, límites por
-  invocación, clasificación de tareas persistentes y outbox de auditoría con
-  proyección deduplicada. Activación explícita mediante `eventSystem.enabled`;
-  exige Mongo transaccional. Inicialización, parada y rebootstrap gestionan el
-  ciclo de vida del ejecutor según el perfil de plataforma configurado.
-- Entrega 3 completada: comandos compartidos por APIs, aplicaciones y tareas;
-  contenido, operaciones masivas, restauraciones históricas, idiomas, plantillas
-  y layouts con preparación transaccional de rutas y redirects.
-- Revalidación, notificaciones deduplicadas, invalidaciones realtime y limpieza
-  de media y colaboración mediante consumidores durables independientes.
-  Migración explícita de identidad de notificaciones, incluidos backups antiguos.
-  Hechos seguros de inicio y resultado para backups, migraciones y seguridad.
-  Sin `eventSystem.enabled`, los mismos eventos y suscripciones se ejecutan en
-  línea: preparación seguida de una cola FIFO por invocación, esperada antes de
-  responder. No hay cadena antigua paralela, transacción, jobs persistentes ni
-  recuperación en este modo; un fallo posterior conserva las escrituras y se
-  propaga después de terminar los consumidores independientes.
-- Uso de la entrega 3: `core/docs/commands.md`. Webhooks pendientes; la entrega 6
-  se detalla más abajo.
-  Scheduling y calendario del manager no forman parte de esta entrega.
-- Uso y garantías de la entrega 2: `core/docs/events.md`.
-- Verificación de la entrega 2: 24 pruebas nuevas correctas (22 contra un replica
-  set temporal), pruebas de tipos y build completo del monorepo correctos. Suite
-  de core con aislamiento: 392 pruebas correctas y los mismos tres fallos previos,
-  reproducidos sobre `a8923ba` en un checkout separado sin estos cambios.
+- Delivery 1 completed: portable `DBService.transaction` contract, Mongo
+  implementation, propagation to operations and versions, usage guards, and manuals.
+- Verification: 18 new tests passed (13 against a temporary replica set),
+  type tests and the full monorepo build passed.
+- Isolated core suite: 350 tests passed and three existing failures were also
+  reproduced on `HEAD` before the changes (two relation fixtures and one
+  language-permission case). Running without isolation also leaks mocks across
+  files; these issues are outside this delivery.
+- Delivery 2 completed: typed/versioned event, subscription, and task registries
+  from bootstrap and plugins; portable repository bound to the ORM transaction;
+  transactional subscribers and independent durable deliveries; executor with
+  renewable leases, recovery, owner-conditional acknowledgement, five attempts,
+  backoff with jitter, and permanent errors.
+- Includes queryable states, explicit JSON results, pending-job cancellation,
+  manual retries that preserve identity, overlap control, per-invocation limits,
+  persistent-task classification, and an audit outbox with deduplicated
+  projection. Explicit activation through `eventSystem.enabled`; requires
+  transactional Mongo. Initialization, shutdown, and rebootstrap manage the
+  executor lifecycle according to the configured platform profile.
+- Delivery 3 completed: commands shared by APIs, applications, and tasks;
+  content, bulk operations, historical restores, languages, templates,
+  and layouts with transactional route and redirect preparation.
+- Revalidation, deduplicated notifications, realtime invalidation, and media
+  and collaboration cleanup through independent durable consumers.
+  Explicit notification-identity migration, including old backups.
+  Safe start and outcome facts for backups, migrations, and security.
+  Without `eventSystem.enabled`, the same events and subscriptions run inline:
+  preparation followed by a per-invocation FIFO queue, awaited before responding.
+  This mode has no parallel legacy chain, transaction, persistent jobs, or
+  recovery; a subsequent failure preserves writes and propagates after the
+  independent consumers finish.
+- Delivery 3 usage: `core/docs/commands.md`. Webhooks remain pending; delivery 6
+  is detailed below.
+  Scheduling and the manager calendar are outside this delivery.
+- Delivery 2 usage and guarantees: `core/docs/events.md`.
+- Delivery 2 verification: 24 new tests passed (22 against a temporary replica
+  set), type tests and the full monorepo build passed. Isolated core suite:
+  392 tests passed and the same three prior failures were reproduced on
+  `a8923ba` in a separate checkout without these changes.
 
-- Verificación de la entrega 3: 22 pruebas nuevas correctas contra un replica
-  set temporal, pruebas de tipos y build completo del monorepo correctos.
-  Suite de core con aislamiento: 414 pruebas correctas y los mismos tres fallos
-  previos documentados (dos fixtures de relaciones y permisos de idioma).
+- Delivery 3 verification: 22 new tests passed against a temporary replica set,
+  type tests and the full monorepo build passed.
+  Isolated core suite: 414 tests passed and the same three documented prior
+  failures remained (two relation fixtures and language permissions).
 
-- Entrega 4 completada: programaciones persistentes únicas y cron con
-  `cron-parser`, UTC y zonas IANA por proyecto/programación; ventanas de ejecución
-  y solapamientos independientes; materialización transaccional, identidad por
-  programación/fecha, edición con revisión, pausa y cancelación de pendientes.
-- Tareas integradas de publicación, retirada selectiva por identidad de asignación
-  y backup idempotente por trabajo en worker persistente. Ventanas vinculadas,
-  permisos/aprobación vigentes y recibos transaccionales para recuperar comandos
-  editoriales sin repetirlos. Confirmación `keep`/`cancel` al guardar contenido
-  programado; el diálogo del manager está disponible desde la entrega 6.
-- Uso de la entrega 4: `core/docs/schedules.md`. La coordinación global de
-  restauraciones con workers y el respaldo de definiciones de programación siguen
-  pendientes; los backups actuales conservan su política de snapshots de contenido.
-- Verificación de la entrega 4: 26 pruebas nuevas correctas (22 contra un replica
-  set temporal), 90 casos de regresión de eventos/comandos/scheduling correctos,
-  pruebas de tipos y build completo del monorepo correctos. Suite de core con
-  aislamiento: 459 pruebas correctas y los mismos tres fallos previos documentados;
-  se añadió después un caso adicional correcto de recuperación/restauración de backups.
+- Delivery 4 completed: persistent one-off and cron schedules with
+  `cron-parser`, UTC and project/schedule IANA timezones; independent execution
+  windows and overlap policies; transactional materialization, identity by
+  schedule/date, revision-based editing, pausing, and pending-job cancellation.
+- Built-in publication, selective withdrawal by assignment identity, and
+  job-idempotent backup tasks on a persistent worker. Linked windows,
+  current permissions/approval, and transactional receipts to recover editorial
+  commands without repeating them. `keep`/`cancel` confirmation when saving
+  scheduled content; the manager dialog is available from delivery 6.
+- Delivery 4 usage: `core/docs/schedules.md`. Global coordination of restores
+  with workers and backup of schedule definitions remain pending; current
+  backups retain their content-snapshot policy.
+- Delivery 4 verification: 26 new tests passed (22 against a temporary replica
+  set), 90 event/command/scheduling regression cases passed, type tests and the
+  full monorepo build passed. Isolated core suite: 459 tests passed and the same
+  three documented prior failures remained; one additional backup recovery/restore
+  case was added and passed later.
 
-- Entrega 5 completada: Bun conserva su ciclo periódico y cierre ordenado;
-  Express ofrece bootstrap propio e inicialización antes de escuchar peticiones,
-  con parada mediante `shutdownRakun()`. Next aplica su perfil serverless por
-  defecto y expone ticks y salud protegidos por Bearer, tanto en el catch-all
-  como en una ruta independiente, con presupuesto y lote configurables.
-  Los perfiles explícitos y los transportes realtime conservan su configuración.
-- Las activaciones externas/persistentes, fallos y antigüedad de trabajo vencido
-  se consultan entre procesos, incluyendo programaciones aún sin materializar y
-  leases abandonados. Uso, cron/CI y worker separado: `core/docs/execution.md`.
-- Verificación de la entrega 5: 18 pruebas nuevas correctas (17 contra un replica
-  set temporal); 99 pruebas de regresión de core, 33 de Next, 7 de Express y una
-  del ejecutor Bun correctas. Pruebas de tipos y build completo del monorepo
-  correctos. No se ha repetido la suite completa de core en esta entrega.
+- Delivery 5 completed: Bun retains its periodic loop and graceful shutdown;
+  Express offers its own bootstrap and initializes before accepting requests,
+  with shutdown through `shutdownRakun()`. Next applies its serverless profile
+  by default and exposes Bearer-protected ticks and health, both in the
+  catch-all and on a standalone route, with configurable budget and batch size.
+  Explicit profiles and realtime transports retain their configuration.
+- External/persistent activations, failures, and overdue-work age are queryable
+  across processes, including schedules not yet materialized and abandoned
+  leases. Usage, cron/CI, and a separate worker: `core/docs/execution.md`.
+- Delivery 5 verification: 18 new tests passed (17 against a temporary replica
+  set); 99 core, 33 Next, 7 Express, and one Bun executor regression tests passed.
+  Type tests and the full monorepo build passed.
+  The full core suite was not rerun in this delivery.
 
-- Entrega 6 completada: página de Programaciones con calendario mensual y
-  timeline/agenda, previsiones de cron calculadas en servidor y ejecuciones reales
-  con zona, fechas, retraso, intentos, omisiones y resultados seguros. Filtros,
-  páginas acotadas explícitas y navegación a contenido, trabajo y auditoría.
-- Operaciones compartidas para consultar, crear/editar acciones integradas, pausar,
-  reanudar, cancelar pendientes y reintentar fallos; permisos específicos de
-  programaciones y trabajos además de los permisos sobre los recursos. Las tareas
-  personalizadas se muestran sin exponer sus inputs privados ni permitir su
-  creación/reemplazo desde los formularios integrados.
-- Programación desde el editor y confirmación de mantener/cancelar fechas al
-  guardar contenido normal o colaborativo y restaurar versiones. Ventanas
-  vinculadas con correlación común; los cambios de sus fechas requieren cancelar
-  ambas acciones y crear una nueva pareja. Inglés y español actualizados.
-- Uso de la entrega 6: `core/docs/schedules.md` y `manager-react/docs/index.md`.
-- Ajuste posterior de UX: el calendario queda para consulta y cancelación. La
-  creación se realiza con formularios contextuales en el editor de contenido y
-  junto a los backups en Sistema; las operaciones conservan su gestión avanzada.
-- Corrección posterior: el calendario muestra exclusivamente definiciones y sus
-  fechas, sin jobs de suscriptores ni efectos secundarios. Debug → Eventos separa
-  los eventos de dominio de sus ejecuciones, con estados, intentos y resultados
-  seguros. La despublicación del editor pasa el documento/variante completo a
-  borrador, con protección frente a publicaciones reasignadas posteriores.
-- Verificación de la entrega 6: 20 pruebas nuevas correctas (18 contra un replica
-  set temporal), 95 casos distintos de eventos/comandos/scheduling/manager
-  verificados entre las ejecuciones, pruebas de tipos y build completo correctos.
-  Playwright sobre un host aislado con fixtures: calendario, agenda, formularios,
-  reintentos, enlaces con basePath, confirmación keep/cancel/dismiss, estados de
-  vacío/error/permisos, 360 px y tema oscuro. Axe sin infracciones en la pantalla
-  comprobada. La prueba visual usa datos simulados; los contratos y permisos se
-  verifican además contra Mongo real. No se repitió la suite completa de core.
+- Delivery 6 completed: Schedules page with a monthly calendar and
+  timeline/agenda, server-calculated cron forecasts, and actual executions
+  with timezone, dates, delay, attempts, skips, and safe results. Filters,
+  explicit bounded pages, and navigation to content, jobs, and audit records.
+- Shared operations to query, create/edit built-in actions, pause, resume,
+  cancel pending jobs, and retry failures; dedicated schedule and job permissions
+  in addition to resource permissions. Custom tasks are displayed without
+  exposing their private inputs or allowing their creation/replacement through
+  built-in forms.
+- Scheduling from the editor and confirmation to keep/cancel dates when saving
+  normal or collaborative content and restoring versions. Linked windows share
+  a correlation; changing their dates requires cancelling both actions and
+  creating a new pair. English and Spanish updated.
+- Delivery 6 usage: `core/docs/schedules.md` and `manager-react/docs/index.md`.
+- Subsequent UX adjustment: the calendar is for inspection and cancellation.
+  Creation uses contextual forms in the content editor and beside backups in
+  System; operations retain advanced management capabilities.
+- Subsequent correction: the calendar displays only definitions and their dates,
+  excluding subscriber jobs and side effects. Debug → Events separates domain
+  events from their executions, with states, attempts, and safe results.
+  Editor unpublishing moves the entire document/variant to draft, with protection
+  against subsequent reassignment of published content.
+- Delivery 6 verification: 20 new tests passed (18 against a temporary replica
+  set), 95 distinct event/command/scheduling/manager cases verified across runs,
+  type tests and the full build passed.
+  Playwright against an isolated host with fixtures: calendar, agenda, forms,
+  retries, basePath links, keep/cancel/dismiss confirmation, empty/error/permission
+  states, 360 px, and dark theme. Axe reported no violations on the checked
+  screen. Visual testing uses simulated data; contracts and permissions are
+  also verified against real Mongo. The full core suite was not rerun.
 
-## Resumen
+## Overview
 
-Construir un sistema integrado y extensible donde las operaciones de negocio
-emitan eventos y sus consumidores ejecuten las reacciones correspondientes.
-Compartirá identidad y trazabilidad entre eventos, auditoría, notificaciones,
-tareas y programaciones.
+Build an integrated, extensible system where business operations emit events
+and their consumers execute the corresponding reactions.
+It will share identity and traceability across events, audit records,
+notifications, tasks, and schedules.
 
-La implementación comienza por las transacciones del ORM. Después incorpora el
-motor de eventos, migra las cadenas actuales y añade scheduling y su interfaz en
-el manager.
+Implementation starts with ORM transactions. It then introduces the event
+engine, migrates current chains, and adds scheduling and its manager interface.
 
-Core definirá las garantías y la lógica común. Los adapters integrarán cómo se
-ejecuta y despierta el motor según el despliegue. Mongo será la primera
-implementación de persistencia, mediante contratos preparados para futuros
-motores SQL.
+Core will define the guarantees and shared logic. Adapters will integrate how
+the engine runs and wakes up for each deployment. Mongo will be the first
+persistence implementation, through contracts prepared for future SQL engines.
 
-## Arquitectura y contratos públicos
+## Architecture and public contracts
 
-| Pieza | Contrato y responsabilidad |
+| Component | Contract and responsibility |
 | --- | --- |
-| Transacciones | `db.transaction(async tx => …)`: operaciones ORM y repositorios participantes comparten commit o rollback. |
-| Eventos | Definiciones tipadas y versionadas; emisión persistente dentro de una transacción. |
-| Suscripciones | Consumidores identificados de forma estable, registrados desde core, aplicaciones o plugins. |
-| Auditoría | Historial inmutable y seguro de hechos y resultados; conserva las APIs actuales de consulta. |
-| Tareas | Definiciones tipadas y trabajos persistentes con ejecución, intentos, resultado y recuperación. |
-| Programaciones | Creación y gestión de ejecuciones únicas o recurrentes, independientes del mecanismo que despierta al ejecutor. |
-| Ejecución | Motor común para procesar trabajo pendiente, con integración persistente o mediante invocaciones externas. |
+| Transactions | `db.transaction(async tx => …)`: ORM operations and participating repositories share commit or rollback. |
+| Events | Typed and versioned definitions; persistent emission within a transaction. |
+| Subscriptions | Consumers with stable identities, registered by core, applications, or plugins. |
+| Audit | Immutable, safe history of facts and outcomes; retains current query APIs. |
+| Tasks | Typed definitions and persistent jobs with execution, attempts, results, and recovery. |
+| Schedules | Creation and management of one-off or recurring executions, independent of the mechanism that wakes the executor. |
+| Execution | Shared engine to process pending work, through persistent integration or external invocations. |
 
-- Añadir registros públicos de eventos, suscripciones y tipos de tarea mediante
-  bootstrap y plugins. Validar identificadores duplicados y esquemas
-  incompatibles durante la inicialización.
-- Los eventos incluirán identificador, tipo, versión, fecha, actor, recurso,
-  correlación y causalidad. Sus datos serán explícitos y serializables; nunca
-  contendrán contextos de petición, credenciales o documentos completos por
-  defecto.
-- Separar el registro operativo de eventos, los estados de ejecución y el
-  historial de auditoría. Limpiar auditoría no podrá eliminar trabajo pendiente.
-- Mantener `recordEvent()` como API de auditoría. La emisión de eventos de dominio
-  será una operación distinta, con persistencia transaccional.
-- Incorporar suscriptores transaccionales para cambios que deban quedar
-  preparados antes de confirmar la operación, y suscriptores durables para
-  reacciones independientes posteriores al commit.
-- Cada consumidor durable tendrá su propia tarea y seguimiento. Un fallo de
-  revalidación no repetirá una notificación ya completada.
-- La entrega será «al menos una vez»: identificadores estables, consumidores
-  idempotentes y deduplicación. Los efectos externos requerirán idempotencia
-  propia o del receptor.
+- Add public event, subscription, and task-type registries through bootstrap and
+  plugins. Validate duplicate identifiers and incompatible schemas during
+  initialization.
+- Events will include identifier, type, version, date, actor, resource,
+  correlation, and causation. Their data will be explicit and serializable;
+  they will never contain request contexts, credentials, or full documents by
+  default.
+- Separate the operational event log, execution states, and audit history.
+  Clearing audit records must not delete pending work.
+- Keep `recordEvent()` as the audit API. Domain-event emission will be a
+  separate operation with transactional persistence.
+- Introduce transactional subscribers for changes that must be prepared before
+  the operation commits, and durable subscribers for independent reactions
+  after commit.
+- Each durable consumer will have its own task and tracking. A revalidation
+  failure will not repeat a notification that already completed.
+- Delivery will be at least once: stable identifiers, idempotent consumers,
+  and deduplication. External effects require their own idempotency or
+  idempotency from the receiver.
 
-## Implementación por entregas
+## Implementation by delivery
 
-### 1. Transacciones portables en el ORM
+### 1. Portable ORM transactions
 
-- Definir `DBTransaction` sin tipos de sesión ni opciones específicas de Mongo.
-- Propagar el contexto transaccional por lecturas, CRUD, unicidad, `upsert`,
-  operaciones masivas, dependencias e historial de versiones, incluida su
-  limpieza y restauración.
-- Los hooks recibirán un `context.db` ligado a la misma transacción.
-- Restringir el handle al callback: inicialmente sin transacciones anidadas,
-  operaciones paralelas ni acceso directo a `rawDB`, backups o migraciones.
-- Un error en una operación transaccional marcará la transacción para rollback,
-  aunque el callback capture ese error.
-- Usar las sesiones y reintentos del driver de Mongo; documentar que el callback
-  puede repetirse y debe limitarse a trabajo transaccional.
-- Detectar configuraciones sin soporte antes del callback. Nunca degradar
-  silenciosamente a escrituras independientes.
-- Revisar los cambios parciales anteriores contra este contrato; no
-  considerarlos una implementación validada hasta superar las comprobaciones.
+- Define `DBTransaction` without session types or Mongo-specific options.
+- Propagate transactional context through reads, CRUD, uniqueness, `upsert`,
+  bulk operations, dependencies, and version history, including cleanup and
+  restoration.
+- Hooks will receive a `context.db` bound to the same transaction.
+- Restrict the handle to the callback: initially no nested transactions,
+  parallel operations, or direct access to `rawDB`, backups, or migrations.
+- An error in a transactional operation will mark the transaction for rollback,
+  even if the callback catches that error.
+- Use Mongo driver sessions and retries; document that the callback may repeat
+  and must be limited to transactional work.
+- Detect unsupported configurations before the callback. Never silently fall
+  back to independent writes.
+- Review earlier partial changes against this contract; do not treat them as
+  a validated implementation until the checks pass.
 
-### 2. Persistencia de eventos y ejecutor de tareas
+### 2. Event persistence and task executor
 
-- Guardar el cambio de negocio, sus eventos y las entregas pendientes en la misma
-  transacción.
-- Ejecutar consumidores transaccionales antes del commit. Sus fallos revierten
-  la operación completa.
-- Activar consumidores durables únicamente después del commit. La recuperación
-  dependerá del trabajo persistido, no de una señal en memoria.
-- Implementar reclamación exclusiva, vencimiento y renovación de ejecución,
-  recuperación tras caída y confirmación condicionada al propietario vigente.
-- Incorporar estados consultables: pendiente, ejecutando, completado, fallido,
-  cancelado y omitido; conservar intentos y resultados seguros.
-- Aplicar cinco intentos por defecto, con espera exponencial y jitter,
-  configurables por tipo de tarea. Los errores permanentes no se reintentan
-  automáticamente.
-- Las suscripciones nuevas recibirán eventos nuevos. Reintentar una entrega
-  fallida conservará su identidad; no habrá reproducción automática de todo el
-  historial.
-- Permitir declarar tareas cortas y tareas que requieren un ejecutor persistente.
+- Save the business change, its events, and pending deliveries in the same
+  transaction.
+- Run transactional consumers before commit. Their failures roll back the
+  entire operation.
+- Activate durable consumers only after commit. Recovery will depend on
+  persisted work rather than an in-memory signal.
+- Implement exclusive claiming, execution expiry and renewal, crash recovery,
+  and acknowledgement conditional on the current owner.
+- Introduce queryable states: pending, running, completed, failed, cancelled,
+  and skipped; retain attempts and safe results.
+- Apply five attempts by default, with exponential backoff and jitter,
+  configurable by task type. Permanent errors are not retried automatically.
+- New subscriptions receive new events. Retrying a failed delivery preserves
+  its identity; there will be no automatic replay of the entire history.
+- Allow declaration of short tasks and tasks that require a persistent executor.
 
-### 3. Migración de las cadenas actuales a suscripciones
+### 3. Migrate current chains to subscriptions
 
-Extraer comandos de dominio compartidos por APIs, tareas y aplicaciones. Las
-reacciones dejarán de invocarse manualmente desde cada endpoint.
+Extract domain commands shared by APIs, tasks, and applications.
+Reactions will no longer be invoked manually from each endpoint.
 
-| Origen | Migración |
+| Source | Migration |
 | --- | --- |
-| Guardar, crear, restaurar, publicar, retirar o borrar contenido | Emitir eventos de dominio desde el flujo compartido, cubriendo también operaciones masivas. |
-| Cambios de contenido y asignaciones de idioma | Suscriptores transaccionales actualizan rutas y redirects; después emiten `routes.changed`. |
-| `routes.changed` | Consumidor durable solicita invalidación o regeneración al adapter correspondiente. |
-| Comentarios y revisiones | Consumidores crean notificaciones idempotentes por evento, destinatario y tipo. |
-| Cambios en notificaciones | Publicar invalidaciones de bandeja y contadores mediante el realtime existente. |
-| Reemplazo o eliminación de media | Conservar el orden correcto de persistencia y ejecutar limpieza posterior y revalidación como trabajos recuperables. |
-| Backups, restauraciones, migraciones y acciones relevantes de seguridad | Emitir hechos de inicio y resultado para auditoría, observación y futuras integraciones. |
+| Save, create, restore, publish, withdraw, or delete content | Emit domain events from the shared flow, including bulk operations. |
+| Content and language-assignment changes | Transactional subscribers update routes and redirects, then emit `routes.changed`. |
+| `routes.changed` | A durable consumer requests invalidation or regeneration from the corresponding adapter. |
+| Comments and reviews | Consumers create idempotent notifications by event, recipient, and type. |
+| Notification changes | Publish inbox and counter invalidations through existing realtime. |
+| Media replacement or deletion | Preserve the correct persistence order and run subsequent cleanup and revalidation as recoverable jobs. |
+| Backups, restores, migrations, and significant security actions | Emit start and outcome facts for audit, observability, and future integrations. |
 
-- Capturar en los eventos los datos necesarios que después desaparecen: URLs
-  anteriores, destinatarios determinados por la revisión vigente y claves
-  antiguas de almacenamiento para limpieza privada.
-- Mantener permisos, validación, reglas editoriales, decisiones de revisión y
-  conflictos de URL dentro del comando correspondiente.
-- Al confirmar una publicación, sus rutas y redirects deben estar preparados.
-  Revalidación externa, notificaciones y futuros webhooks tendrán ejecución
-  independiente.
-- Los cambios Yjs sin guardar seguirán perteneciendo al estado de colaboración;
-  no emitirán eventos de contenido guardado o publicado.
-- Usar los mismos eventos y suscripciones en ambos modos. Sin persistencia,
-  ejecutar la preparación y después las reacciones acumuladas en orden dentro de
-  la misma llamada. `eventSystem.enabled` activa las garantías transaccionales y
-  la entrega durable, no una segunda implementación del flujo de negocio.
-- Preservar el registro automático de errores API y mutaciones exitosas,
-  correlacionándolo con los eventos de dominio. Los errores se registrarán fuera
-  de una transacción abortada.
-- Mantener compatibles las notificaciones existentes mediante una migración
-  explícita de su identidad de origen y deduplicación.
-- Autenticación, emisión de credenciales y traducción interactiva conservarán sus
-  contratos actuales; sus hechos y alertas secundarias podrán integrarse con
-  eventos.
+- Capture data in events before it disappears: previous URLs, recipients
+  determined by the current review, and old storage keys for private cleanup.
+- Keep permissions, validation, editorial rules, review decisions, and URL
+  conflicts inside the corresponding command.
+- When a publication commits, its routes and redirects must be ready.
+  External revalidation, notifications, and future webhooks will execute
+  independently.
+- Unsaved Yjs changes remain part of collaboration state; they will not emit
+  saved-content or published-content events.
+- Use the same events and subscriptions in both modes. Without persistence,
+  run preparation followed by accumulated reactions in order within the same
+  call. `eventSystem.enabled` activates transactional guarantees and durable
+  delivery, rather than a second implementation of the business flow.
+- Preserve automatic logging of API errors and successful mutations,
+  correlating them with domain events. Errors are logged outside an aborted
+  transaction.
+- Keep existing notifications compatible through an explicit migration of
+  their source identity and deduplication.
+- Authentication, credential issuance, and interactive translation retain
+  their current contracts; their facts and secondary alerts may integrate
+  with events.
 
-### 4. Scheduling y acciones integradas
+### 4. Scheduling and built-in actions
 
-- Soportar fechas únicas, recurrencias cron y varias programaciones sobre el mismo
-  recurso.
-- Guardar instantes en UTC, con zona IANA configurable por proyecto —UTC por
-  defecto— y posibilidad de sobrescribirla por programación.
-- Usar [cron-parser](https://github.com/harrisiirak/cron-parser) para calcular
-  recurrencias y cubrir los cambios de horario con pruebas explícitas.
-- Distinguir dos políticas: ventana de ejecución, tras la que la ocurrencia se
-  omite; y a partir de, que permite ejecutarla con retraso.
-- Mantener separada la política de solapamiento: omitir o esperar cuando ya
-  exista una ejecución del mismo grupo.
-- Deduplicar cada ocurrencia por programación y fecha prevista. Evitar que
-  múltiples ejecutores creen el mismo trabajo.
-- Cancelar trabajos pendientes; una ejecución ya iniciada no se presentará como
-  cancelada ni se deshará automáticamente.
-- Incorporar tareas integradas de publicación, retirada de contenido y creación
-  de backups. Las aplicaciones y plugins podrán registrar otras tareas.
-- Permitir ventanas de publicación mediante acciones vinculadas de publicar y
-  retirar. Una publicación atrasada nunca se ejecutará después del final de su
-  ventana.
-- La retirada afectará únicamente a la variante y asignaciones programadas; se
-  omitirá si otra variante las ha sustituido.
-- Al guardar contenido programado, exigir confirmación para mantener las fechas
-  incluyendo los cambios, o permitir cancelar la programación. Una variante
-  permite preparar contenido independiente.
-- Ejecutar sobre el último contenido guardado, respetando permisos y aprobación
-  editorial vigentes. Los conflictos quedarán visibles y requerirán intervención.
-- Hacer los backups idempotentes por trabajo y ejecutarlos en un worker
-  persistente cuando su duración no sea compatible con serverless.
+- Support one-off dates, cron recurrences, and multiple schedules for the same
+  resource.
+- Store instants in UTC, with a project-configurable IANA timezone, UTC by
+  default, and per-schedule overrides.
+- Use [cron-parser](https://github.com/harrisiirak/cron-parser) to calculate
+  recurrences and cover daylight-saving changes with explicit tests.
+- Distinguish two policies: an execution window, after which an occurrence is
+  skipped; and not-before, which allows delayed execution.
+- Keep the overlap policy separate: skip or wait when an execution in the same
+  group already exists.
+- Deduplicate each occurrence by schedule and planned date. Prevent multiple
+  executors from creating the same job.
+- Cancel pending jobs; an execution that has already started will not appear
+  as cancelled or be undone automatically.
+- Introduce built-in publication, content-withdrawal, and backup-creation
+  tasks. Applications and plugins may register other tasks.
+- Allow publication windows through linked publish and withdraw actions.
+  A delayed publication must never execute after its window ends.
+- Withdrawal will affect only the scheduled variant and assignments; it will
+  be skipped if another variant has replaced them.
+- When saving scheduled content, require confirmation to keep the dates with
+  the changes included, or allow cancellation of the schedule. A variant
+  allows independent content preparation.
+- Execute against the latest saved content, respecting current permissions
+  and editorial approval. Conflicts remain visible and require intervention.
+- Make backups idempotent per job and run them on a persistent worker when
+  their duration is incompatible with serverless.
 
-### 5. Integración con los adapters
+### 5. Adapter integration
 
-- Core expondrá procesamiento acotado de trabajo pendiente y controles de inicio,
-  parada y activación del ejecutor.
-- Bun integrará el ciclo periódico con su servidor y cierre ordenado.
-- Express ofrecerá integración con el ciclo de vida del host y `shutdownRakun()`.
-- Next serverless expondrá un endpoint protegido y neutral para invocaciones
-  externas, con presupuesto de tiempo y tamaño de lote configurables.
-- Añadir ejemplos de configuración de schedulers externos, sin SDK obligatorio
-  de Vercel ni Redis.
-- Los avisos tras el commit podrán acelerar la ejecución; los ticks externos o
-  persistentes garantizarán que el trabajo pendiente vuelva a encontrarse.
-- Permitir un worker persistente separado que utilice el mismo bootstrap y base
-  de datos para tareas largas.
-- Aplicar correctamente los perfiles de plataforma por defecto de cada adapter,
-  respetando las configuraciones explícitas.
-- Conservar polling para serverless y la configuración actual de SSE. Realtime
-  seguirá siendo un canal de refresco de UI, independiente del transporte durable.
-- Exponer última activación, antigüedad del trabajo pendiente y fallos para
-  detectar un scheduler externo ausente o detenido.
+- Core will expose bounded processing of pending work and controls to start,
+  stop, and wake the executor.
+- Bun will integrate the periodic loop with its server and graceful shutdown.
+- Express will offer integration with the host lifecycle and `shutdownRakun()`.
+- Next serverless will expose a protected, neutral endpoint for external
+  invocations, with configurable time budget and batch size.
+- Add configuration examples for external schedulers, without requiring the
+  Vercel SDK or Redis.
+- Post-commit signals may accelerate execution; external or persistent ticks
+  will guarantee that pending work is discovered again.
+- Allow a separate persistent worker using the same bootstrap and database
+  for long tasks.
+- Apply each adapter's default platform profile correctly, respecting explicit
+  configuration.
+- Preserve polling for serverless and the current SSE configuration. Realtime
+  remains a UI refresh channel, independent of durable delivery transport.
+- Expose the last activation, pending-work age, and failures to detect a
+  missing or stopped external scheduler.
 
-### 6. Manager: calendario, timeline y operación
+### 6. Manager: calendar, timeline, and operation
 
-- Crear una página de Programaciones con calendario mensual y timeline/agenda.
-- Mostrar tanto ocurrencias previstas como ejecuciones reales: hora prevista,
-  zona, inicio, final, retraso, omisión y resultado.
-- Añadir filtros por recurso, acción, estado y rango temporal, con navegación a
-  contenido, tarea y auditoría correlacionada.
-- El calendario y la agenda sirven para consultar o cancelar programaciones y
-  trabajos pendientes, sin creación, edición, pausa/reanudación ni reintentos.
-- Crear las programaciones desde su recurso: backups en Sistema, junto a los
-  backups; publicar/despublicar en el editor del propio contenido. Formularios
-  contextuales sencillos, sin introducir IDs ni políticas técnicas. Las APIs
-  conservan las opciones avanzadas de gestión.
-- Ofrecer publicación y retirada programadas desde el editor, incluyendo los
-  avisos al modificar contenido programado.
-- Mostrar las tareas personalizadas aunque su creación se configure desde el
-  servidor.
-- Incorporar permisos específicos para consultar y gestionar programaciones y
-  trabajos, además de los permisos sobre los recursos afectados.
-- Usar los componentes existentes, contratos compartidos, traducciones estáticas
-  y estados accesibles de carga, error y vacío.
+- Create a Schedules page with a monthly calendar and timeline/agenda.
+- Show both forecast occurrences and actual executions: planned time,
+  timezone, start, end, delay, skip, and outcome.
+- Add filters by resource, action, state, and time range, with navigation to
+  content, tasks, and correlated audit records.
+- The calendar and agenda are for inspecting or cancelling schedules and
+  pending jobs, without creation, editing, pause/resume, or retries.
+- Create schedules from their resource: backups in System, beside backups;
+  publish/unpublish in the content editor itself. Use simple contextual forms,
+  without entering IDs or technical policies. APIs retain advanced management
+  options.
+- Offer scheduled publication and withdrawal from the editor, including
+  warnings when scheduled content changes.
+- Display custom tasks even when their creation is configured on the server.
+- Introduce dedicated permissions to inspect and manage schedules and jobs,
+  in addition to permissions on the affected resources.
+- Use existing components, shared contracts, static translations, and
+  accessible loading, error, and empty states.
 
-## Verificación y criterios de aceptación
+## Verification and acceptance criteria
 
-- Transacciones: commit, rollback, versiones, hooks, lectura de cambios propios,
-  concurrencia, reintentos, liberación de sesiones y rechazo de usos inválidos.
-  Mongo real mediante una instancia temporal con replica set.
-- Eventos y tareas: caída antes/después del commit, entrega repetida, consumidores
-  independientes, recuperación de ejecuciones, ejecutores competidores y
-  deduplicación de notificaciones, auditoría y backups.
-- Contenido y rutas: conflictos de URL, redirects antiguos/nuevos, publicación con
-  aprobación vigente, locales, restauraciones, media y ausencia de revalidaciones
-  por cambios Yjs sin guardar.
-- Scheduling: fechas únicas, recurrencias, zonas y cambios horarios, retrasos,
-  ventanas vencidas, ausencia de solapamientos, edición/cancelación y
-  publicación/retirada de variantes sustituidas.
-- Adapters: ejecución persistente, ticks serverless repetidos o concurrentes,
-  autenticación, límites por invocación, cierre ordenado y worker separado.
-- Manager: permisos, calendario/timeline, recurrencias futuras, estados reales,
-  avisos de edición y trazabilidad completa.
-- Actualizar los manuales de core, manager, adapters y paquetes afectados en cada
-  entrega. Ejecutar las pruebas pertinentes y el build completo al modificar
-  exports o contratos compartidos.
+- Transactions: commit, rollback, versions, hooks, reading own writes,
+  concurrency, retries, session release, and rejection of invalid usage.
+  Real Mongo through a temporary replica-set instance.
+- Events and tasks: crashes before/after commit, repeated delivery, independent
+  consumers, execution recovery, competing executors, and notification,
+  audit, and backup deduplication.
+- Content and routes: URL conflicts, old/new redirects, publication with
+  current approval, locales, restores, media, and no revalidation for unsaved
+  Yjs changes.
+- Scheduling: one-off dates, recurrences, timezones and daylight-saving
+  changes, delays, expired windows, no overlap, editing/cancellation, and
+  publication/withdrawal of replaced variants.
+- Adapters: persistent execution, repeated or concurrent serverless ticks,
+  authentication, per-invocation limits, graceful shutdown, and a separate worker.
+- Manager: permissions, calendar/timeline, future recurrences, actual states,
+  editing warnings, and full traceability.
+- Update core, manager, adapter, and affected-package manuals in every delivery.
+  Run relevant tests and the full build when exports or shared contracts change.
 
-## Compatibilidad y límites acordados
+## Agreed compatibility and limitations
 
-- Mongo transaccional será requisito al activar los flujos durables; el primer
-  hito mantendrá disponibles las operaciones normales sin transacción. La
-  configuración requiere replica set o clúster compatible.
-  [Requisitos de MongoDB](https://www.mongodb.com/docs/manual/data-modeling/enforce-consistency/transactions/).
-- Los contratos nuevos serán portables; el adapter SQL queda como implementación
-  futura.
-- Los webhooks quedan previstos mediante eventos versionados, identidad estable,
-  suscripciones y entregas independientes. Su configuración y envío HTTP se
-  implementarán en una entrega posterior.
-- Las notificaciones iniciales serán las del manager. Correo, push y usuarios de
-  la web serán canales posteriores.
-- El objetivo de puntualidad será aproximadamente un minuto con un disparador
-  adecuado; la frecuencia y disponibilidad de ese disparador condicionan el
-  retraso real.
-- La purga automática estará desactivada por defecto. Ninguna limpieza podrá
-  eliminar trabajo pendiente o información necesaria para recuperarlo.
-- Los backups separarán definiciones de programación de estados operativos. Una
-  restauración pausará la ejecución, invalidará trabajos obsoletos y recuperará
-  las programaciones pendientes de revisión, sin reproducir entregas antiguas.
-- El despliegue se realizará por entregas verificables. Cada flujo migrado tendrá
-  un único camino de reacción por suscripciones, evitando ejecutar simultáneamente
-  la cadena antigua y la nueva.
+- Transactional Mongo will be required when durable flows are enabled; the
+  first milestone will keep normal operations available without transactions.
+  Configuration requires a replica set or compatible cluster.
+  [MongoDB requirements](https://www.mongodb.com/docs/manual/data-modeling/enforce-consistency/transactions/).
+- New contracts will be portable; the SQL adapter remains a future implementation.
+- Webhooks are planned through versioned events, stable identity, subscriptions,
+  and independent deliveries. Their configuration and HTTP delivery will be
+  implemented in a later delivery.
+- Initial notifications will target the manager. Email, push, and website users
+  will be later channels.
+- The timeliness target will be approximately one minute with a suitable
+  trigger; that trigger's frequency and availability determine the actual delay.
+- Automatic purging will be disabled by default. No cleanup may delete pending
+  work or information needed to recover it.
+- Backups will separate schedule definitions from operational states. A restore
+  will pause execution, invalidate obsolete jobs, and recover schedules pending
+  review without replaying old deliveries.
+- Deployment will proceed through verifiable deliveries. Each migrated flow
+  will have a single subscription-based reaction path, avoiding simultaneous
+  execution of the old and new chains.

@@ -1,64 +1,64 @@
-# Diagnóstico de arquitectura de Rakun — 16 de diciembre de 2026
+# Rakun architecture assessment — December 16, 2026
 
-[Abrir el informe visual completo](./architecture-review-2026-12-16.html).
+[Open the full visual report](./architecture-review-2026-12-16.html).
 
-El informe contiene seis oportunidades de refactor con archivos y líneas,
-ejemplos de fricción, diagramas antes/después, beneficios, alcance, riesgos y
-deletion test. Distingue problemas demostrables, hipótesis y decisiones
-razonables que conviene conservar. Es un diagnóstico histórico, no una
-especificación ni un plan de implementación aprobado.
+The report contains six refactoring opportunities with files and line numbers,
+friction examples, before/after diagrams, benefits, scope, risks, and deletion
+tests. It distinguishes demonstrable problems, hypotheses, and reasonable
+choices worth preserving. This is a historical assessment, not a specification
+or an approved implementation plan.
 
-## Alcance y referencia
+## Scope and reference
 
-- Referencia final: `3da36fc7514a222e92244853834159ef437e7106`.
-- Historial: 150 commits sin merges, entre el 29 de julio y el 16 de diciembre
-  de 2026; rutas históricas de adapters agrupadas bajo sus nombres actuales.
-- Áreas: core, manager, adapters, contratos, media, colaboración y pruebas.
-- Documentación: AGENTS, manuales y README relevantes, arquitectura del editor
-  y [plan de transacciones y eventos](../plans/event-system.md).
-- El diagnóstico original fue de solo lectura y se generó fuera del
-  repositorio. Este archivo y el HTML se añadieron después para archivarlo.
-- No se implementaron refactors.
+- Final reference: `3da36fc7514a222e92244853834159ef437e7106`.
+- History: 150 non-merge commits between July 29 and December 16, 2026;
+  historical adapter paths grouped under their current names.
+- Areas: core, manager, adapters, contracts, media, collaboration, and tests.
+- Documentation: relevant AGENTS files, manuals, and READMEs, editor architecture,
+  and the [transaction and event plan](../plans/event-system.md).
+- The original assessment was read-only and generated outside the repository.
+  This file and the HTML were added later for archival purposes.
+- No refactors were implemented.
 
-## Cinco hallazgos principales
+## Top five findings
 
-| Prioridad | Hallazgo | Evidencia y fricción | Alcance y riesgo |
+| Priority | Finding | Evidence and friction | Scope and risk |
 | --- | --- | --- | --- |
-| 1 | Lectura de media incompatible con URLs relativas | `reimportMedia.ts:144–148` utiliza una URL válida para el navegador en `fetch` del servidor, que la rechaza. | Core y storage; riesgo medio al revisar el contrato de lectura. |
-| 2 | Upload materializado antes de autorizar | `adapters/next/src/index.ts:53–59` y `adapters/bun/src/api.ts:149–153` consumen el cuerpo antes de la sesión, token y límite firmado de core. | Core, Next y Bun; riesgo medio en streams y cancelación. |
-| 3 | Ejecución de operaciones duplicada | Express, Next y Bun repiten autenticación, validación, hooks y errores. Un error de validación de salida se clasifica como 400 del cliente. | Core y tres adapters; riesgo medio/alto por el ciclo completo. |
-| 4 | Los editores conocen el protocolo de guardado colaborativo | Página, template y shared layout coordinan `flush`, mutación, revisión y vector guardado. La duplicación es demostrable; no se demostró pérdida de datos. | Manager inicialmente; riesgo medio por concurrencia y modo offline. |
-| 5 | Storage local con reglas y comportamientos divergentes | Tres implementaciones, diferencias en rangos y caché, y Next conoce configuración privada de Express. | Tres adapters; riesgo medio/alto por compatibilidad de tokens y rutas. |
+| 1 | Media reads incompatible with relative URLs | `reimportMedia.ts:144–148` passes a browser-valid URL to server-side `fetch`, which rejects it. | Core and storage; medium risk when revising the read contract. |
+| 2 | Upload buffered before authorization | `adapters/next/src/index.ts:53–59` and `adapters/bun/src/api.ts:149–153` consume the body before core checks the session, token, and signed limit. | Core, Next, and Bun; medium risk around streams and cancellation. |
+| 3 | Duplicated operation execution | Express, Next, and Bun repeat authentication, validation, hooks, and errors. An output-validation error is classified as a client 400. | Core and three adapters; medium/high risk across the full lifecycle. |
+| 4 | Editors know the collaborative-save protocol | Page, template, and shared layout coordinate `flush`, mutation, revision, and saved vector. Duplication is demonstrable; data loss was not demonstrated. | Manager initially; medium risk around concurrency and offline mode. |
+| 5 | Local storage with divergent rules and behavior | Three implementations, range and cache differences, and Next knows private Express configuration. | Three adapters; medium/high risk around token and route compatibility. |
 
-El sexto candidato es concentrar la compensación del reemplazo de media,
-coordinándolo con el plan de eventos existente. El informe también justifica
-conservar la separación de contratos e implementación, los adapters de
-framework, las capacidades de plataforma y las pruebas útiles de colaboración.
+The sixth candidate is centralizing media-replacement compensation,
+coordinated with the existing event plan. The report also explains why contract
+and implementation separation, framework adapters, platform capabilities,
+and useful collaboration tests should be preserved.
 
-## Recomendación inicial
+## Initial recommendation
 
-Empezar por caracterizar la reimportación con URL relativa y almacenamiento
-privado. Después, explorar cómo concentrar la lectura de origen en el módulo
-de media. Tiene un fallo concreto y un alcance más acotado que unificar toda
-la ejecución de operaciones. Todavía no se ha elegido una interfaz nueva.
+Start by characterizing reimport with a relative URL and private storage.
+Then explore centralizing source reads in the media module. It has a concrete
+failure and a narrower scope than unifying all operation execution.
+No new interface has been chosen yet.
 
-## Verificación realizada
+## Verification performed
 
-Pasaron 18 pruebas focalizadas:
+18 focused tests passed:
 
-- Manager: `yDocument.test.ts` e `indexedDbPersistence.test.ts` — 5 correctas.
-- Core: `collaboration/service.test.ts`, `media/reimportMedia.test.ts` y
-  `media/replaceMedia.test.ts` — 13 correctas.
+- Manager: `yDocument.test.ts` and `indexedDbPersistence.test.ts` — 5 passed.
+- Core: `collaboration/service.test.ts`, `media/reimportMedia.test.ts`, and
+  `media/replaceMedia.test.ts` — 13 passed.
 
-La comprobación mínima de `fetch('/api/media/example')` en Bun 1.4 devolvió
+The minimal `fetch('/api/media/example')` check in Bun 1.4 returned
 `TypeError: fetch() URL is invalid`.
 
-No se ejecutaron build, suite global, Mongo real, servidores de preview ni
-vídeo real. Estas pruebas no cubren todos los recorridos completos señalados.
-El HTML incluye los comandos ejecutados y los límites de cada conclusión.
+No build, full suite, real Mongo, preview servers, or real video were run.
+These tests do not cover every full flow identified.
+The HTML includes the commands executed and the limits of each conclusion.
 
-## Lectura del HTML
+## Reading the HTML
 
-Abrir el HTML en un navegador. Incluye CSS propio y seis diagramas antes/después
-que siguen disponibles sin conexión. Tailwind y el gráfico Mermaid de
-dependencias se cargan mediante CDN y requieren conexión.
+Open the HTML in a browser. It includes its own CSS and six before/after diagrams
+that remain available offline. Tailwind and the Mermaid dependency graph load
+from a CDN and require a connection.
