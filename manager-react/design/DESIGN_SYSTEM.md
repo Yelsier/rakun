@@ -37,6 +37,47 @@ affect. Independent resources need independent controls. Explain shared effects
 and respect permissions before offering an action. Preserve pending, disabled,
 confirmation and error states when changing presentation.
 
+### Table inspection actions
+
+Tables that open read-only details use the internal `DetailsButton` recipe:
+an `Eye` icon in a ghost button at the standard icon size, with a translated
+screen-reader label. Keep the trailing column narrow and its header label visually
+hidden, as in Logs, Events and Schedule definitions. Avoid a one-off text button
+for the same inspection action.
+
+When a table's detail surface already owns a destructive action and its
+confirmation, keep that action there instead of duplicating it in the row.
+Schedule cancellation belongs in Schedule details. Preserve resource permissions,
+pending states and confirmation before mutations.
+
+### Filter form actions
+
+Multi-field filter forms with Apply/Reset actions use the internal
+`FilterActions` recipe in `src/components/filter-actions.tsx`. Keep one shared
+implementation for alignment, copy, icons, order, size and variants; do not rebuild
+the pair in individual screens. This applies to Logs, Events, Schedules and future
+filter forms. Individual field clear buttons and immediate column filters retain
+their own local controls.
+
+Place the action row below the field grid, spanning its full width and aligned to
+the inline end (right in LTR). Apply comes first: the default primary button, `Filter` icon and
+the static `filters.apply` translation. Reset follows: an outline button with
+`RotateCcw` and `common.reset`. Both use the default button size, the same icon
+scale and the shared spacing. Keep visible text and this order when wrapping on
+narrow screens; avoid page-specific alignment overrides, small buttons, alternate
+reset labels or icon substitutions.
+
+The form owns `onSubmit` and `onReset`; the recipe uses native submit/reset button
+types. Reset clears draft and applied filters, validation and pagination according
+to the screen's existing default scope. Reset must also work before Apply and
+after invalid input. Show validation above the action row through the recipe's
+`error` prop so feedback does not alter button alignment. Screens retain their
+query, permissions, loading and mutation boundaries.
+
+Check consistency across screens, not just each screen in isolation: compare the
+action order, translated labels, icon shapes, height, spacing and inline alignment
+in desktop and narrow layouts, including validation and reset behavior.
+
 ## Typography, controls and color
 
 Use the bundled interface font, shared type hierarchy and existing spacing,
@@ -47,6 +88,13 @@ Use theme-aware foreground/background pairs with readable contrast in normal,
 hover, focus and selected states. Distinguish brand decoration from accessible
 action colors. Status and provenance must remain understandable through text or
 icons as well as color; secondary badges must not compete with content titles.
+
+Segmented view selectors size each item to its content. Preserve the selected
+button's horizontal padding even when neighboring labels have different lengths;
+do not force equal widths that squeeze or overflow the longer label. Text view
+selectors use the same responsive padding recipe across screens. Icon-only groups
+retain the shared control sizing. A layout needing equal-width segments must opt
+in explicitly and verify that every label fits within its padding.
 
 ## Interaction and accessibility
 

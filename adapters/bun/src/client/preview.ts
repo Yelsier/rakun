@@ -1,4 +1,6 @@
 import { instrumentRakunBunModuleRoots, type RakunModuleMarker } from './module-instrumentation'
+import { createRakunPreviewPatcher } from '@rakun-kit/react/preview'
+import { collectPreviewSeoReport, type PreviewSeoConfig } from '../preview-seo'
 
 const moduleSelector = '[data-rakun-module]'
 const inspectAttribute = 'data-rakun-preview-inspecting'
@@ -31,12 +33,20 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   if (!root || !payload) return undefined
 
   const modules = JSON.parse(payload) as RakunModuleMarker[]
+  const seoPayload = root.querySelector('script[data-rakun-preview-seo]')?.textContent
+  const seoConfig = seoPayload ? (JSON.parse(seoPayload) as PreviewSeoConfig) : undefined
   const modulesByIndex = new Map(modules.map((entry) => [entry.index, entry]))
   instrumentRakunBunModuleRoots(modules, root)
 
   const parentOrigin = new URL(document.referrer || location.href).origin
   const postToParent = (message: object) => window.parent.postMessage(message, parentOrigin)
-  const announceReady = () => postToParent({ type: 'rakun:preview:ready' })
+  const patcher = createRakunPreviewPatcher(root)
+  const announceReady = () =>
+    postToParent({
+      type: 'rakun:preview:ready',
+      href: location.href,
+      capabilities: ['text-patches', 'value-patches'],
+    })
   const events = new AbortController()
   const { signal } = events
 
@@ -61,11 +71,16 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
 
   let inspecting = false
   let hoveredModule: RakunModuleMarker | undefined
+  let hoveredField: Element | undefined
   let selectedModule: RakunModuleMarker | undefined
   let selectionTimeout = 0
   const updateOutline = () => {
     const active = hoveredModule ?? selectedModule
-    const rects = active ? getModuleRects(root, active.index) : []
+    const rects = hoveredField
+      ? Array.from(hoveredField.getClientRects()).filter(isVisibleRect)
+      : active
+        ? getModuleRects(root, active.index)
+        : []
     outline.hidden = rects.length === 0
     if (!rects.length) return
 
@@ -80,6 +95,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   }
   const clearOutline = () => {
     hoveredModule = undefined
+    hoveredField = undefined
     updateOutline()
   }
   const getModule = (target: EventTarget | null) => {
@@ -89,12 +105,33 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         : undefined
     return index === undefined ? undefined : modulesByIndex.get(Number(index))
   }
+  const getField = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return undefined
+    const module = target.closest(moduleSelector)
+    const field = target.closest('[data-rakun-field]')
+    // A field belongs only to its nearest module, including fragment roots.
+    return module &&
+      field?.closest(moduleSelector) === module &&
+      field.getAttribute('data-rakun-field')?.trim()
+      ? field
+      : undefined
+  }
+
+  const preventLinkNavigation = (event: MouseEvent) => {
+    const element = event.target instanceof Element ? event.target : null
+
+    if (!element?.closest('a[href], area[href]')) return
+
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
 
   document.addEventListener(
     'pointermove',
     (event) => {
       if (!inspecting) return
       hoveredModule = getModule(event.target)
+      hoveredField = hoveredModule ? getField(event.target) : undefined
       updateOutline()
     },
     { signal, capture: true }
@@ -103,22 +140,25 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   document.addEventListener(
     'click',
     (event) => {
+      preventLinkNavigation(event)
       if (!inspecting) return
       const entry = getModule(event.target)
       if (!entry) return
 
       event.preventDefault()
-      event.stopPropagation()
+      event.stopImmediatePropagation()
       const { module, ...position } = entry
       postToParent({
         type: 'rakun:preview:select-module',
         ...position,
         moduleId: module._id,
         moduleType: module._type,
+        fieldPath: getField(event.target)?.getAttribute('data-rakun-field')?.trim(),
       })
     },
     { signal, capture: true }
   )
+  document.addEventListener('auxclick', preventLinkNavigation, { signal, capture: true })
   window.addEventListener('scroll', updateOutline, { signal, capture: true })
   window.addEventListener('resize', updateOutline, { signal })
   window.addEventListener(
@@ -134,7 +174,20 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         moduleIndex?: unknown
         layoutKey?: unknown
         entryType?: unknown
+        requestId?: unknown
       } | null
+      if (
+        message?.type === 'rakun:preview:seo-analysis' &&
+        typeof message.requestId === 'number' &&
+        seoConfig
+      ) {
+        postToParent({
+          type: 'rakun:preview:seo-analysis-result',
+          requestId: message.requestId,
+          report: collectPreviewSeoReport(document, location.href, seoConfig),
+        })
+        return
+      }
       if (message?.type === 'rakun:preview:focus-module') {
         const hasIndex =
           typeof message.moduleIndex === 'number' &&
@@ -154,7 +207,10 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         if (!entry) return
         window.clearTimeout(selectionTimeout)
         selectedModule = entry
-        hoveredModule = undefined
+        if (!inspecting || hoveredModule?.index !== entry.index) {
+          hoveredModule = undefined
+          hoveredField = undefined
+        }
         selectionTimeout = window.setTimeout(() => {
           selectedModule = undefined
           updateOutline()
@@ -168,7 +224,10 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
           // scrollIntoView also scrolls the manager's clipped iframe container.
           // Keep selection scrolling inside the preview document and its bounds.
           window.scrollTo({
-            top: Math.max(0, Math.min(maxTop, scrollY + rect.top - (innerHeight - rect.height) / 2)),
+            top: Math.max(
+              0,
+              Math.min(maxTop, scrollY + rect.top - (innerHeight - rect.height) / 2)
+            ),
             behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
           })
         }
@@ -178,6 +237,13 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
         inspecting = message.enabled
         root.toggleAttribute(inspectAttribute, inspecting)
         if (!inspecting) clearOutline()
+      }
+      if (message?.type === 'rakun:preview:patch') {
+        postToParent({
+          type: 'rakun:preview:patch-result',
+          requestId: message.requestId,
+          applied: patcher.apply(message),
+        })
       }
       if (message?.type === 'rakun:preview:update' && typeof message.href === 'string') {
         if (!URL.canParse(message.href, location.href)) return
@@ -194,6 +260,7 @@ export const mountRakunPreviewBridge = (navigate: (url: URL) => void): (() => vo
   return () => {
     window.clearTimeout(selectionTimeout)
     events.abort()
+    patcher.dispose()
     root.removeAttribute(inspectAttribute)
     style.remove()
     outline.remove()

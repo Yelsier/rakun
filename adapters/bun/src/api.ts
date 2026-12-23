@@ -1,6 +1,3 @@
-import { Buffer } from 'node:buffer'
-import { Readable } from 'node:stream'
-
 import {
   authorizeRealtimeSubscription,
   createRakunOperationDefinitions,
@@ -14,7 +11,6 @@ import {
   recordApiError,
   runContentHookContext,
   type AnyRakunOperation,
-  type MediaBinaryUploadRequest,
   type MediaBinaryUploadResponse,
   type RakunRequestContext,
 } from '@rakun-kit/core'
@@ -146,11 +142,11 @@ const handleRealtime = async (request: Request): Promise<Response> => {
 }
 
 const handleBinaryUpload = async (request: Request): Promise<Response> => {
-  const input = Buffer.from(await request.arrayBuffer())
-  const stream = Readable.from(input.length > 0 ? [input] : [])
-  const uploadRequest = Object.assign(stream, {
+  const uploadRequest = {
     headers: headersToObject(request.headers),
-  }) as MediaBinaryUploadRequest
+    body: request.body,
+    signal: request.signal,
+  }
   const headers = new Headers()
   let statusCode = 200
   let body: string | Uint8Array | undefined
@@ -167,7 +163,7 @@ const handleBinaryUpload = async (request: Request): Promise<Response> => {
     end(chunk?: string | Uint8Array) {
       body = chunk
     },
-  } as MediaBinaryUploadResponse
+  } satisfies MediaBinaryUploadResponse
 
   await handleMediaBinaryUpload(uploadRequest, uploadResponse)
   const responseBody = typeof body === 'string' ? body : body ? Uint8Array.from(body).buffer : null

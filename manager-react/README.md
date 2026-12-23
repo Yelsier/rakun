@@ -29,10 +29,12 @@ export function ManagerPage() {
 `ManagerRuntimeApp` when you need to provide custom navigation.
 
 Built-in screens are split by manager route and loaded on first visit. Lucide
-names configured for content-type and module-picker icons remain unrestricted;
-the manager accepts kebab-case or PascalCase names and loads the selected icon
-on demand. Hosts can use `preloadManagerPath` when their router wants to
-prefetch a built-in route chunk.
+names configured for content-type navigation icons remain unrestricted; the
+manager accepts kebab-case or PascalCase names and loads the selected icon
+on demand. Modules use text and previews without configurable icons; field labels
+automatically show a discreet icon for their field type. Remove `modulePicker.icon`
+from content-type definitions. Hosts can use `preloadManagerPath` when their
+router wants to prefetch a built-in route chunk.
 
 ## Realtime synchronization
 
@@ -189,9 +191,10 @@ from the sitemap.
 
 Authenticated manager layouts place a Visit site action at the top-right of the
 logo block. It opens SEO `siteUrl` in a new tab, falling back to `/` on the
-manager host until that setting is configured. A published document with a
-resolved page route also gets a contextual View page button in its edit toolbar;
-the URL follows the selected manager language and locale variant.
+manager host until that setting is configured. A published or hidden document
+with a resolved page route also gets a contextual View page button in its edit toolbar;
+the URL follows the selected manager language and locale variant. Hidden
+documents open their generated identifier-based route.
 
 Routeable content splits its SEO tab into Metadata and Analysis. Generate
 report renders the current unsaved form through the configured preview and
@@ -328,7 +331,22 @@ Layout module labels follow `layoutModule.<layoutKey>`. For example, the
 `header` slot automatically resolves `layoutModule.header` in its tab and
 configuration panel.
 
-## Event Logs
+## Schedules
+
+The sidebar's **Schedules** screen includes a monthly calendar, agenda, future
+occurrences calculated from schedule definitions and resource/action/state/date
+filters, plus a Definitions tab. Details allow cancellation, deletion of cancelled
+definitions and reactivation for future occurrences, preserving history. Linked
+publication windows must be recreated together from the editor. Internal jobs appear
+in **Debug → Events**, alongside domain-event metadata and subscriber execution details.
+Editors schedule publication/withdrawal from saved content with an optional end date;
+withdrawal moves the whole document or variant to draft across all languages.
+saving scheduled changes asks whether to keep dates or cancel pending schedules.
+Settings → System offers one-off, daily, weekly or custom-cron backups beside the
+backup list (a persistent worker is required). Forms use the browser's timezone.
+Assign `system.schedules.read/manage` and `system.jobs.read/manage` independently,
+in addition to resource permissions. See the [manager manual](docs/index.md) and
+the core [scheduling manual](../core/docs/schedules.md) for setup and limits.
 
 Settings → Logs displays the persistent Rakun event stream through the native
 `manager.logs.list` operation. The screen supports filters, cursor pagination,

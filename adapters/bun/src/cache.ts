@@ -19,6 +19,14 @@ export type RakunRouteCacheOptions = {
   maxGenerations?: number
 }
 
+export type RakunRouteCacheDiagnostics = {
+  bytes: number
+  entries: number
+  latestDiskRoutes: number
+  loading: number
+  regenerating: number
+}
+
 const DEFAULT_ROUTE_CACHE_OPTIONS = {
   idleTimeoutMs: 5 * 60_000,
   maxBytes: 32 * 1024 * 1024,
@@ -89,6 +97,15 @@ export class RakunRouteCache {
       sizeOf: (route) =>
         Buffer.byteLength(route.html) + Buffer.byteLength(JSON.stringify(route.flight)),
     })
+  }
+
+  get diagnostics(): RakunRouteCacheDiagnostics {
+    return {
+      ...this.entries.diagnostics,
+      latestDiskRoutes: this.latestDirectories.size,
+      loading: this.loading.size,
+      regenerating: this.regenerating.size,
+    }
   }
 
   get(path: string): RenderedRoute | undefined {

@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  Box,
   ChevronDown,
   CircleAlert,
   ChevronRight,
@@ -26,7 +25,6 @@ import type { VisualModuleGroup, VisualModuleItem } from '../_context/visual-edi
 import type { EditPageTab } from '../edit.types'
 import { useEditErrorStore } from '@/hooks/app-store'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translateLayoutModuleLabel, useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -39,16 +37,28 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 
-const ModuleSourceBadge = ({ template, onSelect }: { template: boolean; onSelect: () => void }) => {
+const ModuleSourceBadge = ({
+  source,
+  onSelect,
+}: {
+  source: 'content' | 'template' | 'layout'
+  onSelect: () => void
+}) => {
   const t = useTranslations()
-  const label = t(template ? 'contentEdit.tabTemplate' : 'contentEdit.tabContent')
+  const label = t(
+    source === 'layout'
+      ? 'contentEdit.layoutSource'
+      : source === 'template'
+        ? 'contentEdit.tabTemplate'
+        : 'contentEdit.tabContent'
+  )
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
           aria-label={label}
-          data-rakun-module-source={template ? 'template' : 'content'}
+          data-rakun-module-source={source}
           onClick={onSelect}
           className="manager-field-action ml-2 mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -56,15 +66,19 @@ const ModuleSourceBadge = ({ template, onSelect }: { template: boolean; onSelect
             aria-hidden
             className={cn(
               'inline-flex size-5 items-center justify-center rounded border text-[10px] font-semibold',
-              template
+              source === 'template'
                 ? 'border-[var(--manager-source-template-border)] bg-[var(--manager-source-template-background)] text-[var(--manager-source-template-foreground)]'
-                : 'border-[var(--manager-source-content-border)] bg-[var(--manager-source-content-background)] text-[var(--manager-source-content-foreground)]'
+                : source === 'content'
+                  ? 'border-[var(--manager-source-content-border)] bg-[var(--manager-source-content-background)] text-[var(--manager-source-content-foreground)]'
+                  : 'border-border bg-background text-muted-foreground'
             )}
           >
             {t(
-              template
-                ? 'contentEdit.templateSourceAbbreviation'
-                : 'contentEdit.contentSourceAbbreviation'
+              source === 'layout'
+                ? 'contentEdit.layoutSourceAbbreviation'
+                : source === 'template'
+                  ? 'contentEdit.templateSourceAbbreviation'
+                  : 'contentEdit.contentSourceAbbreviation'
             )}
           </span>
         </button>
@@ -188,7 +202,14 @@ export const PageStructure = () => {
       return true
     }
     return (
-      <li key={item.id}>
+      <li
+        key={item.id}
+        className={cn(
+          'relative min-w-0',
+          depth > 0 &&
+            'before:pointer-events-none before:absolute before:-left-3 before:top-6 before:w-3 before:border-t before:border-border'
+        )}
+      >
         <ContextMenu
           onOpenChange={(open) => {
             if (open) surface.select(item.id)
@@ -202,10 +223,10 @@ export const PageStructure = () => {
                 selected && 'border-primary/20 bg-primary/10 text-primary',
                 hasError && 'text-destructive',
                 dragging && 'opacity-50',
-                dropTarget && 'before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:bg-primary',
+                dropTarget &&
+                  'before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:bg-primary',
                 dropTarget && (dropBefore ? 'before:top-0' : 'before:bottom-0')
               )}
-              style={{ paddingLeft: depth * 12 }}
               onKeyDown={(event) => {
                 if (moveByKeyboard(event)) return
                 if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
@@ -285,7 +306,9 @@ export const PageStructure = () => {
                     <ChevronRight className="size-3" />
                   )}
                 </button>
-              ) : null}
+              ) : (
+                <span className="size-5 shrink-0" aria-hidden />
+              )}
               <button
                 type="button"
                 className="manager-field-action flex min-w-0 flex-1 items-center gap-2 rounded py-2 text-left focus-visible:ring-2 focus-visible:ring-ring"
@@ -297,13 +320,13 @@ export const PageStructure = () => {
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+F10"
                 onClick={() => surface.select(item.id)}
               >
-                {isTemplate ? (
-                  <LayoutTemplate className="size-4 shrink-0" />
-                ) : (
-                  <Box className="size-4 shrink-0" />
-                )}
-                <span className="min-w-0 flex-1 truncate" title={item.title}>
-                  {item.title}
+                <span className="min-w-0 flex-1" title={item.title}>
+                  <span className="block truncate">{item.title}</span>
+                  {item.typeTitle && item.typeTitle !== item.title ? (
+                    <span className="block truncate text-xs font-normal text-muted-foreground">
+                      {item.typeTitle}
+                    </span>
+                  ) : null}
                 </span>
                 {item.hidden ? (
                   <EyeOff className="size-3 shrink-0" aria-label={t('modules.conditional')} />
@@ -313,7 +336,7 @@ export const PageStructure = () => {
                 ) : null}
               </button>
               <ModuleSourceBadge
-                template={Boolean(isTemplate)}
+                source={isTemplate ? 'template' : 'content'}
                 onSelect={() => surface.select(item.id)}
               />
             </div>
@@ -378,18 +401,27 @@ export const PageStructure = () => {
         </ContextMenu>
         {expanded
           ? children.map((child) => (
-              <ul key={child.id}>
+              <ul
+                key={child.id}
+                className="relative mb-2 ml-6 mt-1 space-y-1 pl-3 before:pointer-events-none before:absolute before:bottom-4 before:left-0 before:top-0 before:border-l before:border-border"
+              >
                 {child.items.map((item) => renderItem(child, item, depth + 1))}
-                <li style={{ paddingLeft: (depth + 1) * 12 }}>
+                <li className="relative min-w-0 before:pointer-events-none before:absolute before:-left-3 before:top-4 before:w-3 before:border-t before:border-border">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={child.source === 'template' && !page.template.state?.canUpdate}
+                    className="w-full justify-start text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
+                    disabled={
+                      child.canAdd === false ||
+                      (child.source === 'template' && !page.template.state?.canUpdate)
+                    }
                     onClick={child.add}
                   >
                     <Plus />
-                    {t('modules.addModule')}
+                    <span className="truncate">
+                      {child.addLabel ?? `${t('common.add')} ${t('common.item')}`}
+                    </span>
                   </Button>
                 </li>
               </ul>
@@ -407,27 +439,42 @@ export const PageStructure = () => {
   const renderLayouts = (before: boolean) =>
     layouts
       .filter((module) => module.order < contentOrder === before)
-      .map((module) => (
-        <li key={module._id}>
-          <Button
-            type="button"
-            variant={page.activeTab === `layout:${module._id}` ? 'secondary' : 'ghost'}
-            className="w-full min-w-0 justify-start px-2"
-            onClick={() => {
-              openPanel(`layout:${module._id}`)
-              page.previewState.focusModule({ layoutKey: module.key })
-            }}
-          >
-            <LayoutPanelTop className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-left">
-              {translateLayoutModuleLabel(t, module.key, module.contentType)}
-            </span>
-            <Badge variant="secondary" className="px-1 text-[10px]">
-              {t('contentEdit.layoutSource')}
-            </Badge>
-          </Button>
-        </li>
-      ))
+      .map((module) => {
+        const selected = page.activeTab === `layout:${module._id}`
+        const label = translateLayoutModuleLabel(t, module.key, module.contentType)
+        const select = () => {
+          openPanel(`layout:${module._id}`)
+          page.previewState.focusModule({ layoutKey: module.key })
+        }
+        return (
+          <li key={module._id}>
+            <div
+              data-rakun-page-structure-row={`layout:${module._id}`}
+              className={cn(
+                'group/row relative flex min-w-0 items-center rounded-md border border-transparent text-sm',
+                selected && 'border-primary/20 bg-primary/10 text-primary'
+              )}
+            >
+              <button
+                type="button"
+                className="manager-field-action flex min-w-0 flex-1 items-center gap-2 rounded py-2 pl-2 text-left focus-visible:ring-2 focus-visible:ring-ring"
+                aria-current={selected ? 'true' : undefined}
+                aria-label={t('contentEdit.moduleTreeLabel', {
+                  title: label,
+                  source: t('contentEdit.layoutSource'),
+                })}
+                onClick={select}
+              >
+                <LayoutPanelTop className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate" title={label}>
+                  {label}
+                </span>
+              </button>
+              <ModuleSourceBadge source="layout" onSelect={select} />
+            </div>
+          </li>
+        )
+      })
   return (
     <nav
       className="flex h-full min-h-0 flex-col"
@@ -455,7 +502,7 @@ export const PageStructure = () => {
           <Button
             type="button"
             variant="outline"
-            className="mt-3 w-full border-dashed"
+            className="mt-3 w-full border-dashed text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
             onClick={root.add}
           >
             <Plus />

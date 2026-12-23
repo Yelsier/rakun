@@ -43,6 +43,9 @@ export interface StorageAdapter {
     etag?: string
   }>
 
+  /** Trusted server read, including private objects; never exposed as an HTTP handler. */
+  readObject?(input: { key: string; access: MediaAccess }): Promise<Uint8Array>
+
   createPresignedGet(input: {
     key: string
     access: MediaAccess

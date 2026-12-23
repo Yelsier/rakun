@@ -41,6 +41,15 @@ Rakun backend. Keep route definitions in the backend bootstrap; configure
 `previews/express`, `previews/bun`, and `previews/next` are private example applications in the Rakun
 repository, not installable packages, so they do not have installed manuals.
 
+## Module picker metadata
+
+Content types used as iterator modules can configure `modulePicker` with
+`title`, `description`, `category`, `preview` (an image URL), and `keywords`.
+The manager identifies modules through text and previews, without module icons.
+Remove `modulePicker.icon` from existing definitions; it is no longer supported.
+`menu.icon` remains available for content-type navigation and is not used as a
+module icon.
+
 ## Typical architecture
 
 1. Define literals, content types, routes and any custom operations in
@@ -109,7 +118,7 @@ Important bootstrap options are `literals`, `contentTypes`,
   It is concurrency-safe, releases a partially opened MongoDB client after a
   failed initialization, and retries on the next call.
 - `shutdownRakun()` closes every MongoDB client, releases hydrated
-  collaboration documents, and clears transient authentication state. Server
+  collaboration documents, stops the durable executor and clears transient authentication state. Server
   adapters should await it during graceful shutdown.
 
 `mongo.clientOptions` forwards options to the official MongoDB driver. Rakun
@@ -120,6 +129,69 @@ detect server availability. On Railway, use the database's private `MONGO_URL`
 for service-to-service traffic rather than its public TCP proxy URL.
 
 Do not import React, Next, Express or Vite into core configuration modules.
+
+Manager content-type metadata includes the derived `hasGetHook` boolean, also
+on nested inline content types. It reports whether `hooks.onGet` transforms
+output without exposing the hook function. Official managers retain server
+preview resolution for these types, slug normalization, private fields,
+custom editors, Dynamic Data and references requiring population. Plain values
+can otherwise update locally in a compatible preview renderer. Older metadata
+without this flag keeps the server path. This flag is not a bootstrap option.
+
+For durable event processing, adapter defaults, authenticated external ticks,
+host shutdown, separate persistent workers and shared backlog monitoring, read
+[execution.md](execution.md). Next supplies a protected task endpoint; Express
+exposes `initializeRakunExpress()` for startup before the first request. Bun's
+server owns its periodic executor and shutdown.
+
+## ORM transactions
+
+`getMongoService()` returns a `DBService` with the portable
+`transaction(async tx => ...)` API. Import `DBService`, `DBTransaction`,
+`DBTransactionErrorCode` and `DbErrorTransaction` from `@rakun-kit/core`.
+
+```ts
+const db = await getMongoService()
+const id = await db.transaction(async (tx) => {
+  const article = await tx.create(Article, {
+    _type: 'Article',
+    title: 'Hello',
+    slug: 'hello',
+  })
+  await tx.update(Article, article._id, { title: 'Ready' })
+  return article._id
+})
+```
+
+- Use only the supplied `tx` for participating operations and pass it to domain
+  helpers. Calling the root service from inside the callback is rejected.
+- CRUD, queries, dependency checks and `tx.versions` share the transaction.
+  History snapshots, pruning and ORM writes performed by hooks through
+  `context.db` commit or roll back together. The normal per-operation versioning
+  semantics still apply; bulk updates do not acquire individual history entries.
+- Await every operation sequentially. Nested transactions, parallel operations,
+  raw database access, backups and migrations are unavailable in this scope.
+  `context.rawDB` cannot be used from transactional hooks.
+- Any failed scoped operation makes the transaction rollback-only, even if its
+  error is caught. The handle expires at callback completion, commit, rollback or
+  retry; do not retain it or start unawaited work.
+- Mongo uses snapshot reads, primary routing, majority commit acknowledgement
+  and driver retries. The callback and hooks can repeat. External side effects
+  belong after the returned promise resolves; unrelated services such as mail,
+  realtime and `recordEvent()` do not join the transaction automatically.
+- Mongo requires a replica set or sharded cluster. A standalone deployment fails
+  with `DbErrorTransaction` (`code: 'unsupported'`) before invoking the callback.
+  Nontransactional operations continue to work on standalone deployments.
+
+This transaction contract also supports the opt-in durable event/task engine
+described below. A SQL adapter remains a future implementation. API error and
+mutation tracing retains its existing persistent audit coverage; transaction
+coordination does not create an additional business event by itself.
+
+Set `RAKUN_TEST_MONGO_URI` to a disposable replica set to run the real transaction
+integration tests. Existing Mongo suites use the same host override with their
+own `cms_test*` database names. Without that variable, the new replica-set tests
+are explicitly skipped and ordinary suites retain their existing local defaults.
 
 ## Runtime platform
 
@@ -234,6 +306,31 @@ unsaved changes keep the durability guarantees of the selected adapter. A
 custom adapter may implement synchronous `dispose()` to release its own
 process resources during `shutdownRakun()` or service replacement.
 
+`getRakunRuntimeDiagnostics()` exposes bounded runtime counts for monitoring:
+MongoDB connections/services, realtime subscribers, authentication rate-limit
+buckets, and collaboration rooms, locks, presence, and adapter diagnostics.
+Custom `RealtimeProvider` and `CollaborationAdapter` implementations may expose
+an optional synchronous `diagnostics()` callback; collaboration diagnostics use
+counts and retained opaque byte sizes and must not include document or presence
+payloads. The built-in process-memory collaboration adapter reports both room
+count and serialized Yjs bytes, which distinguishes persistent adapter growth
+from the separately expiring hydrated `Y.Doc` cache.
+
+## Runtime memory profiling
+
+`MemoryProfilerConfig` is an optional bootstrap capability for a persistent
+host to provide a safe, numeric `collect()` memory sample and stable `runtimeId`.
+Core persists sessions and their samples in MongoDB and exposes typed manager
+operations for status, listing, reading, starting, stopping, and deleting them.
+The host owns collection of runtime-specific measurements; core never imports a
+framework runtime to do so. The Bun adapter supplies this capability
+automatically. Sessions have their start timestamp, a status, and stored
+samples; manager copy derives their date/time title locally. Use
+`system.memoryProfiler.read` to inspect sessions and
+`system.memoryProfiler.manage` to control or delete them. These are diagnostic
+records, separate from the audit event log; lifecycle actions alone produce
+safe audit events.
+
 Collaboration sync also carries ephemeral presence for each open browser tab.
 Presence reports the authenticated manager user and the currently focused
 field, expires automatically, and is never included in the saved Yjs snapshot
@@ -268,6 +365,25 @@ explicit, backward-compatible modifier. Other modifiers include `.multiple()`,
 Special manager editors are selected with `.type(...)`, for example `Slug`,
 `RichText`, `Email`, `Password` and `Image`.
 
+Mark a record's representative image with
+`image: f.file().type('Image').thumbnail().optional()`. The manager displays it
+beside the first text column in content lists and beside the label in relation
+and content-reference pickers, including selected
+single values and multiple-value badges. Missing or broken images use an image
+placeholder. This changes manager presentation only; stored media references and
+web output stay the same. `.thumbnail()` requires a single Image file and
+preserves other field modifiers. Declare one per content type; if several are
+marked, the first field visible to the manager wins. API-only fields are ignored.
+Manager content-type metadata exposes its name as optional `thumbnailField`,
+including the compact target metadata of content-reference fields. Pickers query
+that field alongside their label and use the normal populated media output,
+including authorized private-media URLs and translated images.
+
+Use `f.select(['draft', 'published']).segmented()` to display options as
+horizontal segments in the manager. It also works with `.multiple()` and its
+item limits. This changes presentation only: single selections remain strings,
+multiple selections remain arrays, and field modifiers can be chained in any order.
+
 Plugin field factories created with `createPluginField` must declare
 serializable `meta.capabilities`. `valueKind` (`string`, `richText`, `number`,
 `boolean`, `date`, `object`, `array`, or `unknown`) drives Dynamic Data type
@@ -301,6 +417,20 @@ Date fields support the `Date`, `DateTime` and `Time` manager modes. `Date` and
 `DateTime` persist JavaScript `Date` values; their write schema also accepts the
 ISO datetime strings produced when those values cross JSON and normalizes them
 back to `Date`. `Time` stores an ISO time string.
+
+Use `f.title()` for editable headings. The field stores and returns
+`{ text: string, headingLevel: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' }`.
+The manager presents a text input and a compact heading selector. The default
+level is `h2`; configure a different initial level with `f.title('h1')`.
+Existing string values are normalized to the object shape using that level when
+read or saved. The text must be nonempty for a filled field. `.optional()` and
+`.translatable()` behave like other fields; automatic translation translates
+only the text. Chain `.min(length)` and `.max(length)` to constrain the text,
+for example `f.title('h1').min(5).max(80)`. Limits apply after trimming whitespace
+and are enforced on input, stored data and web output, including legacy strings.
+The manager displays the current character count and the configured limits.
+Dynamic Data exposes `text` and `headingLevel`.
+Render the result with `<Title {...title} />` from `@rakun-kit/react`.
 
 The `f.link()` manager editor stores a direct `{ href, title }` value or an
 internal `{ routeId, contentTypeId, title }` reference. Web output for these
@@ -455,15 +585,26 @@ optional are grouped under the conventional `## Optional` heading and retain
 their section titles as third-level headings.
 
 The authenticated `manager.localeVariants.list` result exposes `path` on a
-language assignment only when its exact document is published and has a route
-map. This is the supported manager-facing way to build a contextual View page
-action; do not query hidden `RouteMap` records from manager UI code.
+language assignment when its exact document is published or hidden and has a
+route map. Hidden documents use their generated identifier-based path. This is
+the supported manager-facing way to build a contextual View page action; do not
+query hidden `RouteMap` records from manager UI code.
 
 For routeable content types with document visibility, only explicit
 `published` and `hidden` values are eligible for the route map or public page
 resolution. A legacy document with no `_visibility` is treated as a draft;
 this fail-closed check also prevents an obsolete `RouteMap` entry from exposing
 its content.
+
+Hidden documents use their identifier instead of their slug, including the
+configured home page. Hiding a document does not create a redirect to this
+identifier path: its former slug URL returns not found, and a hidden home page
+leaves its language root (`/`, `/es/`, etc.) not found as well. Route changes
+continue to invalidate both old and new paths through the normal route events.
+Public page resolution also rejects a hidden document at a stale slug or home
+route still stored in `RouteMap`; hidden content is served only at a path ending
+in its document identifier. Regenerate routes to replace obsolete map entries
+and update the manager's contextual page link.
 
 The public `web.staticPaths` query returns `{ path, ttl }` entries only for
 route-map records whose configured page route has `dynamic: false`. Framework
@@ -477,6 +618,78 @@ Set `revalidate: { url, token }` in bootstrap to notify the web host after a
 manager mutation changes a public path. Core sends an authenticated `POST`
 containing `{ path }`; the host adapter is responsible for invalidating its
 page and data caches.
+
+## Domain events and tasks
+
+Commands always use the event/subscription flow. By default, preparation and
+queued reactions finish inline before the call returns, without persisted jobs
+or rollback. Set `eventSystem: { enabled: true, events, subscriptions, tasks }`
+in bootstrap to enable transactions and durable delivery instead.
+Definitions use `defineEvent`, `defineSubscription`
+and `defineTask` from `@rakun-kit/core/events` (also exported by the main entry).
+Plugins contribute the same registries through `plugin.eventSystem`; initializers
+receive the service as `context.events` in both modes. Registration rejects duplicate identities
+and incompatible subscription definitions before initialization.
+
+In durable mode, use `getEventService().transaction(async ({ db, emit, enqueue }) => ...)` to
+commit sequential business writes, domain events and pending deliveries together.
+Transactional subscribers share that database handle; durable subscribers receive
+independent persisted jobs after commit. `recordEvent()` remains the separate
+audit API. Domain payloads and task results must be explicit plain JSON; include
+identifiers and necessary facts rather than request contexts or whole documents.
+
+Durable mode requires MongoDB transactions (replica set or compatible cluster).
+Enabling it fails initialization on standalone MongoDB. Inline mode works on
+standalone MongoDB. It awaits reactions in an invocation-local FIFO queue; after
+a reaction fails, independent consumers still finish and the call rejects with
+`InlineDeliveryError`, retaining completed writes. It has no recovery after a
+crash. The durable executor starts automatically only with a
+`persistent` platform profile and stops with `shutdownRakun()`. Serverless hosts
+must arrange authenticated external calls to `processPending`; no scheduler
+endpoint is installed by this delivery. See [events.md](events.md) for the full
+contract, examples and execution limits.
+
+Built-in content commands emit versioned events, including bulk writes and
+historical restores. Transactional subscribers prepare routes and slug redirects;
+durable subscribers revalidate the web host, create deduplicated manager
+notifications, publish realtime invalidations and clean obsolete media storage.
+Inline execution uses those same subscribers. Durable serverless deployments
+must process pending work for these effects to arrive.
+
+Import shared commands such as `createContent`, `updateContent`, `deleteContent`,
+`promoteContentVersion`, `restoreContentVersion`, `assignContentLocales`,
+`createComment` and `requestContentReview` from `@rakun-kit/core`. They accept the
+same `{ input, ctx }` contracts used by the manager API and retain permission,
+validation and editorial checks. `runDomainCommand(ctx, callback)` groups sequential
+commands and tracks bulk writes through its supplied database handle when the
+engine is enabled. See [commands.md](commands.md) for the full list and guarantees.
+With durable events, `getEventService().schedules` supports one-off dates, cron
+recurrences, IANA timezones (`eventSystem.timezone`, default UTC), execution windows,
+overlap groups, revision-checked edits, pause/resume and pending cancellation.
+Cancelled definitions can be deleted from listings while retaining history, or
+reactivated for future occurrences without catching up cancelled dates. Manager
+details expose both actions; linked publication windows must be recreated together.
+The same bounded/persistent ticks materialize deduplicated occurrences and execute
+them. Built-in `PublishContentTask`, `WithdrawContentTask` and `CreateBackupTask`
+are registered by bootstrap; import them and the linked-publication-window and
+withdrawal helpers from the main entry. Editorial tasks resolve current permissions
+and approval, use saved content and guard withdrawal against reassigned variants.
+Saving scheduled content requires `scheduleDecision: 'keep' | 'cancel'`; backups
+deduplicate by job and require a persistent worker. See [schedules.md](schedules.md)
+for contracts, examples, recovery and manager operations. The manager's
+`/schedules` calendar/agenda displays only schedule definitions and their planned
+occurrences, including past dates; internal jobs never appear there. Create schedules
+in the content editor or beside backups. Editor withdrawals set the whole document
+or variant to draft (`withdrawalScope: 'document'`), with publication-identity guards.
+Debug → Events (`/debugging/events`) lists safe domain-event metadata through
+`manager.events.list`, with task/subscriber executions in a separate view. Event
+payloads and private task inputs are not exposed. The event view uses
+`system.eventLog.read`; executions use `system.jobs.read`, with resource permissions.
+Trusted repositories also provide `db.events.listEvents(DomainEventQuery)`.
+Assign the independent
+`system.schedules.read/manage` and `system.jobs.read/manage` permissions in addition
+to resource permissions. See [events.md](events.md) for event queries and diagnostics.
+Configure adapter execution with [execution.md](execution.md).
 
 ## Custom operations
 
@@ -542,9 +755,35 @@ Manager media responses accept absolute URLs and same-origin paths such as
 `/api/media/public/...`; local adapters and S3 setups using an API base path may
 return the latter. Set an absolute `publicBaseUrl` on the S3 adapter when media
 should use a public application or CDN origin.
+
+Server processing uses `getMediaService().readMedia({ key, access? })`, which
+returns the object's `Uint8Array` bytes and defaults `access` to the service's
+configured access. Reimport and poster generation use this trusted read rather
+than fetching browser URLs. Local adapters read the filesystem and S3 reads the
+selected bucket with server credentials, including private objects. Callers must
+authorize access before reading; this method is not a public download endpoint.
+Custom `StorageAdapter`s should implement
+`readObject({ key, access }): Promise<Uint8Array>`. For older adapters without
+it, core fetches an absolute HTTP(S) URL from `createPresignedGet`; adapters whose
+signed URLs are relative must implement `readObject`. Missing objects produce
+`MediaErrorNotFound`; other storage failures produce `MediaErrorUnknown`.
+
 The built-in manager upload protocol preserves Unicode original file names,
 including accents, non-Latin scripts, and emoji, while storage object keys stay
 adapter-safe.
+
+Custom server hosts can call `handleMediaBinaryUpload(request, response)` with
+either the original Node readable request (with `headers`), or
+`{ headers, body: request.body, signal: request.signal }` for Fetch hosts, where
+`headers` is a lowercase header record. The response needs only `statusCode`,
+`setHeader`, `end` and optional `cookie`; it need not emulate a writable stream.
+Pass the body unread: core resolves the session, verifies signed metadata and
+permissions before consuming it. Consumption is bounded by the signed byte size;
+overflow returns 413 and an empty, truncated, failed or aborted body returns 400.
+Fetch readers are cancelled on rejection or interruption; Node requests are
+paused with listeners removed so hosts can still send the error response. Image
+and video optimization may buffer the authorized, bounded input. All upload
+errors and successful mutations retain persistent API event logging.
 
 The media manager can reimport an existing image or video with its currently
 selected optimization settings. Rakun writes the replacement and its variants
@@ -554,6 +793,9 @@ The `manager.media.replace` mutation applies the same safe storage sequence to
 a newly uploaded image. It preserves the existing media ID, editorial details,
 folder and relations while replacing its file metadata and generated variants,
 then revalidates documents that reference it when route revalidation is configured.
+With `eventSystem.enabled`, old-object cleanup and dependent-page revalidation are
+independent durable deliveries after the media record commits; API success means
+the replacement is persisted and its reactions are queued.
 Videos can link a gallery image by its `posterMediaId`; web file output resolves
 that reference to `posterUrl`. Public videos require a public poster. The
 `manager.media.generatePoster` mutation accepts a video ID and a second, extracts
@@ -592,6 +834,18 @@ successful report creation is covered by the standard mutation event log.
 
 ## Public entrypoints
 
+Document publication status is live workflow metadata. Collaborative saves and
+history restoration preserve the current `_visibility`; they never restore a local
+or historical publication state. To change it explicitly, use a workflow-only
+`manager.update` / `updateContent` with `data: { _visibility }`, or publish via
+`manager.contentVersions.promote` / `promoteContentVersion` to enforce approval
+and route assignments. `manager.update` / `updateContent` and
+`manager.contentCollaboration.save` accept optional
+`publish: { routeKey?, languageCodes? }` to save and promote in the same domain
+command; publication failure rolls back the content save in transactional mode.
+Scheduled publication still uses the latest saved content. See
+[schedules.md](schedules.md) for confirmation and execution behavior.
+
 - `@rakun-kit/core`: bootstrap and the main domain/runtime API.
 - The main server entry also exports `getRakunWebPage`,
   `getRakunWebPreviewPage`, and `getRakunWebStaticPaths` for server adapters
@@ -602,7 +856,7 @@ successful report creation is covered by the standard mutation event log.
 - `@rakun-kit/core/web`: web output types and utilities.
 - `@rakun-kit/core/types`: content-type-derived helpers.
 - `@rakun-kit/core/logger`, `/errors`, `/literals`, `/api-utils`, `/plugins`,
-  `/event-log` and `/internal-content-types`: focused public surfaces.
+  `/events`, `/event-log` and `/internal-content-types`: focused public surfaces.
 
 Import only declared package entrypoints. Do not reach into `dist/esm`,
 `dist/cjs` or source paths.

@@ -1,3 +1,4 @@
+import { mongoTestUri } from '../../../../test-utils/mongo'
 import { Db } from 'mongodb'
 import {
   afterAll,
@@ -39,7 +40,7 @@ import { computeSlugPathChanges } from './slugPathChanges'
 import { updateRouteRouteMap, updateSingleRouteMap } from '../routes/updateRoutesMap'
 
 const mongoConfig = {
-  MONGO_URI: 'mongodb://localhost:27017/cms_test_slug_redirects',
+  MONGO_URI: mongoTestUri('cms_test_slug_redirects'),
   ENVIRONMENT: 'test' as const,
 }
 

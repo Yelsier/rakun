@@ -41,7 +41,10 @@ const isStructuredDynamicArray = (field: AnyField) => {
   if (field.meta.ui !== "SimpleList" || !("field" in field)) return false;
 
   const itemField = field.field as AnyField;
-  return itemField.meta.type === "Link" || itemField.meta.type === "Relation";
+  return (
+    itemField.meta.capabilities.dynamic?.mapProperties === true ||
+    itemField.meta.type === "Relation"
+  );
 };
 
 export const Menu = z
@@ -59,7 +62,6 @@ export const ModulePicker = z
     title: z.string().optional(),
     description: z.string().optional(),
     category: z.string().optional(),
-    icon: z.string().optional(),
     preview: z.string().optional(),
     keywords: z.array(z.string()).optional(),
   })
@@ -997,10 +999,12 @@ export const EncodedContentTypeSchema = z.object({
   modulePicker: ModulePicker,
   uniques: z.array(z.array(z.string())),
   listFields: z.array(z.string()).optional(),
+  thumbnailField: z.string().optional(),
   isHiddenFromManager: z.boolean().optional(),
   schemaVersion: z.number().optional(),
   versioning: z.union([z.boolean(), z.object({ maxVersions: z.number().optional() })]).optional(),
   documentVisibility: z.boolean().optional(),
+  hasGetHook: z.boolean().optional(),
   dynamicData: DynamicDataOptionsSchema.optional(),
   dynamicDataSource: z.boolean().optional(),
   permissions: z

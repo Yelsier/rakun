@@ -4,6 +4,7 @@ import type { LanguageSchema } from "../internal-content-types/Language";
 import type { TranslationSegment } from "./adapters";
 import type { TranslationService } from "./translationService";
 import { isRecord } from "../lib/utils/isRecord";
+import { getTitleText, TitleValueSchema } from "../lib/fields/Title";
 
 type PathSegment = string | number;
 
@@ -21,8 +22,9 @@ const supportedStringUis = new Set(["Text", "Textarea", "RichText", "Slug"]);
 const isTranslatableRecord = (value: unknown): value is MutableRecord =>
   isRecord(value) && value._tag === "Translatable";
 
-const isSupportedStringField = (field: AnyField) =>
-  field.meta.type === "String" && supportedStringUis.has(field.meta.ui);
+const isSupportedTextField = (field: AnyField) =>
+  field.meta.type === "Title" ||
+  (field.meta.type === "String" && supportedStringUis.has(field.meta.ui));
 
 const cloneValue = <T>(value: T): T => {
   if (value === null || value === undefined) return value;
@@ -96,12 +98,13 @@ const countTextNodes = (value: unknown): number => {
 
 const hasSupportedValueContent = (ui: string, value: unknown): boolean => {
   if (ui === "RichText") return hasTextNodeContent(value);
+  if (ui === "Title" && getTitleText(value)) return true;
   return typeof value === "string" && value.trim().length > 0;
 };
 
 const countSupportedValueSegments = (ui: string, value: unknown): number => {
   if (ui === "RichText") return countTextNodes(value);
-  return typeof value === "string" && value.trim().length > 0 ? 1 : 0;
+  return hasSupportedValueContent(ui, value) ? 1 : 0;
 };
 
 const hasAnyContent = (value: unknown): boolean => {
@@ -243,18 +246,19 @@ export const createDocumentTranslationPatch = async ({
   };
 
   const addValueTranslation = ({
-    ui,
+    field,
     sourceValue,
     targetValue,
     targetPath,
     targetLanguage,
   }: {
-    ui: string;
+    field: AnyField;
     sourceValue: unknown;
     targetValue: unknown;
     targetPath: PathSegment[];
     targetLanguage: string;
   }) => {
+    const ui = field.meta.ui;
     const sourceSegmentCount = countSupportedValueSegments(ui, sourceValue);
 
     if (sourceSegmentCount === 0) {
@@ -282,6 +286,28 @@ export const createDocumentTranslationPatch = async ({
         topLevelField: getTopLevelField(targetPath),
         apply: (translations) => {
           setAt(working, targetPath, plan.build(translations));
+        },
+      });
+      return;
+    }
+
+    if (ui === "Title") {
+      const normalized = field.toZod().safeParse(sourceValue);
+      const title = TitleValueSchema.safeParse(normalized.data);
+      if (!title.success) {
+        skippedSegments += 1;
+        return;
+      }
+      const segmentId = addSegment(targetPath, title.data.text);
+      pending.push({
+        targetLanguage,
+        segmentIds: [segmentId],
+        topLevelField: getTopLevelField(targetPath),
+        apply: (translations) => {
+          setAt(working, targetPath, {
+            ...title.data,
+            text: translations[segmentId] ?? "",
+          });
         },
       });
       return;
@@ -534,7 +560,7 @@ export const createDocumentTranslationPatch = async ({
 
     targetLanguages.forEach((language) => {
       addValueTranslation({
-        ui,
+        field,
         sourceValue: record[from.code],
         targetValue: record[language.code],
         targetPath: [...path, language.code],
@@ -551,7 +577,7 @@ export const createDocumentTranslationPatch = async ({
     insideTranslatableContainer: boolean,
     targetLanguage?: string,
   ) => {
-    if (isSupportedStringField(field)) {
+    if (isSupportedTextField(field)) {
       if (field.getIsTranslatable() && !insideTranslatableContainer) {
         visitTranslatableString(field, targetPath);
         return;
@@ -559,7 +585,7 @@ export const createDocumentTranslationPatch = async ({
 
       if (insideTranslatableContainer && targetLanguage) {
         addValueTranslation({
-          ui: field.meta.ui,
+          field,
           sourceValue,
           targetValue,
           targetPath,

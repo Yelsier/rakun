@@ -15,12 +15,26 @@ test('extracts a JPEG poster at the requested video second', async () => {
     const ffmpeg = requirePeerDependency<string>('ffmpeg-static', '', '')
     const generated = await getPlatform().workers.runProcess(
       ffmpeg,
-      ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=32x32:d=2', '-c:v', 'mpeg4', videoPath],
+      [
+        '-y',
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=red:s=32x32:d=2',
+        '-c:v',
+        'mpeg4',
+        videoPath,
+      ],
       { windowsHide: true }
     )
     expect(generated.exitCode).toBe(0)
 
-    const poster = await extractVideoPosterFrame(videoPath, 1)
+    const poster = await extractVideoPosterFrame(
+      await getPlatform().filesystem.readFile(videoPath),
+      1
+    )
     expect(poster[0]).toBe(0xff)
     expect(poster[1]).toBe(0xd8)
     expect(poster.at(-2)).toBe(0xff)

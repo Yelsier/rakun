@@ -1,4 +1,5 @@
 import { ensureRakunBootstrap, rakunBootstrap, type RakunBootstrapOptions } from '@rakun-kit/core'
+import { createNextPlatform } from './platform'
 
 let lastBootstrapSignature: string | null = null
 
@@ -28,14 +29,26 @@ const getBootstrapSignature = (options: RakunBootstrapOptions): string => {
     .sort()
     .join('|')
 
-  return `${contentTypes}::${routes}::${internals}`
+  const platform = options.platform
+  const execution = JSON.stringify({
+    platform: platform && {
+      runtime: platform.runtime,
+      framework: platform.framework,
+      deployment: platform.deployment,
+      realtime: platform.realtime.metadata,
+    },
+    enabled: options.eventSystem?.enabled,
+    executor: options.eventSystem?.executor,
+  })
+
+  return `${contentTypes}::${routes}::${internals}::${execution}`
 }
 
 export const applyRakunBootstrap = (
   bootstrap: RakunBootstrapOptions | (() => RakunBootstrapOptions)
 ) => {
   if (typeof bootstrap !== 'function') {
-    ensureRakunBootstrap(bootstrap)
+    ensureRakunBootstrap({ ...bootstrap, platform: bootstrap.platform ?? createNextPlatform() })
     return
   }
 
@@ -46,6 +59,6 @@ export const applyRakunBootstrap = (
     return
   }
 
-  rakunBootstrap(options)
+  rakunBootstrap({ ...options, platform: options.platform ?? createNextPlatform() })
   lastBootstrapSignature = signature
 }

@@ -9,7 +9,7 @@ import {
 } from "../../../lib/localeVariants";
 import {
   cloneForLocaleVariant,
-  getPublishedRoutePath,
+  getPublicRoutePath,
 } from "./localeVariants";
 
 const Page = new ContentType({
@@ -39,18 +39,28 @@ describe("cloneForLocaleVariant", () => {
   });
 });
 
-describe("getPublishedRoutePath", () => {
+describe("getPublicRoutePath", () => {
   const routeMaps = [
     {
       contentTypeId: "page-id",
       languageId: "language-id",
       path: "/published-page",
     },
+    {
+      contentTypeId: "hidden-page-id",
+      languageId: "language-id",
+      path: "/articles/hidden-page-id/",
+    },
+    {
+      contentTypeId: "hidden-page-id",
+      languageId: "spanish-language-id",
+      path: "/es/articles/hidden-page-id/",
+    },
   ];
 
-  it("returns the exact language route only for published visible documents", () => {
+  it("returns the exact language route for published documents", () => {
     expect(
-      getPublishedRoutePath({
+      getPublicRoutePath({
         documentVisibility: true,
         document: { _id: "page-id", _visibility: "published" },
         languageId: "language-id",
@@ -58,15 +68,7 @@ describe("getPublishedRoutePath", () => {
       }),
     ).toBe("/published-page");
     expect(
-      getPublishedRoutePath({
-        documentVisibility: true,
-        document: { _id: "page-id", _visibility: "hidden" },
-        languageId: "language-id",
-        routeMaps,
-      }),
-    ).toBeUndefined();
-    expect(
-      getPublishedRoutePath({
+      getPublicRoutePath({
         documentVisibility: true,
         document: { _id: "page-id", _visibility: "published" },
         languageId: "other-language",
@@ -75,9 +77,57 @@ describe("getPublishedRoutePath", () => {
     ).toBeUndefined();
   });
 
+  it("returns the hidden document's identifier route in the selected language", () => {
+    expect(
+      getPublicRoutePath({
+        documentVisibility: true,
+        document: { _id: "hidden-page-id", _visibility: "hidden" },
+        languageId: "spanish-language-id",
+        routeMaps,
+      }),
+    ).toBe("/es/articles/hidden-page-id/");
+  });
+
+  it("omits hidden documents without a route for that exact language and variant", () => {
+    for (const [documentId, languageId] of [
+      ["hidden-page-id", "other-language"],
+      ["unassigned-variant-id", "language-id"],
+    ]) {
+      expect(
+        getPublicRoutePath({
+          documentVisibility: true,
+          document: { _id: documentId, _visibility: "hidden" },
+          languageId,
+          routeMaps,
+        }),
+      ).toBeUndefined();
+    }
+  });
+
+  it("omits drafts, trash and missing visibility even with a stale route map", () => {
+    for (const visibility of ["draft", "trash", undefined]) {
+      expect(
+        getPublicRoutePath({
+          documentVisibility: true,
+          document: { _id: "page-id", _visibility: visibility },
+          languageId: "language-id",
+          routeMaps,
+        }),
+      ).toBeUndefined();
+    }
+    expect(
+      getPublicRoutePath({
+        documentVisibility: true,
+        document: { _id: "page-id", _visibility: "hidden", _trashed: true },
+        languageId: "language-id",
+        routeMaps,
+      }),
+    ).toBeUndefined();
+  });
+
   it("treats routed content types without visibility controls as public", () => {
     expect(
-      getPublishedRoutePath({
+      getPublicRoutePath({
         documentVisibility: false,
         document: { _id: "page-id" },
         languageId: "language-id",

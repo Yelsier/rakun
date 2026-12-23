@@ -20,7 +20,7 @@ import { requireContentType } from '../../utils/requireContentType'
 import { decodeBinary, encodeBinary } from './collaborationBinary'
 import { updateHandler } from './update'
 
-const editableMetadataFields = ['_bindings', '_type', '_visibility', TEMPLATE_ORDER_FIELD_NAME] as const
+const editableMetadataFields = ['_bindings', '_type', TEMPLATE_ORDER_FIELD_NAME] as const
 
 export { getContentCollaborationRoomId }
 
@@ -35,7 +35,7 @@ export const toEditableContentSnapshot = (
 
   return Object.fromEntries(
     Object.entries(document).filter(
-      ([key, value]) => fieldNames.has(key) && value !== undefined,
+      ([key, value]) => key !== '_visibility' && fieldNames.has(key) && value !== undefined,
     ),
   )
 }
@@ -125,7 +125,11 @@ export const saveContentCollaborationHandler = async ({
         input: {
           contentType: input.contentType,
           id: input.documentId,
-          data: snapshot,
+          // Rooms persisted by older clients can still contain visibility. It is
+          // live workflow metadata and must never be restored by saving edits.
+          data: toEditableContentSnapshot(contentType, snapshot),
+          scheduleDecision: input.scheduleDecision,
+          publish: input.publish,
         },
         ctx,
       }),

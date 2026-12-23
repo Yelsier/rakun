@@ -13,6 +13,31 @@ Adapters provide its module metadata and DOM instrumentation; applications
 normally receive it through the Bun or Next integration instead of mounting it
 directly.
 
+## Editable headings
+
+Render an `f.title()` field directly with the `Title` component. It renders
+its `headingLevel` (`h1` through `h6`) with its `text` as content and accepts
+standard HTML heading attributes such as `id`, `className`, and `aria-*`.
+
+```tsx
+import { Title } from '@rakun-kit/react'
+
+<Title {...title} className="headline" id="intro" />
+```
+
+For local manager preview updates in Bun and Next, pass
+`data-rakun-field="title"` to `Title`. Direct text elements opt in with
+`data-rakun-field="description" data-rakun-preview="text"`. Supported changes
+are sent to the iframe without another preview API request; Dynamic Data and
+unsupported changes retain server rendering. See [the manual](docs/index.md)
+for binding requirements, text attributes and the custom bridge contract.
+
+Hydrated client modules also receive local props updates automatically in
+preview. This covers selects, booleans, numbers, dates, link labels, structured
+RichText and pure lists when their rendering code is already loaded. Server
+modules can bind links, attributes, class maps, visibility and styles. See the
+manual's field matrix for changes that still require server resolution.
+
 Apps provide a module registry, so framework adapters stay open:
 
 ```tsx

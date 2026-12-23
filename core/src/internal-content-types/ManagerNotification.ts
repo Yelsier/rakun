@@ -9,6 +9,7 @@ export const ManagerNotification = new ContentType({
   fields: {
     user: Fields.relation(ManagerUser, "existing").required(),
     author: Fields.relation(ManagerUser, "existing").required(),
+    sourceEventId: Fields.string().optional(),
     commentId: Fields.string().type("Id").required(),
     kind: Fields.select([
       "comment_mention",
@@ -24,7 +25,7 @@ export const ManagerNotification = new ContentType({
     text: Fields.string().type("Textarea").required(),
     read: Fields.boolean().required(),
   },
-  uniques: [["user", "commentId"]],
+  uniques: [["user", "sourceEventId", "kind"]],
 }).hideFromManager();
 
 export type ManagerNotification = typeof ManagerNotification;

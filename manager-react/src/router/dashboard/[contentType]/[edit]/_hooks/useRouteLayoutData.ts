@@ -1,3 +1,4 @@
+import { getTitleText } from '@rakun-kit/core/client'
 import { useMemo } from 'react'
 
 import type {
@@ -53,10 +54,13 @@ export const useRouteLayoutData = ({
       new Map<string, LayoutModuleOption[]>(
         (routeLayoutQuery.data?.options ?? []).map((optionGroup) => [
           optionGroup.contentType,
-          optionGroup.items.map((item) => ({
-            value: item.value,
-            label: String(getTranslation(item.label) || item.value),
-          })),
+          optionGroup.items.map((item) => {
+            const translated = getTranslation(item.label)
+            return {
+              value: item.value,
+              label: String(getTitleText(translated) || translated || item.value),
+            }
+          }),
         ]),
       ),
     [getTranslation, routeLayoutQuery.data?.options],

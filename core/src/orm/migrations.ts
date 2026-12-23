@@ -1,6 +1,11 @@
+﻿import { observeOperation } from "../commands/lifecycle";
 import type { Db } from "mongodb";
 
-import { Migration, MigrationLock, SchemaState } from "../internal-content-types";
+import {
+  Migration,
+  MigrationLock,
+  SchemaState,
+} from "../internal-content-types";
 import type ContentType from "../lib/ContentType";
 import { Logger } from "../lib/Logger";
 import { getContentTypes } from "../lib/Registry";
@@ -58,7 +63,8 @@ const LOCK_TTL_MS = 15 * 60 * 1000;
 const migrationKey = (
   contentType: ContentType,
   migration: { id?: string; from: number; to: number },
-) => `${contentType.name}:${migration.id ?? `${migration.from}->${migration.to}`}`;
+) =>
+  `${contentType.name}:${migration.id ?? `${migration.from}->${migration.to}`}`;
 
 const toErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -304,12 +310,20 @@ export const runMigrations = async (dbService: DBService): Promise<void> => {
             from: migration.from,
             to: migration.to,
           });
-          await migration.migrate({
-            db: dbService,
-            rawDB: db,
-            contentType,
-            backupId: backup._id,
-          });
+          await observeOperation(
+            "migrations.run",
+            async () =>
+              migration.migrate({
+                db: dbService,
+                rawDB: db,
+                contentType,
+                backupId: backup._id,
+              }),
+            {
+              actor: { type: "system" },
+              resource: { type: contentType.name, id: key },
+            },
+          );
 
           current = migration.to;
           await upsertState(db, contentType, current);

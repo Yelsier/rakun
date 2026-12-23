@@ -1,3 +1,4 @@
+import { observeSecurityCommand } from '../../../../commands/lifecycle'
 import { getPasswordFail2banConfig } from '../../../../auth/passwordFail2ban'
 import { LoginIpBlock } from '../../../../internal-content-types'
 import { getEventLogService } from '../../../../eventLog'
@@ -80,7 +81,7 @@ export const listPasswordIpBlocksHandler = async ({
   }
 }
 
-export const unblockPasswordIpHandler = async ({
+const unblockPasswordIpHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -111,3 +112,5 @@ export const unblockPasswordIpHandler = async ({
 
   return { unblocked: true }
 }
+
+export const unblockPasswordIpHandler = observeSecurityCommand('security.unblockPasswordIp', unblockPasswordIpHandlerCommand)

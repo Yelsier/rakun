@@ -25,6 +25,9 @@ const toRecord = (document: Document): EventLogRecord => ({
   occurredAt: document.occurredAt,
   severity: document.severity,
   outcome: document.outcome,
+  ...(optionalString(document.deduplicationKey)
+    ? { deduplicationKey: document.deduplicationKey }
+    : {}),
   ...(optionalString(document.message) !== undefined
     ? { message: optionalString(document.message) }
     : {}),
@@ -112,6 +115,16 @@ export const createMongoEventLogAdapter = (db: Db): EventLogAdapter => ({
       tags: [...event.tags],
       data: event.data ? { ...event.data } : undefined,
     })
+    if (document.deduplicationKey) {
+      const saved = await db
+        .collection(EVENT_LOG_COLLECTION)
+        .findOneAndUpdate(
+          { deduplicationKey: document.deduplicationKey },
+          { $setOnInsert: document },
+          { upsert: true, returnDocument: 'after' }
+        )
+      return toRecord(saved!)
+    }
     const result = await db.collection(EVENT_LOG_COLLECTION).insertOne(document)
 
     return {

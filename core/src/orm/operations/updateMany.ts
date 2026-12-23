@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
 
 import {
@@ -20,7 +21,7 @@ import {
 } from "../../api/hooks/runContentHooks";
 
 export const updateManyHandler =
-  (db: Db, getService: () => DBService) =>
+  (db: Db, getService: () => DBService, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     filter: Filter<T>,
@@ -99,7 +100,7 @@ export const updateManyHandler =
         };
         const checkUniques = await db
           .collection(contentType.name)
-          .findOne(fullFilter);
+          .findOne(fullFilter, context);
 
         if (checkUniques) {
           throw new DbErrorConflict(
@@ -110,6 +111,7 @@ export const updateManyHandler =
           );
         }
       } catch (error) {
+        if (context?.session) throw error;
         if (error instanceof DbError) throw error;
         throw new DbErrorUnknown(String(error));
       }
@@ -124,15 +126,17 @@ export const updateManyHandler =
     ) as Partial<DataInput<T>>;
 
     const result = transformObjectIdsToStrings(
-      await db
-        .collection(contentType.name)
-        .updateMany(transformStringToObjectIds(filter), {
+      await db.collection(contentType.name).updateMany(
+        transformStringToObjectIds(filter),
+        {
           $set: {
             ...transformStringToObjectIds(noNullData),
             updatedAt: new Date(),
           },
           $unset: nullData,
-        }),
+        },
+        context,
+      ),
     );
 
     await runAfterUpdateManyHook({

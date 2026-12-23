@@ -9,10 +9,9 @@ import type {
   EncodedRelationField,
   RelationFieldValue,
 } from '@rakun-kit/core/client'
-import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
+import { getListField } from '@rakun-kit/core/client'
 import { useQueries } from '@tanstack/react-query'
-import { Box, Pencil, Plus, Trash2, X } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -39,9 +38,9 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { decodeCamelCase } from '@/helpers/decodeCamelCase'
 import { getActionErrorMessage } from '@/helpers/get-action-error-message'
-import { resolveLucideIcon } from '@/helpers/resolve-lucide-icon'
 import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
 import { ManagerLink } from '@/link'
 import { getEncodedContentPermissions } from '@/state/permissions'
@@ -57,7 +56,6 @@ type IteratorModuleDisplay = {
   contentTypeName?: string
   description?: string
   fieldName: string
-  icon?: LucideIcon
   keywords: string[]
   labelField: string
   preview?: string
@@ -80,7 +78,6 @@ type ExistingIteratorModule = {
   category: string
   contentTypeName: string
   fieldName: string
-  icon?: LucideIcon
   id: string
   keywords: string[]
   moduleTitle: string
@@ -99,7 +96,6 @@ type ModulePickerMetadata = {
   title?: string
   description?: string
   category?: string
-  icon?: string
   preview?: string
   keywords?: string[]
 }
@@ -157,7 +153,6 @@ export const getIteratorModuleDisplay = (entry: EncodedListFieldItem): IteratorM
   const category =
     cleanText(modulePicker?.category) ?? cleanText(contentType?.menu?.category) ?? FALLBACK_CATEGORY
   const description = cleanText(modulePicker?.description)
-  const icon = resolveLucideIcon(modulePicker?.icon ?? contentType?.menu?.icon)
   const preview = cleanText(modulePicker?.preview)
   const props = getModuleProps(contentType)
   const labelField = contentType?.listFields?.[0] ?? '_id'
@@ -179,7 +174,6 @@ export const getIteratorModuleDisplay = (entry: EncodedListFieldItem): IteratorM
     contentTypeName: contentType?.name,
     description,
     fieldName: entry.name,
-    icon,
     keywords,
     labelField,
     preview,
@@ -198,16 +192,6 @@ const sortModules = (a: IteratorModuleDisplay, b: IteratorModuleDisplay) =>
   a.title.localeCompare(b.title) ||
   a.technicalName.localeCompare(b.technicalName)
 
-const ModuleIcon = ({ icon: Icon }: { icon?: LucideIcon }) => {
-  const ResolvedIcon = Icon ?? Box
-
-  return (
-    <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
-      <ResolvedIcon className="size-5" />
-    </div>
-  )
-}
-
 const ModulePreviewImage = ({ src }: { src?: string }) => {
   const [failed, setFailed] = useState(false)
 
@@ -222,9 +206,7 @@ const ModulePreviewImage = ({ src }: { src?: string }) => {
           className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           onError={() => setFailed(true)}
         />
-      ) : (
-        <Box aria-hidden="true" className="size-10 text-muted-foreground/50" />
-      )}
+      ) : null}
     </div>
   )
 }
@@ -379,7 +361,7 @@ export const IteratorModulePickerDialog = ({
 
         return (data?.items ?? []).map((item) => {
           const translatedTitle = getTranslation(
-            item[option.labelField] as MaybeTranslatableValue<string>
+            getListField(item, [option.labelField])
           )
           const title = String(translatedTitle || item._id)
 
@@ -401,7 +383,6 @@ export const IteratorModulePickerDialog = ({
             category: option.category,
             contentTypeName: option.contentTypeName,
             fieldName: option.fieldName,
-            icon: option.icon,
             id: item._id,
             keywords: uniqueText([
               title,
@@ -505,7 +486,7 @@ export const IteratorModulePickerDialog = ({
           <DialogTrigger asChild>
             <Button
               variant="outline"
-              className="m-0 w-full justify-center border-dashed"
+              className="m-0 w-full justify-center border-dashed text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
               data-rakun-manager-add-module-trigger
             >
               <Plus />
@@ -537,38 +518,49 @@ export const IteratorModulePickerDialog = ({
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-6">
             <div className="grid shrink-0 gap-3">
-              <SearchInput
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('modules.searchModules')}
-              />
-              {sharedTemplate ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={templateCheckboxId}
-                      checked={addToTemplate}
-                      onCheckedChange={(checked) => {
-                        setAddToTemplate(checked === true)
-                        setSelectedCategory(ALL_CATEGORIES)
-                      }}
-                      aria-describedby={`${templateCheckboxId}-description`}
-                    />
-                    <label
-                      htmlFor={templateCheckboxId}
-                      className="manager-field-action flex cursor-pointer items-center text-sm leading-5"
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <SearchInput
+                  className="sm:flex-1"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={t('modules.searchModules')}
+                />
+                {sharedTemplate ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <label
+                        htmlFor={templateCheckboxId}
+                        className="manager-field-action flex min-h-9 shrink-0 cursor-pointer items-center gap-2 text-sm leading-5"
+                      >
+                        <Checkbox
+                          id={templateCheckboxId}
+                          checked={addToTemplate}
+                          onCheckedChange={(checked) => {
+                            setAddToTemplate(checked === true)
+                            setSelectedCategory(ALL_CATEGORIES)
+                          }}
+                          aria-describedby={`${templateCheckboxId}-description`}
+                        />
+                        <span>{t('contentEdit.addTemplateModule')}</span>
+                      </label>
+                    </TooltipTrigger>
+                    <p
+                      id={`${templateCheckboxId}-description`}
+                      className="sr-only"
                     >
-                      {t('contentEdit.addTemplateModule')}
-                    </label>
-                  </div>
-                  <p
-                    id={`${templateCheckboxId}-description`}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {t('modules.sharedTemplateDescription')}
-                  </p>
-                </div>
-              ) : null}
+                      {t('modules.sharedTemplateDescription')}
+                    </p>
+                    <TooltipContent
+                      side="bottom"
+                      align="end"
+                      sideOffset={6}
+                      className="max-w-64 text-wrap"
+                    >
+                      {t('modules.sharedTemplateDescription')}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+              </div>
               {categories.length > 1 ? (
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -608,7 +600,6 @@ export const IteratorModulePickerDialog = ({
                             <ModulePreviewImage src={module.preview} />
                             <div className="grid w-full min-w-0 gap-3 p-4">
                               <div className="flex min-w-0 items-start gap-3">
-                                <ModuleIcon icon={module.icon} />
                                 <div className="grid min-w-0 gap-1">
                                   <span className="wrap-break-word text-sm font-medium leading-5">
                                     {module.title}
@@ -681,7 +672,6 @@ export const IteratorModulePickerDialog = ({
                         <ModulePreviewImage src={option.preview} />
                         <div className="grid w-full min-w-0 gap-3 p-4">
                           <div className="flex min-w-0 items-start gap-3">
-                            <ModuleIcon icon={option.icon} />
                             <div className="grid min-w-0 gap-1">
                               <span className="wrap-break-word text-sm font-medium leading-5">
                                 {t(option.title)}

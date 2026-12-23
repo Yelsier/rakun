@@ -5,9 +5,227 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 9
+export const MANAGER_CATALOG_VERSION = 22
 
 export const managerMessages = {
+  'contentEdit.editorOptions': { defaultMessage: 'Editor options' },
+  'contentEdit.publishAction': { defaultMessage: 'Publish' },
+  'schedules.editorTitle': { defaultMessage: 'Publication schedule' },
+  'schedules.editorEmpty': { defaultMessage: 'No active publication or withdrawal schedules.' },
+  'schedules.editorViewAll': { defaultMessage: 'View calendar' },
+  'schedules.editorPublish': { defaultMessage: 'Scheduled publication' },
+  'schedules.editorWithdraw': { defaultMessage: 'Scheduled unpublication' },
+  'schedules.editorPartial': {
+    defaultMessage: 'More schedules may be available. Open the calendar to see all definitions.',
+  },
+  'schedules.delete': { defaultMessage: 'Delete schedule' },
+  'schedules.deleteHint': {
+    defaultMessage:
+      'Remove this cancelled definition from the calendar and definitions list. Execution and audit history will be kept.',
+  },
+  'schedules.reactivate': { defaultMessage: 'Reactivate schedule' },
+  'schedules.reactivateOnceHint': {
+    defaultMessage: 'Choose a future date to run this action again using its saved configuration.',
+  },
+  'schedules.reactivateCronHint': {
+    defaultMessage:
+      'Resume from the next future occurrence in the original timezone. Dates missed while cancelled will not be replayed.',
+  },
+  'schedules.reactivateLinkedHint': {
+    defaultMessage:
+      'To schedule this linked publication window again, create a new window from the content editor.',
+  },
+  'filters.apply': { defaultMessage: 'Apply filters' },
+  'events.title': { defaultMessage: 'Events' },
+  'events.description': { defaultMessage: 'Inspect domain events and task executions.' },
+  'events.domain': { defaultMessage: 'Domain events' },
+  'events.executions': { defaultMessage: 'Executions' },
+  'events.view': { defaultMessage: 'Event view' },
+  'events.type': { defaultMessage: 'Event / task type' },
+  'events.occurredAt': { defaultMessage: 'Emitted at' },
+  'events.version': { defaultMessage: 'Version' },
+  'events.actor': { defaultMessage: 'Actor' },
+  'events.correlationId': { defaultMessage: 'Correlation ID' },
+  'events.causationId': { defaultMessage: 'Causing event ID' },
+  'events.deliveries': { defaultMessage: 'Durable subscriber executions' },
+  'events.noExecutions': {
+    defaultMessage:
+      'No task executions found. Transactional subscribers complete when the event commits and do not create separate jobs.',
+  },
+  'events.jobsPermission': {
+    defaultMessage: 'Viewing subscriber executions requires permission to read jobs.',
+  },
+  'events.empty': { defaultMessage: 'No domain events match these filters.' },
+  'events.disabled': {
+    defaultMessage: 'Event history is available when durable events are enabled.',
+  },
+  'events.loadError': { defaultMessage: 'Could not load events or executions.' },
+  'events.rangeError': { defaultMessage: 'The end date must follow the start date.' },
+  'events.firstPage': { defaultMessage: 'First event page' },
+  'events.nextPage': { defaultMessage: 'Next event page' },
+  'schedules.schedule': { defaultMessage: 'Schedule' },
+  'schedules.scheduleBackup': { defaultMessage: 'Schedule backup' },
+  'schedules.backupHint': {
+    defaultMessage:
+      'Back up all content once or on a recurring basis. Requires a persistent worker.',
+  },
+  'schedules.contentHint': {
+    defaultMessage:
+      'Choose when to publish or unpublish this content. Unpublishing moves the whole document or variant to draft. Save your changes first.',
+  },
+  'schedules.optionalWithdrawal': { defaultMessage: 'Unpublish on (optional)' },
+  'schedules.repeat': { defaultMessage: 'Repeat' },
+  'schedules.daily': { defaultMessage: 'Every day' },
+  'schedules.weekly': { defaultMessage: 'Every week' },
+  'schedules.customRecurrence': { defaultMessage: 'Custom (cron)' },
+  'schedules.firstRun': { defaultMessage: 'Start from' },
+  'schedules.localTimezone': {
+    defaultMessage: 'Dates and recurrence use your timezone ({timezone}).',
+    params: { timezone: 'string' },
+  },
+  'schedules.dateError': {
+    defaultMessage: 'Choose a future date. The unpublication date must be after publication.',
+  },
+  'schedules.filters': { defaultMessage: 'Filters' },
+  'schedules.clearFilters': { defaultMessage: 'Clear filters' },
+  'schedules.view': { defaultMessage: 'Schedule view' },
+  'schedules.calendarView': { defaultMessage: 'Calendar' },
+  'schedules.agendaView': { defaultMessage: 'Agenda' },
+  'schedules.definitionsView': { defaultMessage: 'Definitions' },
+  'schedules.emptyDefinitions': { defaultMessage: 'No schedule definitions match these filters.' },
+  'schedules.executorStatus': { defaultMessage: 'Executor status' },
+  'schedules.failureCount': { defaultMessage: '{count} failed', params: { count: 'number' } },
+  'schedules.disabledTitle': { defaultMessage: 'Scheduling is not enabled' },
+  'schedules.title': { defaultMessage: 'Schedules' },
+  'schedules.description': {
+    defaultMessage:
+      'View and manage schedule definitions. Internal event executions are available in Debug → Events.',
+  },
+  'schedules.active': { defaultMessage: 'Active' },
+  'schedules.paused': { defaultMessage: 'Paused' },
+  'schedules.completed': { defaultMessage: 'Completed' },
+  'schedules.cancelled': { defaultMessage: 'Cancelled' },
+  'schedules.pending': { defaultMessage: 'Pending' },
+  'schedules.running': { defaultMessage: 'Running' },
+  'schedules.failed': { defaultMessage: 'Failed' },
+  'schedules.skipped': { defaultMessage: 'Skipped' },
+  'schedules.forecast': { defaultMessage: 'Forecast' },
+  'schedules.publish': { defaultMessage: 'Publish content' },
+  'schedules.withdraw': { defaultMessage: 'Unpublish content' },
+  'schedules.backup': { defaultMessage: 'Create backup' },
+  'schedules.edit': { defaultMessage: 'Edit schedule' },
+  'schedules.create': { defaultMessage: 'Create schedule' },
+  'schedules.action': { defaultMessage: 'Action' },
+  'schedules.contentType': { defaultMessage: 'Content type' },
+  'schedules.documentId': { defaultMessage: 'Document ID' },
+  'schedules.routeKey': { defaultMessage: 'Route key (localized content)' },
+  'schedules.languages': { defaultMessage: 'Language codes (comma separated)' },
+  'schedules.contentTypes': { defaultMessage: 'Content types (comma separated; empty means all)' },
+  'schedules.trigger': { defaultMessage: 'Trigger' },
+  'schedules.once': { defaultMessage: 'Once' },
+  'schedules.recurring': { defaultMessage: 'Cron recurrence' },
+  'schedules.cron': { defaultMessage: 'Cron expression' },
+  'schedules.startAt': { defaultMessage: 'Recurrence start (optional)' },
+  'schedules.endAt': { defaultMessage: 'Recurrence end (optional)' },
+  'schedules.scheduledAt': { defaultMessage: 'Scheduled time' },
+  'schedules.timezone': { defaultMessage: 'IANA timezone' },
+  'schedules.timezoneHint': {
+    defaultMessage:
+      'Dates use your browser timezone ({timezone}). Cron uses the IANA timezone above.',
+    params: { timezone: 'string' },
+  },
+  'schedules.timing': { defaultMessage: 'Execution policy' },
+  'schedules.from': { defaultMessage: 'Run even when late' },
+  'schedules.window': { defaultMessage: 'Skip after execution window' },
+  'schedules.duration': { defaultMessage: 'Execution window (minutes)' },
+  'schedules.overlap': { defaultMessage: 'When another job is running' },
+  'schedules.wait': { defaultMessage: 'Wait' },
+  'schedules.skip': { defaultMessage: 'Skip' },
+  'schedules.publicationWindow': { defaultMessage: 'Schedule a linked withdrawal' },
+  'schedules.withdrawAt': { defaultMessage: 'Withdrawal / publication window end' },
+  'schedules.savedContentHint': {
+    defaultMessage:
+      'Actions use the latest saved content and current permissions and approval. Save changes before scheduling. To retime a linked window, cancel both schedules and create a new pair.',
+  },
+  'schedules.persistentHint': {
+    defaultMessage: 'This task requires a persistent worker. Serverless ticks only prepare it.',
+  },
+  'schedules.saved': { defaultMessage: 'Schedule saved' },
+  'schedules.saveError': {
+    defaultMessage: 'Could not save. Check dates, timezone, cron and resource permissions.',
+  },
+  'schedules.startedAt': { defaultMessage: 'Started' },
+  'schedules.finishedAt': { defaultMessage: 'Finished' },
+  'schedules.delay': { defaultMessage: 'Delay' },
+  'schedules.result': { defaultMessage: 'Result / omission code' },
+  'schedules.seconds': { defaultMessage: '{count} s', params: { count: 'number' } },
+  'schedules.attempts': { defaultMessage: 'Attempts' },
+  'schedules.content': { defaultMessage: 'Open content' },
+  'schedules.job': { defaultMessage: 'Job' },
+  'schedules.audit': { defaultMessage: 'Correlated audit' },
+  'schedules.cancelJob': { defaultMessage: 'Cancel pending job' },
+  'schedules.retry': { defaultMessage: 'Retry failed job' },
+  'schedules.jobActionHint': {
+    defaultMessage:
+      'Only pending work can be cancelled. A retry preserves the job identity and current execution rules.',
+  },
+  'schedules.changed': { defaultMessage: 'Operation completed' },
+  'schedules.actionError': {
+    defaultMessage: 'Could not apply the change. Refresh to check permissions and current state.',
+  },
+  'schedules.cancelSchedule': { defaultMessage: 'Cancel schedule' },
+  'schedules.cancelHint': {
+    defaultMessage:
+      'Pending jobs will be cancelled. Running or completed actions are not undone. For a linked publication window, cancel both schedules.',
+  },
+  'schedules.refresh': { defaultMessage: 'Refresh' },
+  'schedules.scheduleState': { defaultMessage: 'Schedule state' },
+  'schedules.jobState': { defaultMessage: 'Job state' },
+  'schedules.all': { defaultMessage: 'All' },
+  'schedules.disabled': {
+    defaultMessage: 'Scheduling requires eventSystem.enabled and transactional MongoDB.',
+  },
+  'schedules.lastActivation': { defaultMessage: 'Last executor activation' },
+  'schedules.oldestPending': { defaultMessage: 'Oldest overdue work' },
+  'schedules.lastFailure': { defaultMessage: 'Last executor failure' },
+  'schedules.rangeFrom': { defaultMessage: 'From' },
+  'schedules.rangeTo': { defaultMessage: 'To' },
+  'schedules.apply': { defaultMessage: 'Apply filters' },
+  'schedules.rangeError': { defaultMessage: 'Choose an ordered date range of at most 93 days.' },
+  'schedules.previousMonth': { defaultMessage: 'Previous month' },
+  'schedules.nextMonth': { defaultMessage: 'Next month' },
+  'schedules.calendar': { defaultMessage: 'Monthly calendar' },
+  'schedules.agenda': { defaultMessage: 'Timeline / agenda' },
+  'schedules.calendarHint': {
+    defaultMessage:
+      'Calendar and agenda use {timezone}. Details retain the schedule timezone. Dates describe definitions; execution results are in Debug → Events.',
+    params: { timezone: 'string' },
+  },
+  'schedules.loadError': { defaultMessage: 'Could not load schedule definitions.' },
+  'schedules.partial': {
+    defaultMessage:
+      'This view is a bounded page. Use the schedule page controls or narrow the dates and filters to inspect more definitions.',
+  },
+  'schedules.empty': { defaultMessage: 'No scheduled dates in this range.' },
+  'schedules.firstJobs': { defaultMessage: 'First job page' },
+  'schedules.moreJobs': { defaultMessage: 'Next job page' },
+  'schedules.definitions': { defaultMessage: 'Schedule definitions' },
+  'schedules.resource': { defaultMessage: 'Resource' },
+  'schedules.actions': { defaultMessage: 'Actions' },
+  'schedules.details': { defaultMessage: 'Details' },
+  'schedules.pause': { defaultMessage: 'Pause recurrence' },
+  'schedules.resume': { defaultMessage: 'Resume' },
+  'schedules.firstSchedules': { defaultMessage: 'First schedule page' },
+  'schedules.moreSchedules': { defaultMessage: 'Next schedule page' },
+  'schedules.saveConfirmation': { defaultMessage: 'This content has scheduled actions' },
+  'schedules.saveConfirmationHint': {
+    defaultMessage:
+      'Keep the dates to include these saved changes, or cancel pending schedules while saving. Close this dialog to leave content unsaved. Use a separate variant to prepare independent content.',
+  },
+  'schedules.keepAndSave': { defaultMessage: 'Keep dates and save' },
+  'schedules.cancelAndSave': { defaultMessage: 'Cancel schedules and save' },
+  'schedules.scheduleContent': { defaultMessage: 'Schedule content' },
+  'schedules.scheduledContent': { defaultMessage: 'Scheduled actions' },
   'contentEdit.previewWidth': { defaultMessage: '{width} px', params: { width: 'number' } },
   'contentEdit.pageStructure': { defaultMessage: 'Structure' },
   'contentEdit.inspector': { defaultMessage: 'Content inspector' },
@@ -17,20 +235,30 @@ export const managerMessages = {
   'contentEdit.layoutSource': { defaultMessage: 'Layout' },
   'contentEdit.contentSourceAbbreviation': { defaultMessage: 'C' },
   'contentEdit.templateSourceAbbreviation': { defaultMessage: 'T' },
+  'contentEdit.layoutSourceAbbreviation': { defaultMessage: 'L' },
   'contentEdit.moduleTreeLabel': {
     defaultMessage: '{title} {source}',
     params: { title: 'string', source: 'string' },
   },
   'contentEdit.addTemplateModule': { defaultMessage: 'Add shared template module' },
-  'modules.sharedTemplateDescription': { defaultMessage: 'This module will be shared by all pages of this content type.' },
+  'modules.sharedTemplateDescription': {
+    defaultMessage: 'This module will be shared by all pages of this content type.',
+  },
   'contentEdit.emptyStructure': { defaultMessage: 'This page has no modules.' },
   'contentEdit.moveModuleUp': { defaultMessage: 'Move module up' },
   'contentEdit.moveModuleDown': { defaultMessage: 'Move module down' },
   'contentEdit.moveModuleToTemplate': { defaultMessage: 'Move to template' },
   'contentEdit.removeModuleTitle': { defaultMessage: 'Remove module' },
-  'contentEdit.removeModuleDescription': { defaultMessage: 'Remove this module from the page? The change takes effect when you save the page. Referenced shared documents are kept.' },
-  'contentEdit.removeTemplateModuleDescription': { defaultMessage: 'Remove this shared template module? Saving the template affects every page that uses it. Referenced shared documents are kept.' },
+  'contentEdit.removeModuleDescription': {
+    defaultMessage:
+      'Remove this module from the page? The change takes effect when you save the page. Referenced shared documents are kept.',
+  },
+  'contentEdit.removeTemplateModuleDescription': {
+    defaultMessage:
+      'Remove this shared template module? Saving the template affects every page that uses it. Referenced shared documents are kept.',
+  },
   'contentEdit.backToModule': { defaultMessage: 'Back to selected module' },
+  'contentEdit.backToLayout': { defaultMessage: 'Back to layout selection' },
   'contentEdit.sharedLayoutWarning': {
     defaultMessage:
       'Shared document. Saving this module affects every page that uses it. Page Save does not save this document.',
@@ -40,7 +268,6 @@ export const managerMessages = {
     defaultMessage: 'Shared module: pending changes or synchronization',
   },
   'contentEdit.saveSharedModule': { defaultMessage: 'Save shared module' },
-
 
   'settings.redirects.keepQuery': { defaultMessage: 'Keep original query params' },
   'settings.redirects.dropQuery': { defaultMessage: 'Drop query params' },
@@ -83,6 +310,53 @@ export const managerMessages = {
   'sidebar.users': { defaultMessage: 'Users' },
   'sidebar.apiRoutes': { defaultMessage: 'API Routes' },
   'sidebar.debugging': { defaultMessage: 'Debugging' },
+  'memoryProfiler.title': { defaultMessage: 'Memory profiler' },
+  'memoryProfiler.description': {
+    defaultMessage: 'Capture Bun memory over time and retain each session in the database.',
+  },
+  'memoryProfiler.unavailable': {
+    defaultMessage:
+      'Memory profiling is available only when the application runs with @rakun-kit/bun.',
+  },
+  'memoryProfiler.start': { defaultMessage: 'Start profiling' },
+  'memoryProfiler.stop': { defaultMessage: 'Stop profiling' },
+  'memoryProfiler.started': { defaultMessage: 'Memory profiling started.' },
+  'memoryProfiler.stopped': { defaultMessage: 'Memory profiling stopped.' },
+  'memoryProfiler.startError': { defaultMessage: 'Memory profiling could not be started.' },
+  'memoryProfiler.stopError': { defaultMessage: 'Memory profiling could not be stopped.' },
+  'memoryProfiler.loadError': { defaultMessage: 'Memory profiler data could not be loaded.' },
+  'memoryProfiler.delete': { defaultMessage: 'Delete session' },
+  'memoryProfiler.deleteConfirmTitle': { defaultMessage: 'Delete memory profiler session?' },
+  'memoryProfiler.deleteConfirmDescription': {
+    defaultMessage:
+      'This deletes the session and all of its stored samples. This cannot be undone.',
+  },
+  'memoryProfiler.deleted': { defaultMessage: 'Memory profiler session deleted.' },
+  'memoryProfiler.deleteError': { defaultMessage: 'Memory profiler session could not be deleted.' },
+  'memoryProfiler.active': {
+    defaultMessage: 'Recording every {seconds} seconds',
+    params: { seconds: 'number' },
+  },
+  'memoryProfiler.sessionTitle': { defaultMessage: 'Session · {date}', params: { date: 'string' } },
+  'memoryProfiler.history': { defaultMessage: 'Previous sessions' },
+  'memoryProfiler.historyDescription': {
+    defaultMessage: 'Open a saved session or delete it with all of its samples.',
+  },
+  'memoryProfiler.empty': { defaultMessage: 'There are no memory profiler sessions yet.' },
+  'memoryProfiler.samples': { defaultMessage: '{count} samples', params: { count: 'number' } },
+  'memoryProfiler.sampleCount': { defaultMessage: 'Samples' },
+  'memoryProfiler.status.running': { defaultMessage: 'Running' },
+  'memoryProfiler.status.stopped': { defaultMessage: 'Stopped' },
+  'memoryProfiler.status.interrupted': { defaultMessage: 'Interrupted' },
+  'memoryProfiler.rss': { defaultMessage: 'Total RSS' },
+  'memoryProfiler.jsHeap': { defaultMessage: 'JavaScript heap' },
+  'memoryProfiler.other': { defaultMessage: 'RSS outside live JS' },
+  'memoryProfiler.collaboration': { defaultMessage: 'Collaboration' },
+  'memoryProfiler.cache': { defaultMessage: 'Framework cache' },
+  'memoryProfiler.live': { defaultMessage: 'Live connections' },
+  'memoryProfiler.chart': { defaultMessage: 'RSS evolution' },
+  'memoryProfiler.chartDescription': { defaultMessage: 'Each point is one stored memory sample.' },
+  'memoryProfiler.noSamples': { defaultMessage: 'This session has no samples yet.' },
   'sidebar.settings': { defaultMessage: 'Settings' },
   'sidebar.visitSite': { defaultMessage: 'Visit site' },
   'sidebar.help': { defaultMessage: 'Help' },
@@ -694,6 +968,25 @@ export const managerMessages = {
   'dataTable.resizeColumn': { defaultMessage: 'Resize column' },
 
   'visibility.draft': { defaultMessage: 'Draft' },
+  'contentEdit.publication': { defaultMessage: 'Publication' },
+  'contentEdit.publicationHint': {
+    defaultMessage:
+      'This is the live server status. These actions use saved content and keep your unsaved edits.',
+  },
+  'contentEdit.publishSaved': { defaultMessage: 'Publish saved content only' },
+  'contentEdit.saveAndPublish': { defaultMessage: 'Save and publish' },
+  'contentEdit.unpublish': { defaultMessage: 'Unpublish' },
+  'contentEdit.unpublishHint': {
+    defaultMessage:
+      'Remove this content from its public routes in all languages? Unsaved edits and scheduled actions are kept.',
+  },
+  'contentEdit.hideContent': { defaultMessage: 'Hide content' },
+  'contentEdit.hiddenHint': {
+    defaultMessage:
+      'Hidden content remains accessible by its URL. Unpublish to remove public access.',
+  },
+  'contentEdit.publicationUpdated': { defaultMessage: 'Publication updated' },
+  'contentEdit.couldNotUpdatePublication': { defaultMessage: 'Could not update publication' },
   'visibility.hidden': { defaultMessage: 'Hidden' },
   'visibility.published': { defaultMessage: 'Published' },
   'visibility.trash': { defaultMessage: 'Trash' },
@@ -957,6 +1250,9 @@ export const managerMessages = {
   'contentEdit.openLargePreview': { defaultMessage: 'Open large preview' },
   'contentEdit.closeLargePreview': { defaultMessage: 'Close large preview' },
   'contentEdit.loadingPreview': { defaultMessage: 'Loading preview' },
+  'contentEdit.previewWaitingForFields': {
+    defaultMessage: 'Complete the fields to update the preview.',
+  },
   'contentEdit.previewCouldNotLoad': {
     defaultMessage: 'Preview could not be loaded',
   },
@@ -1185,6 +1481,27 @@ export const managerMessages = {
   'linkPicker.placeholder': {
     defaultMessage: 'Paste a URL or choose a destination',
   },
+  'titleField.characterCount': {
+    defaultMessage: '{count} characters',
+    params: { count: 'number' },
+  },
+  'titleField.minimumLength': {
+    defaultMessage: 'Min. {count}',
+    params: { count: 'number' },
+  },
+  'titleField.maximumLength': {
+    defaultMessage: 'Max. {count}',
+    params: { count: 'number' },
+  },
+  'titleField.tooShort': {
+    defaultMessage: 'Enter at least {count} characters.',
+    params: { count: 'number' },
+  },
+  'titleField.tooLong': {
+    defaultMessage: 'Enter at most {count} characters.',
+    params: { count: 'number' },
+  },
+  'titleField.headingLevel': { defaultMessage: 'Heading level' },
   'linkPicker.title': { defaultMessage: 'Title' },
   'linkPicker.titlePlaceholder': { defaultMessage: 'Link title' },
   'linkPicker.destination': { defaultMessage: 'Destination' },

@@ -24,8 +24,10 @@ import { cn } from '@/lib/utils'
 
 export const EditTabPanels = ({
   moduleNavigationInset = false,
+  standaloneInfo = false,
 }: {
   moduleNavigationInset?: boolean
+  standaloneInfo?: boolean
 }) => {
   const t = useTranslations()
   const {
@@ -42,6 +44,16 @@ export const EditTabPanels = ({
     sections,
     template,
   } = useEditPageContext()
+  const infoFields = sections.hasNonIterables ? (
+    <ContentTypeEdit
+      key={`info:${form.formRevision}`}
+      defaultData={form.draft.current}
+      ref={form.nonIterablesRef}
+      contentType={sections.nonIterables}
+      id={contentTypeName}
+      collaborative
+    />
+  ) : null
 
   return (
     <div className="h-full min-h-0">
@@ -139,7 +151,9 @@ export const EditTabPanels = ({
               </VisualModuleScope>
             </TabsContent>
           ) : null}
-          {sections.hasNonIterables ? (
+          {standaloneInfo ? (
+            <div data-tour="content-edit-fields">{infoFields}</div>
+          ) : sections.hasNonIterables ? (
             <TabsContent
               value="info"
               forceMount
@@ -147,14 +161,7 @@ export const EditTabPanels = ({
               className="w-full h-full"
               data-tour="content-edit-fields"
             >
-              <ContentTypeEdit
-                key={`info:${form.formRevision}`}
-                defaultData={form.draft.current}
-                ref={form.nonIterablesRef}
-                contentType={sections.nonIterables}
-                id={contentTypeName}
-                collaborative
-              />
+              {infoFields}
             </TabsContent>
           ) : null}
           {routeLayout.routeLayoutModules.map((layoutModule) => (

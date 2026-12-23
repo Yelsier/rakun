@@ -8,6 +8,7 @@
     "ignoreDeprecations": "6.0",
     "paths": {
       "@/*": ["./src/*"],
+      "@rakun-kit/react/preview": ["../react/dist/esm/preview.d.ts"],
       "@rakun-kit/core": ["../core/dist/esm/index.d.ts"],
       "@rakun-kit/core/contracts": ["../core/dist/esm/contracts.d.ts"],
       "@rakun-kit/core/client": ["../core/dist/esm/client.d.ts"],

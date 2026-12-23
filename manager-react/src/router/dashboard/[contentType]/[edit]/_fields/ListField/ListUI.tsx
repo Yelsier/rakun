@@ -3,7 +3,6 @@
 import { getScrollBehavior } from '@/lib/motion'
 
 import {
-  Box,
   ChevronsUpDown,
   Eye,
   GripVertical,
@@ -88,6 +87,7 @@ import {
 } from '../../_context/VisualEditorContext'
 import type { VisualModuleItem, VisualModuleGroup } from '../../_context/visual-editor-store'
 import { SelectedSharedModuleEditor } from '../../_components/SharedLayoutEditor'
+import { VisualModuleLink } from '../../_components/VisualModuleLink'
 
 const EMPTY_TEMPLATE_MODULES: ListFieldValueItem<FieldValue>[] = []
 
@@ -234,8 +234,16 @@ const AddListButtons = React.memo(
           const label = t(getIteratorModuleDisplay(field).title)
 
           return (
-            <Button onClick={() => onAdd(field.name)} variant="outline" key={field.name}>
-              <Plus /> {label}
+            <Button
+              onClick={() => onAdd(field.name)}
+              key={field.name}
+              variant="outline"
+              className="max-w-full text-primary hover:bg-muted hover:text-primary dark:hover:bg-muted"
+            >
+              <Plus />{' '}
+              <span className="truncate">
+                {t('common.add')} {label}
+              </span>
             </Button>
           )
         })}
@@ -814,6 +822,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
         id: `${id}.${item.uid}`,
         uid: item.uid,
         fieldName: item.name,
+        typeTitle: t(getIteratorModuleDisplay(config).title),
         title: resolveModuleItemTitle({
           typeTitle: t(getIteratorModuleDisplay(config).title),
           distinguishingLabel: getModuleDistinguishingLabel(
@@ -823,6 +832,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
           ),
         }),
         moduleId: getModuleId(item),
+        shared: isRelationExistingValue(item.value),
         templateAlias: isLocked(item),
         templateKey: isLocked(item)
           ? item.uid.slice('template:'.length)
@@ -834,6 +844,13 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
     ]
   })
   const visualSignature = JSON.stringify(visualItems)
+  const addLabel = visualScope.parentId
+    ? `${t('common.add')} ${
+        props.fields[0] && (props.config.ui !== 'Iterator' || props.fields.length === 1)
+          ? t(getIteratorModuleDisplay(props.fields[0]).title)
+          : t('common.item')
+      }`
+    : t('modules.addModule')
   const visualHandlers = useRef({
     handleSort,
     listItems,
@@ -860,6 +877,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
       id,
       source: visualScope.source,
       parentId: visualScope.parentId,
+      addLabel,
       items: JSON.parse(visualSignature) as VisualModuleItem[],
       fieldNames: props.fields.map((field) => field.name),
       fields: props.fields,
@@ -903,7 +921,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
         if (next.length === current.listItems.length) current.handleSort(next)
       },
     })
-  }, [visualRegistry, id, visualScope.source, visualScope.parentId, visualSignature])
+  }, [visualRegistry, id, visualScope.source, visualScope.parentId, visualSignature, addLabel])
   useEffect(() => () => visualRegistry?.unregister(id), [visualRegistry, id])
 
   return (
@@ -917,6 +935,13 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
       >
         {props.config.ui !== 'Iterator' ? (
           <AddListButtons fields={props.fields} onAdd={handleAddItem} />
+        ) : null}
+        {visualRegistry && visualScope.parentId ? (
+          <div className="mt-3 grid gap-2">
+            {visualItems.map((item) => (
+              <VisualModuleLink key={item.id} item={item} />
+            ))}
+          </div>
         ) : null}
         {listItems.length > 0 && (
           <SortableContent className="max-h-full">
@@ -942,7 +967,6 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                   : false
                 const moduleId = getModuleId(item)
                 const moduleDisplay = getIteratorModuleDisplay(fieldConfig)
-                const ModuleIcon = moduleDisplay.icon ?? Box
                 const typeTitle = t(moduleDisplay.title)
                 const liveValue =
                   (refs.current[item.uid]?.getState() as FieldValue | undefined) ?? item.value
@@ -1068,12 +1092,6 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                                         <GripVertical className="h-4 w-4" />
                                       </Button>
                                     </SortableItemHandle>
-                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`} slot="icon">
-                                      <ModuleIcon
-                                        aria-hidden
-                                        className="size-4 shrink-0 text-muted-foreground"
-                                      />
-                                    </VisualModuleHeaderSlot>
                                     <div className="min-w-0 flex-1">
                                       <span
                                         className="block truncate"
@@ -1100,7 +1118,7 @@ const ListUI: React.FC<ListPropsRef> = ({ id, ref, ...props }) => {
                                         </div>
                                       </Button>
                                     ) : null}
-                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`} slot="actions">
+                                    <VisualModuleHeaderSlot id={`${id}.${item.uid}`}>
                                       <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                           <Button

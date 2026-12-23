@@ -1,3 +1,11 @@
+import { listDomainEventsHandler } from "../routes/manager/events";
+import {
+  listSchedulesHandler,
+  saveScheduleHandler,
+  changeScheduleHandler,
+  listJobsHandler,
+  changeJobHandler,
+} from "../routes/manager/schedules";
 import type { RakunOperationImplementationMap } from "./types";
 import { mergeOperationContracts } from "./types";
 import { traceOperationMap } from "./tracing";
@@ -60,6 +68,14 @@ import { uiLocalesHandler } from "../routes/manager/uiLocales";
 import { listMigrationsHandler } from "../routes/manager/migrations/list";
 import { listEventLogsHandler } from "../routes/manager/logs/list";
 import { cleanupEventLogsHandler } from "../routes/manager/logs/cleanup";
+import {
+  deleteMemoryProfilerSessionHandler,
+  getMemoryProfilerSessionHandler,
+  listMemoryProfilerSessionsHandler,
+  memoryProfilerStatusHandler,
+  startMemoryProfilerHandler,
+  stopMemoryProfilerHandler,
+} from "../routes/manager/memoryProfiler";
 import { permissionsHandler } from "../routes/manager/permissions";
 import { regenerateRoutesHandler } from "../routes/manager/regenerateRoutes";
 import { previewSlugRedirectsHandler } from "../routes/manager/previewSlugRedirects";
@@ -295,11 +311,35 @@ export const createManagerOperationDefinitions = () => {
     "manager.permissions": {
       resolve: permissionsHandler,
     },
+    "manager.schedules.list": { resolve: listSchedulesHandler },
+    "manager.events.list": { resolve: listDomainEventsHandler },
+    "manager.schedules.save": { resolve: saveScheduleHandler },
+    "manager.schedules.change": { resolve: changeScheduleHandler },
+    "manager.jobs.list": { resolve: listJobsHandler },
+    "manager.jobs.change": { resolve: changeJobHandler },
     "manager.logs.list": {
       resolve: listEventLogsHandler,
     },
     "manager.logs.cleanup": {
       resolve: cleanupEventLogsHandler,
+    },
+    "manager.memoryProfiler.status": {
+      resolve: memoryProfilerStatusHandler,
+    },
+    "manager.memoryProfiler.list": {
+      resolve: listMemoryProfilerSessionsHandler,
+    },
+    "manager.memoryProfiler.get": {
+      resolve: getMemoryProfilerSessionHandler,
+    },
+    "manager.memoryProfiler.start": {
+      resolve: startMemoryProfilerHandler,
+    },
+    "manager.memoryProfiler.stop": {
+      resolve: stopMemoryProfilerHandler,
+    },
+    "manager.memoryProfiler.delete": {
+      resolve: deleteMemoryProfilerSessionHandler,
     },
     "manager.backups.list": {
       resolve: listBackupsHandler,

@@ -10,7 +10,7 @@ import {
   getContentPermission,
   hasPermissions,
 } from '../../lib/Permissions'
-import { getMongoService } from '../../orm'
+import { getCommandDatabase as getMongoService } from '../../commands/context'
 import type {
   ReviewCandidate,
   ReviewRecord,

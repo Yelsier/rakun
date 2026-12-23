@@ -1,5 +1,5 @@
 import type { MediaAccess, PresignedPut, StorageAdapter } from "./adapters";
-import { getPlatform } from '../platform'
+import { getPlatform } from "../platform";
 
 type MediaErrorTag =
   | "MediaError"
@@ -101,6 +101,10 @@ export interface MediaService {
   prepareUpload: (input: PrepareUploadInput) => Promise<PrepareUploadOutput>;
   finalizeUpload: (input: FinalizeUploadInput) => Promise<FinalizeUploadOutput>;
   getMediaUrl: (input: GetMediaUrlInput) => Promise<GetMediaUrlOutput>;
+  readMedia: (input: {
+    key: string;
+    access?: MediaAccess;
+  }) => Promise<Uint8Array>;
 }
 
 export type CreateMediaServiceInput = {
@@ -162,6 +166,61 @@ export function createMediaServiceFromAdapter(
 
   return {
     rawAdapter: input.adapter,
+
+    async readMedia(readInput) {
+      if (!readInput.key?.trim()) {
+        throw new MediaErrorInvalidData("key is required");
+      }
+      const object = {
+        key: readInput.key,
+        access: readInput.access ?? defaultAccess,
+      };
+      try {
+        if (input.adapter.readObject) {
+          return await input.adapter.readObject(object);
+        }
+        // Compatibility for storage adapters predating trusted server reads.
+        // Sign the storage origin instead of fetching a browser-facing URL.
+        const signed = await input.adapter.createPresignedGet({
+          ...object,
+          expiresInSeconds: Math.min(
+            defaultGetExpiresInSeconds,
+            MAX_GET_EXPIRES_IN_SECONDS,
+          ),
+        });
+        if (!/^https?:\/\//i.test(signed.url)) {
+          throw new MediaErrorInvalidData(
+            "Storage adapters with relative URLs must implement readObject",
+          );
+        }
+        const response = await fetch(signed.url);
+        if (!response.ok) {
+          await response.body?.cancel();
+          if (response.status === 404)
+            throw new MediaErrorNotFound("Media object not found");
+          throw new MediaErrorUnknown("Failed to read media object");
+        }
+        return new Uint8Array(await response.arrayBuffer());
+      } catch (error) {
+        if (error instanceof MediaError) throw error;
+        const failure = error as {
+          code?: string;
+          name?: string;
+          status?: number;
+          $metadata?: { httpStatusCode?: number };
+        } | null;
+        if (
+          failure?.code === "ENOENT" ||
+          failure?.name === "NotFound" ||
+          failure?.name === "NoSuchKey" ||
+          failure?.status === 404 ||
+          failure?.$metadata?.httpStatusCode === 404
+        ) {
+          throw new MediaErrorNotFound("Media object not found", error);
+        }
+        throw new MediaErrorUnknown("Failed to read media object", error);
+      }
+    },
 
     async prepareUpload(prepareInput) {
       ensureValidInput(prepareInput);

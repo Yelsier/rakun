@@ -8,6 +8,7 @@ import {
 } from '../Registry'
 import { ITERATOR_FIELD_NAME, SEO_FIELD_NAME, TEMPLATE_FIELD_NAME } from '../systemFields'
 import { Fields, f } from './index'
+import { getListField } from '../utils/getListField'
 import type { DataInput } from '../types'
 
 const TypeRegressionCT = new ContentType({
@@ -36,6 +37,45 @@ const _nestedSlugIsRejected: TypeRegressionInput['slug'] = {
 describe('field type inference', () => {
   it('exports f as the concise Fields alias', () => {
     expect(f).toBe(Fields)
+  })
+
+  it('marks a single image as the record thumbnail without changing its value', () => {
+    const base = f.file().type('Image')
+    const field = base.optional().thumbnail().optimize().translatable()
+    expect(base.meta.isThumbnail).toBeUndefined()
+    expect(field.meta.isThumbnail).toBe(true)
+    expect(field.state.required).toBe(false)
+    expect(field.state.translatable).toBe(true)
+    expect(f.file().type('Image').thumbnail().optional().meta.isThumbnail).toBe(true)
+    const reference = { type: 'existing', contentType: 'Media', _id: '507f1f77bcf86cd799439011' }
+    expect(base.thumbnail().getInputSchema().parse(reference)).toEqual(reference)
+    expect(() => base.thumbnail().multiple()).toThrow('single Image')
+    expect(() => base.thumbnail().type('Video')).toThrow('single Image')
+  })
+
+  it('encodes the first manager-visible thumbnail for relations and content references', () => {
+    const Target = new ContentType({
+      name: 'ThumbnailTarget',
+      fields: {
+        hidden: f.file().type('Image').thumbnail().apiOnly(),
+        image: f.file().type('Image').thumbnail().optional(),
+        other: f.file().type('Image').thumbnail(),
+      },
+    })
+    registerContentType(Target)
+    const Parent = new ContentType({
+      name: 'ThumbnailParent',
+      fields: {
+        relation: f.relation(Target, 'existing'),
+        reference: f.contentReference(Target.name),
+      },
+    })
+    const encoded = encodeContentTypeForManager(Parent)
+    expect(encodeContentTypeForManager(Target).thumbnailField).toBe('image')
+    expect(encoded.fields.relation.contentType).toHaveProperty('thumbnailField', 'image')
+    expect(encoded.fields.reference.contentType).toHaveProperty('thumbnailField', 'image')
+    expect(encodeContentTypeForManager(Target).fields.image.isThumbnail).toBe(true)
+    expect(encodeContentTypeForManager(Parent).thumbnailField).toBeUndefined()
   })
 
   it('makes fields required by default and supports explicit optional fields', () => {
@@ -68,6 +108,100 @@ describe('field type inference', () => {
         slug: _singleWrappedSlug,
       }).slug
     ).toEqual(_singleWrappedSlug)
+  })
+
+  it('validates title text and the six heading levels, including legacy text', () => {
+    const field = f.title('h1')
+    const value = { text: 'Example', headingLevel: 'h3' }
+    expect(field.getInputSchema().parse(value)).toEqual(value)
+    expect(field.getSchema().parse('Previous title')).toEqual({
+      text: 'Previous title',
+      headingLevel: 'h1',
+    })
+    expect(field.getOutputSchema().parse('Previous title')).toEqual({
+      text: 'Previous title',
+      headingLevel: 'h1',
+    })
+    expect(field.getInputSchema().safeParse({ text: 'Example', headingLevel: 'h7' }).success).toBe(
+      false
+    )
+    expect(field.getInputSchema().safeParse({ text: ' ', headingLevel: 'h2' }).success).toBe(false)
+    expect(f.title().optional().getInputSchema().parse(null)).toBeNull()
+    const contentType = new ContentType({
+      name: 'TitleRegression',
+      fields: { title: field.translatable() },
+    })
+    expect(encodeContentTypeForManager(contentType).fields.title.config).toMatchObject({
+      type: 'Title',
+      ui: 'Title',
+      defaultLevel: 'h1',
+    })
+    expect(
+      contentType
+        .getInputSchema()
+        .parse({ _type: contentType.name, title: { _tag: 'Translatable', en: value } }).title
+    ).toEqual({ _tag: 'Translatable', en: value })
+    expect(
+      getListField({ _id: 'id', title: { _tag: 'Translatable', en: value } }, ['title'])
+    ).toEqual({ _tag: 'Translatable', en: 'Example' })
+  })
+
+  it('enforces title text limits on input, persistence and output, including legacy values', () => {
+    const title = f.title('h1').min(3).max(5)
+    for (const schema of [title.getInputSchema(), title.getSchema(), title.getOutputSchema()]) {
+      for (const text of ['abc', 'abcde']) {
+        expect(schema.parse({ text: `  ${text}  `, headingLevel: 'h4' })).toEqual({
+          text,
+          headingLevel: 'h4',
+        })
+        expect(schema.parse(text)).toEqual({ text, headingLevel: 'h1' })
+      }
+      for (const text of ['ab', 'abcdef', '    ']) {
+        expect(schema.safeParse({ text, headingLevel: 'h2' }).success).toBe(false)
+        expect(schema.safeParse(text).success).toBe(false)
+      }
+    }
+    expect(
+      f.title().max(5).getInputSchema().safeParse({ text: 'a', headingLevel: 'h2' }).success
+    ).toBe(true)
+    expect(
+      f.title().min(3).getInputSchema().safeParse({ text: 'a long title', headingLevel: 'h2' })
+        .success
+    ).toBe(true)
+    expect(
+      f.title().getInputSchema().safeParse({ text: 'a long title', headingLevel: 'h2' }).success
+    ).toBe(true)
+    expect(title.getConfig()).toMatchObject({ minLength: 3, maxLength: 5 })
+  })
+
+  it('preserves title limits and field modifiers regardless of chaining order', () => {
+    const title = f.title('h3').min(3).optional().max(5).translatable().help('titleHelp')
+    const Content = new ContentType({ name: 'LimitedTitle', fields: { title } })
+    expect(encodeContentTypeForManager(Content).fields.title).toMatchObject({
+      config: { defaultLevel: 'h3', minLength: 3, maxLength: 5 },
+      isRequired: false,
+      isTranslatable: true,
+      help: 'titleHelp',
+    })
+    expect(title.getInputSchema().parse(null)).toBeNull()
+    expect(
+      title
+        .getInputSchema()
+        .parse({ _tag: 'Translatable', en: { text: 'Valid', headingLevel: 'h1' } })
+    ).toEqual({ _tag: 'Translatable', en: { text: 'Valid', headingLevel: 'h1' } })
+    expect(
+      title
+        .getInputSchema()
+        .safeParse({
+          _tag: 'Translatable',
+          en: { text: 'Valid', headingLevel: 'h1' },
+          es: { text: 'Too long', headingLevel: 'h4' },
+        }).success
+    ).toBe(false)
+    expect(f.title().max(10).min(2).max(5).getConfig()).toMatchObject({
+      minLength: 2,
+      maxLength: 5,
+    })
   })
 
   it('accepts direct URLs and internal route references in link fields', () => {
@@ -165,6 +299,57 @@ describe('field type inference', () => {
     expect(dateTime.getSchema().safeParse(serializedDateTime).success).toBe(false)
     expect(date.getInputSchema().safeParse('2026-08-06').success).toBe(false)
     expect(time.getInputSchema().safeParse('not-a-time').success).toBe(false)
+  })
+
+  it('preserves segmented select presentation, values and modifiers in either chaining order', () => {
+    const Segmented = new ContentType({
+      name: 'SegmentedSelect',
+      fields: {
+        tone: f.select(['sage', 'sand']).optional().segmented().translatable(),
+        tags: f.select(['one', 'two', 'three']).segmented().multiple().min(1).max(2),
+        reverse: f.select(['one', 'two']).multiple().max(1).segmented().optional(),
+        dropdown: f.select(['one', 'two']),
+      },
+    })
+    const encoded = encodeContentTypeForManager(Segmented)
+    expect(encoded.fields.tone).toMatchObject({
+      segmented: true,
+      isRequired: false,
+      isTranslatable: true,
+      config: { ui: 'Select', segmented: true },
+    })
+    expect(encoded.fields.tags).toMatchObject({
+      segmented: true,
+      isMultiple: true,
+      minItems: 1,
+      maxItems: 2,
+      config: { ui: 'MultiSelect' },
+    })
+    expect(encoded.fields.reverse).toMatchObject({
+      segmented: true,
+      isMultiple: true,
+      isRequired: false,
+      maxItems: 1,
+    })
+    expect(encoded.fields.dropdown.config.segmented).toBeUndefined()
+
+    const single: DataInput<typeof Segmented>['tone'] = { _tag: 'Translatable', en: 'sage' }
+    const multiple: DataInput<typeof Segmented>['tags'] = ['one', 'two']
+    expect(Segmented.fields.tone.getInputSchema().parse(single)).toEqual(single)
+    expect(
+      Segmented.fields.tone.getInputSchema().safeParse({ _tag: 'Translatable', en: 'other' })
+        .success
+    ).toBe(false)
+    for (const schema of [
+      Segmented.fields.tags.getInputSchema(),
+      Segmented.fields.tags.getSchema(),
+      Segmented.fields.tags.getOutputSchema(),
+    ]) {
+      expect(schema.parse(multiple)).toEqual(multiple)
+      expect(schema.safeParse([]).success).toBe(false)
+      expect(schema.safeParse(['one', 'two', 'three']).success).toBe(false)
+      expect(schema.safeParse(['other']).success).toBe(false)
+    }
   })
 
   it('limits arrays and multiple fields by item count', () => {
@@ -631,7 +816,6 @@ describe('field type inference', () => {
         title: 'Hero section',
         description: 'Large intro block with heading, copy, and CTA.',
         category: 'Marketing',
-        icon: 'PanelTop',
         preview: '/images/modules/hero.webp',
         keywords: ['banner', 'cover'],
       },
@@ -650,7 +834,6 @@ describe('field type inference', () => {
       title: 'Hero section',
       description: 'Large intro block with heading, copy, and CTA.',
       category: 'Marketing',
-      icon: 'PanelTop',
       preview: '/images/modules/hero.webp',
       keywords: ['banner', 'cover'],
     })

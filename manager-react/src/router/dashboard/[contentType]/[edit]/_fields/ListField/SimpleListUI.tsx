@@ -1,33 +1,21 @@
 'use client'
 
-import { CheckIcon, GripVertical, Plus, Trash } from 'lucide-react'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CheckIcon } from 'lucide-react'
+import React, { useMemo, useState } from 'react'
 import type { EncodedSimpleListField } from '@rakun-kit/core/client'
 import type { EncodedRelationField } from '@rakun-kit/core/client'
 import type { TranslatableValue } from '@rakun-kit/core/types'
 import { toast } from 'sonner'
 
-import { fieldsMap, type FieldRef } from '../../ContentTypeEdit'
-import { FieldValue, useFieldValues } from '../shared'
+import type { FieldRef } from '../../ContentTypeEdit'
+import { type FieldValue, useFieldValues } from '../shared'
 import { FieldWrapper } from '../shared/FieldWrapper'
 import { ItemLimitStatus } from '../shared/ItemLimitStatus'
-import {
-  snapshotSimpleListOrder,
-  snapshotSimpleListValues,
-  type SimpleListItem,
-} from './simpleListItems'
+import GenericSimpleListUI from './GenericSimpleListUI'
 import { useTranslations } from '@/i18n'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-} from '@/components/ui/sortable'
-import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
-import { useManagerQuery } from '@/client/react'
+import { ContentOptionLabel } from '@/components/content-option-label'
+import { useContentOptions } from '@/hooks/use-content-options'
 import { useEditErrorStore } from '@/hooks/app-store'
 import {
   Tags,
@@ -41,7 +29,7 @@ import {
   TagsValue,
 } from '@/components/ui/shadcn-io/tags'
 
-type SimpleListProps = EncodedSimpleListField & {
+export type SimpleListProps = EncodedSimpleListField & {
   id: string
   defaultData?: FieldValue
   dynamicFallbackPlaceholder?: string
@@ -123,9 +111,7 @@ const mapPrimitiveDefaultDataToStrings = (
 const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) => {
   const t = useTranslations()
   const relationField = props.field as EncodedRelationField
-  const { getTranslation } = useLanguage()
   const { removeRelatedErrors } = useEditErrorStore()
-  const labelField = relationField.contentType.listFields?.[0] || '_id'
 
   const defaultIds = useMemo(
     () => mapDefaultDataToIds(props.defaultData, props.isTranslatable),
@@ -153,34 +139,8 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
       },
     })
 
-  const { data } = useManagerQuery({
-    name: 'manager.list',
-    input: {
-      contentType: relationField.contentType.name,
-      query: {
-        options: {
-          limit: 'all',
-          fields: [labelField],
-        },
-      },
-    },
-  })
-
-  const queryData = data as
-    | { items?: Array<Record<string, unknown> & { _id: string }> }
-    | undefined
-  const options = useMemo(() => {
-    const items = (queryData?.items ?? []) as Array<Record<string, unknown> & { _id: string }>
-    return items.map((item) => ({
-      value: item._id,
-      label: String(getTranslation(item[labelField]) || item._id),
-    }))
-  }, [queryData?.items, getTranslation, labelField])
-
-  const labelsById = useMemo(
-    () => new Map(options.map((option) => [option.value, option.label])),
-    [options],
-  )
+  const { options, hasThumbnail } = useContentOptions(relationField.contentType)
+  const optionsById = new Map(options.map((option) => [option.value, option]))
 
   const mapIdsToExistingRelations = (ids: string[]) =>
     ids.map(
@@ -256,7 +216,12 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
           <TagsTrigger>
             {value.map((selectedId) => (
               <TagsValue key={selectedId} onRemove={() => handleRemove(selectedId)}>
-                {labelsById.get(selectedId) || selectedId}
+                <ContentOptionLabel
+                  option={optionsById.get(selectedId)}
+                  label={selectedId}
+                  hasThumbnail={hasThumbnail}
+                  compact
+                />
               </TagsValue>
             ))}
           </TagsTrigger>
@@ -279,9 +244,10 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
                     }
                     key={option.value}
                     value={option.value}
+                    keywords={[option.label]}
                     onSelect={handleToggle}
                   >
-                    {option.label}
+                    <ContentOptionLabel option={option} />
                     {value.includes(option.value) ? (
                       <CheckIcon className='text-muted-foreground' size={14} />
                     ) : null}
@@ -478,201 +444,6 @@ const PrimitiveSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props })
           maxItems={props.maxItems}
         />
       </div>
-    </FieldWrapper>
-  )
-}
-
-const GenericSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) => {
-  const t = useTranslations()
-  const refs = useRef<Record<string, FieldRef | null>>({})
-  const valueRef = useRef<SimpleListItem<FieldValue>[]>([])
-  const { language } = useLanguage()
-
-  const { value, errors, onValueChange, getValue, getState } = useFieldValues<
-    SimpleListItem<FieldValue>[]
-  >({
-    id,
-    isRequired: props.isRequired,
-    isTranslatable: props.isTranslatable,
-    defaultData: Array.isArray(props.defaultData)
-      ? props.defaultData.map((item) => ({
-          uid: crypto.randomUUID(),
-          value: item as FieldValue,
-        }))
-      : undefined,
-    defaultValue: [],
-    validateValue: (value) => {
-      if (props.minItems !== undefined && value.length < props.minItems) {
-        return t('contentEdit.minimumItemsError', { count: props.minItems })
-      }
-      if (props.maxItems !== undefined && value.length > props.maxItems) {
-        return t('contentEdit.maximumItemsError', { count: props.maxItems })
-      }
-      const values = value.map((item) => refs.current[item.uid]?.getValue())
-      if (values.some((v) => typeof v === 'object' && v && '_error' in v)) {
-        return 'Please fix the errors above'
-      }
-      return null
-    },
-  })
-
-  useEffect(() => {
-    valueRef.current = value
-  }, [value])
-
-  const getValueWithNested = () => {
-    const values = getValue()
-    if (!values || (typeof values === 'object' && '_error' in values)) {
-      return values
-    }
-
-    return (values as SimpleListItem<FieldValue>[])
-      .map((item) => refs.current[item.uid]?.getValue())
-      .filter((v) => v !== undefined && v !== null && v !== '')
-  }
-
-  const getStateWithNested = () => {
-    const states = getState()
-    if (!states) return states
-    return snapshotSimpleListValues(states as SimpleListItem<FieldValue>[], (uid) =>
-      refs.current[uid]?.getState() as FieldValue | undefined,
-    )
-  }
-
-  const handleDelete = useCallback(
-    (uid: string) => {
-      onValueChange(
-        value
-          .filter((item) => item.uid !== uid)
-          .map((item) => ({
-            uid: item.uid,
-            value: refs.current[item.uid]?.getState() as FieldValue,
-          })),
-      )
-      delete refs.current[uid]
-    },
-    [onValueChange, value],
-  )
-
-  const handleAddItem = useCallback(() => {
-    const currentValue = valueRef.current
-    onValueChange([
-      ...(currentValue?.map((item) => ({
-        uid: item.uid,
-        value: refs.current[item.uid]?.getState() as FieldValue,
-      })) || []),
-      {
-        uid: crypto.randomUUID(),
-        value: undefined,
-      },
-    ])
-  }, [onValueChange])
-
-  const handleSort = useCallback(
-    (items: SimpleListItem<FieldValue>[]) => {
-      const reordered = snapshotSimpleListOrder(items, (uid) =>
-        refs.current[uid]?.getState() as FieldValue | undefined,
-      )
-      valueRef.current = reordered
-      onValueChange(reordered)
-    },
-    [onValueChange],
-  )
-
-  useEffect(() => {
-    const currentValue = valueRef.current
-    onValueChange(
-      currentValue?.map((item) => ({
-        uid: item.uid,
-        value: refs.current[item.uid]?.getState() as FieldValue,
-      })),
-    )
-    // Keep in sync only when changing language, matching ListUI behavior.
-  }, [language.code])
-
-  const FieldComponent = fieldsMap[props.field.config.type]
-  const relationName =
-    props.field.config.ui === 'ContentType'
-      ? (props.field as EncodedRelationField).contentType.name
-      : 'Item'
-
-  return (
-    <FieldWrapper
-      id={id}
-      errors={errors}
-      getValue={getValueWithNested}
-      getState={getStateWithNested}
-      ref={ref}
-    >
-      <Button
-        disabled={
-          props.maxItems !== undefined && value.length >= props.maxItems
-        }
-        onClick={handleAddItem}
-        variant={'outline'}
-        type='button'
-      >
-        <Plus /> {t('common.add')} {relationName}
-      </Button>
-      <ItemLimitStatus
-        count={value.length}
-        minItems={props.minItems}
-        maxItems={props.maxItems}
-      />
-
-      {value.length > 0 ? (
-        <Sortable
-          value={value}
-          onValueChange={handleSort}
-          getItemValue={(item) => item.uid}
-        >
-          <SortableContent className='mt-6 flex flex-col gap-4'>
-            {value.map((item, index) => (
-              <SortableItem key={item.uid} value={item.uid} asChild>
-                <div>
-                  <Card>
-                    <CardHeader className='flex flex-row items-center justify-between'>
-                      <div className='flex items-center gap-1'>
-                        <SortableItemHandle asChild>
-                          <Button
-                            aria-label={t('contentEdit.reorderItem')}
-                            size='icon'
-                            type='button'
-                            variant='ghost'
-                          >
-                            <GripVertical />
-                          </Button>
-                        </SortableItemHandle>
-                        <CardTitle>
-                          {relationName} {index + 1}
-                        </CardTitle>
-                      </div>
-                      <Button
-                        size='icon'
-                        variant='destructive'
-                        onClick={() => handleDelete(item.uid)}
-                        type='button'
-                      >
-                        <Trash />
-                      </Button>
-                    </CardHeader>
-                    <CardContent>
-                      <FieldComponent
-                        id={`${id}.${item.uid}`}
-                        ref={(fieldRef) => {
-                          refs.current[item.uid] = fieldRef
-                        }}
-                        defaultData={value[index]?.value}
-                        {...props.field}
-                      />
-                    </CardContent>
-                  </Card>
-                </div>
-              </SortableItem>
-            ))}
-          </SortableContent>
-        </Sortable>
-      ) : null}
     </FieldWrapper>
   )
 }

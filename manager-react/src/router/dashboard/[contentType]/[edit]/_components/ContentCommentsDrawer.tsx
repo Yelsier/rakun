@@ -1,5 +1,6 @@
 'use client'
 
+import { getTitleText } from '@rakun-kit/core/client'
 import { getScrollBehavior } from '@/lib/motion'
 
 import { useTranslations } from '@/i18n'
@@ -85,12 +86,14 @@ const getDocumentTitleValue = ({
 
   const value = data[field]
 
-  if (isTranslatableObject<string>(value)) {
+  if (isTranslatableObject<unknown>(value)) {
     const translatedValue = value[languageCode]
 
-    return typeof translatedValue === 'string' ? translatedValue.trim() || null : null
+    return getTitleText(translatedValue) ?? (typeof translatedValue === 'string' ? translatedValue.trim() || null : null)
   }
 
+  const titleText = getTitleText(value)
+  if (titleText) return titleText
   if (typeof value === 'string') return value.trim() || null
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
 

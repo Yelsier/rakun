@@ -88,6 +88,7 @@ test('builds server/client graphs and a static route', async () => {
           search?.includes('rakun_preview=')
             ? {
                 renderMode: 'dynamic',
+                seo: { title: 'Preview </script> title', canonicalUrl: 'https://example.com/' },
                 layout: [
                   {
                     type: 'content',
@@ -291,10 +292,23 @@ test('builds server/client graphs and a static route', async () => {
       module: { _id: 'preview', _type: 'Hero' },
     },
   ])
+  const readSeoConfig = (html: string) =>
+    JSON.parse(
+      html.match(/<script type="application\/json" data-rakun-preview-seo>(.*?)<\/script>/)?.[1] ??
+        'null'
+    )
+  expect(readSeoConfig(previewHtml)).toMatchObject({
+    tokenParam: 'rakun_preview',
+    title: 'Preview </script> title',
+    canonical: 'https://example.com/',
+    robots: '',
+  })
   const previewFlight = await application.fetch(
     new Request('http://localhost/_rakun/rsc/?rakun_preview=test-token')
   )
-  expect((await previewFlight.json()).html).toContain('data-rakun-preview')
+  const previewFlightHtml = (await previewFlight.json()).html
+  expect(previewFlightHtml).toContain('data-rakun-preview')
+  expect(readSeoConfig(previewFlightHtml)).toEqual(readSeoConfig(previewHtml))
 
   const notFoundResponse = await application.fetch(new Request('http://localhost/missing'))
   expect(notFoundResponse.status).toBe(404)

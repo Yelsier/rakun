@@ -5,6 +5,16 @@ local media handlers, and a manager page component.
 
 ## API Route Handler
 
+For durable events/schedules, optionally configure
+`rakunNext({ bootstrap, tasks: { token, budgetMs: 5000, limit: 20 } })`.
+Authenticated POST `/tasks` processes a bounded batch of short tasks; authenticated
+GET returns shared scheduler health. `createRakunTaskHandler()` exports the same
+handler for a dedicated route. Serverless/polling defaults apply automatically
+when adapter bootstrap omits `platform`; explicit platforms are preserved.
+See the [adapter manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for external schedulers and
+separate workers for persistent tasks such as backups.
+
 Create a catch-all App Router route and export the methods returned by
 `rakunNext`:
 
@@ -255,6 +265,10 @@ routes; doing so for a static route would opt it into dynamic rendering. Keep
 preview rendering in a separate dynamic route.
 
 `RakunPageRenderer` automatically adds the preview bridge to preview pages.
+Direct text bindings (`data-rakun-field` plus `data-rakun-preview="text"`) and
+`Title` with `data-rakun-field` support local preview updates after 150 ms,
+without a new preview API request. Dynamic Data and unsupported edits keep
+server rendering; see the React manual for binding requirements.
 The bridge supports live updates, module selection, and the manager's rendered
 SEO report. The report combines resolved Rakun SEO metadata with the rendered
 heading, image, and JSON-LD structure, sanitizes the preview token, and ignores
@@ -443,6 +457,11 @@ export const ProjectManager = (props: React.ComponentProps<typeof RakunManagerCl
 ```
 
 ## Local Media
+
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads pass the
+unread Fetch body to core for authorization and signed-size enforcement before
+buffering, with cancellation on rejection or interruption.
 
 Use `createLocalMediaServiceConfig` from `@rakun-kit/next/media` in bootstrap media
 config:

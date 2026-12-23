@@ -9,6 +9,13 @@ const eventRealtime = (metadata: RealtimeMetadata): RealtimeProvider => {
   const listeners = new Map<string, Set<() => void>>()
 
   return {
+    diagnostics: () => ({
+      subscribers: Array.from(listeners.values()).reduce(
+        (total, topicListeners) => total + topicListeners.size,
+        0
+      ),
+      topics: listeners.size,
+    }),
     metadata,
     subscribe(topic, onChange) {
       const topicListeners = listeners.get(topic) ?? new Set<() => void>()
@@ -34,14 +41,23 @@ const eventRealtime = (metadata: RealtimeMetadata): RealtimeProvider => {
 
 export const pollingRealtime = (options: { intervalMs?: number } = {}): RealtimeProvider => {
   const intervalMs = normalizeInterval(options.intervalMs)
+  let subscribers = 0
   return {
+    diagnostics: () => ({ subscribers }),
     metadata: { transport: 'polling', intervalMs },
     subscribe(_topic, onChange, subscriptionOptions) {
+      subscribers += 1
       const timer = setInterval(
         onChange,
         normalizeInterval(subscriptionOptions?.intervalMs ?? intervalMs)
       )
-      return () => clearInterval(timer)
+      let active = true
+      return () => {
+        if (!active) return
+        active = false
+        subscribers -= 1
+        clearInterval(timer)
+      }
     },
     publish() {
       // Polling consumers discover changes on their next scheduled refresh.

@@ -1,6 +1,7 @@
 'use client'
 
 import { CheckIcon } from 'lucide-react'
+import { ContentOptionLabel } from '@/components/content-option-label'
 
 import { useFieldValues, type DefaultDataTypes } from '../shared'
 import { FieldWrapper } from '../shared/FieldWrapper'
@@ -53,9 +54,9 @@ const ContentReferenceMultiSelectUI: React.FC<ContentReferencePropsRef> = ({
         return null
       },
     })
-  const { options, contentTypeName } = useContentReferenceOptions(contentType)
-  const labelsById = new Map(
-    options.map((option) => [option.value, option.label] as const),
+  const { options, contentTypeName, hasThumbnail } = useContentReferenceOptions(contentType)
+  const optionsById = new Map(
+    options.map((option) => [option.value, option] as const),
   )
 
   const handleRemove = (removeId: string) => {
@@ -88,7 +89,7 @@ const ContentReferenceMultiSelectUI: React.FC<ContentReferencePropsRef> = ({
         <TagsTrigger>
           {value.map((selectedId) => (
             <TagsValue key={selectedId} onRemove={() => handleRemove(selectedId)}>
-              {labelsById.get(selectedId) || selectedId}
+              <ContentOptionLabel option={optionsById.get(selectedId)} label={selectedId} hasThumbnail={hasThumbnail} compact />
             </TagsValue>
           ))}
         </TagsTrigger>
@@ -108,9 +109,10 @@ const ContentReferenceMultiSelectUI: React.FC<ContentReferencePropsRef> = ({
                   }
                   key={option.value}
                   value={option.value}
+                  keywords={[option.label]}
                   onSelect={handleToggle}
                 >
-                  {option.label}
+                  <ContentOptionLabel option={option} />
                   {value.includes(option.value) ? (
                     <CheckIcon className='text-muted-foreground' size={14} />
                   ) : null}

@@ -77,3 +77,41 @@ test('reuses unchanged development browser builds and invalidates changed inputs
   expect((await stat(navigationFile)).mtime.getUTCFullYear()).toBe(2000)
   expect((await stat(incrementalServerFile)).mtime.getUTCFullYear()).toBe(2000)
 }, 10_000)
+
+test('does not refresh fingerprints for assets retained by a partial browser build', async () => {
+  const root = await mkdtemp(resolve(import.meta.dir, '..', '.tmp-rakun-cache-'))
+  directories.push(root)
+  const modulesDir = resolve(root, 'src', 'modules')
+  await mkdir(modulesDir, { recursive: true })
+  const counterFile = resolve(modulesDir, 'Counter.tsx')
+  const statusFile = resolve(modulesDir, 'Status.tsx')
+  await writeFile(
+    counterFile,
+    `'use client'\nexport default function Counter() { return <button>FirstCounter</button> }`
+  )
+  await writeFile(
+    statusFile,
+    `'use client'\nexport default function Status() { return <span>FirstStatus</span> }`
+  )
+  const config = resolveRakunConfig({
+    manager: false,
+    rootDir: root,
+    server: { development: true },
+  })
+  const first = await buildRakunCode(config)
+  await writeFile(
+    counterFile,
+    `'use client'\nexport default function Counter() { return <button>SecondCounter</button> }`
+  )
+  await writeFile(
+    statusFile,
+    `'use client'\nexport default function Status() { return <span>SecondStatus</span> }`
+  )
+  const partial = await buildRakunCode(config, {
+    client: ['Counter'],
+    previousManifest: first.manifest,
+  })
+  expect(partial.manifest.client.Status?.chunk).toBe(first.manifest.client.Status?.chunk)
+  const restarted = await buildRakunCode(config)
+  expect(restarted.manifest.client.Status?.chunk).not.toBe(first.manifest.client.Status?.chunk)
+}, 10_000)

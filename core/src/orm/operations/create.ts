@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
 
 import {
@@ -24,7 +25,7 @@ import {
 } from "../../api/hooks/runContentHooks";
 
 export const createHandler =
-  (db: Db, getService: () => DBService) =>
+  (db: Db, getService: () => DBService, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     data: DataInput<T>,
@@ -89,7 +90,7 @@ export const createHandler =
         };
         const checkUniques = await db
           .collection(contentType.name)
-          .findOne(filter);
+          .findOne(filter, context);
 
         if (checkUniques) {
           throw new DbErrorConflict(
@@ -100,6 +101,7 @@ export const createHandler =
           );
         }
       } catch (error) {
+        if (context?.session) throw error;
         if (error instanceof DbError) throw error;
         throw new DbErrorUnknown(String(error));
       }
@@ -129,15 +131,13 @@ export const createHandler =
         createdAt: new Date(),
         updatedAt: new Date(),
       },
-      {
-        writeConcern: { w: "majority" },
-      },
+      context?.session ? context : { writeConcern: { w: "majority" } },
     );
 
     const document = transformObjectIdsToStrings(
       await db
         .collection(contentType.name)
-        .findOne<DBOutput<T>>({ _id: result.insertedId }),
+        .findOne<DBOutput<T>>({ _id: result.insertedId }, context),
     );
 
     if (!document) {
@@ -145,17 +145,22 @@ export const createHandler =
     }
 
     if (versioned) {
-      await recordContentVersion(db, contentType, {
-        operation: "create",
-        actorId: options?.actorId,
-        reason: options?.reason,
-        before: null,
-        after: transformStringToObjectIds(document) as Record<
-          string,
-          unknown
-        >,
-        revision: 1,
-      });
+      await recordContentVersion(
+        db,
+        contentType,
+        {
+          operation: "create",
+          actorId: options?.actorId,
+          reason: options?.reason,
+          before: null,
+          after: transformStringToObjectIds(document) as Record<
+            string,
+            unknown
+          >,
+          revision: 1,
+        },
+        context,
+      );
     }
 
     await runAfterInsertHook({

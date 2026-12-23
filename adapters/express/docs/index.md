@@ -97,6 +97,12 @@ its result to core bootstrap. Keep `rootDir` outside public static directories
 when private files are enabled, use a strong `tokenSecret`, and make `baseUrl`
 match the Express mount path.
 
+Local storage implements trusted `readObject` reads for core reimport and poster
+generation. Both public and private files are read directly from `rootDir`,
+independently of relative browser URLs. Binary manager uploads retain the
+original Node request; core authorizes before reading and pauses rejected or
+oversized requests without destroying the response socket.
+
 ```ts
 import path from 'node:path'
 import { createLocalMediaServiceConfig } from '@rakun-kit/express/media'
@@ -120,3 +126,29 @@ Do not import this package from browser code. Let Rakun's operation wrapper and
 adapter error handling record API failures; do not swallow errors in custom
 integrations. Configure a narrow CSP `frame-ancestors` directive when the
 manager or preview is embedded across known origins.
+
+
+## Durable core reactions
+
+With core `eventSystem: { enabled: true }`, content commands prepare routes and
+redirects in the business transaction. Revalidation, notifications and media
+cleanup run as independent durable deliveries after commit. The persistent
+platform starts the core worker during initialization; await `shutdownRakun()`
+when closing the Express host. An explicitly serverless profile needs periodic,
+authenticated calls to `getEventService().processPending(...)` from the host.
+The existing revalidation POST and polling/SSE contracts are unchanged. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` for command guarantees.
+
+For startup independent of HTTP traffic, call
+`await initializeRakunExpress(bootstrap)` before listening. The helper accepts
+options or an options factory, applies `createExpressPlatform()` when `platform`
+is absent, and awaits core initialization. `rakunExpress({ bootstrap })` offers
+the same bootstrap defaults with lazy initialization. Explicit platforms and
+already bootstrapped configuration are preserved. If bootstrapping through core
+first, pass `createExpressPlatform()` there explicitly.
+
+The host owns HTTP/SSE draining and process signal handlers; await
+`shutdownRakun()` (also exported from this adapter) during termination. It stops
+claims, aborts active task signals and waits before closing MongoDB. See
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for complete lifecycle and
+separate worker examples and shared `getEventService().health()` monitoring.

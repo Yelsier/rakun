@@ -1,3 +1,6 @@
+import { builtinEvents } from './commands/events'
+import { builtinSubscriptions } from './commands/subscriptions'
+import { builtinTasks } from './events/builtinTasks'
 import {
   registerInternalContentType,
   registerContentType,
@@ -34,6 +37,10 @@ import {
   closeCollaborationService,
   createCollaborationService,
 } from "./collaboration";
+import {
+  createMemoryProfilerConnection,
+  resetMemoryProfilerService,
+} from "./memoryProfiler";
 import { clearAuthRateLimits } from "./api/utils/authRateLimit";
 import { Fields } from "./lib/fields";
 import {
@@ -45,6 +52,15 @@ import {
 } from "./bootstrapState";
 import { setLiteralCatalog } from "./literals/definitions";
 import {
+  createEventService,
+  getEventService,
+  hasEventService,
+  setEventService,
+  validateEventRegistry,
+} from "./events";
+import { createEventIndexes } from "./events/mongo";
+import type { Db } from "mongodb";
+import {
   resolveRakunPluginContributions,
   runRakunPluginInitializers,
   assertRakunPluginFieldsDeclared,
@@ -52,9 +68,11 @@ import {
 
 let initPromise: Promise<void> | null = null;
 let initializedPluginIds = new Set<string>();
+let eventReset: Promise<void> = Promise.resolve();
 
 const releaseRuntimeServices = (): void => {
   closeCollaborationService();
+  resetMemoryProfilerService();
   clearAuthRateLimits();
   resetMailService();
   resetEventLogService();
@@ -136,6 +154,17 @@ const ensureCollaboration = (): void => {
   createCollaborationService(config);
 };
 
+const ensureMemoryProfiler = (
+  db: Awaited<ReturnType<typeof getMongoService>>,
+): void => {
+  const config = getRakunBootstrapOptions()?.memoryProfiler;
+  if (!config) return;
+  createMemoryProfilerConnection(
+    config,
+    db.rawDB as Parameters<typeof createMemoryProfilerConnection>[1],
+  );
+};
+
 export const ensureRakunInitialized = async () => {
   if (initPromise) {
     await initPromise;
@@ -143,6 +172,7 @@ export const ensureRakunInitialized = async () => {
   }
 
   initPromise = (async () => {
+    await eventReset;
     const bootstrapOptions = getRakunBootstrapOptions();
 
     ensureLogger();
@@ -153,7 +183,22 @@ export const ensureRakunInitialized = async () => {
 
     const db = await getMongoService();
     ensureEventLog(db);
+    ensureMemoryProfiler(db);
     ensureMail();
+    if (bootstrapOptions?.eventSystem?.enabled) {
+      await createEventIndexes(db.rawDB as Db);
+      // Check transaction support before accepting work; never degrade to standalone writes.
+      await db.transaction(async () => undefined);
+    }
+    setEventService(
+      createEventService(
+        db,
+        bootstrapOptions?.eventSystem ?? {},
+        getEventLogService(),
+        bootstrapOptions?.eventSystem?.enabled ? "durable" : "inline",
+      ),
+    );
+
     await runMigrations(db);
     await syncAdminRole(db);
 
@@ -174,18 +219,27 @@ export const ensureRakunInitialized = async () => {
         media: bootstrapOptions.media ? getMediaService() : undefined,
         mail: bootstrapOptions.mail ? getMailService() : undefined,
         eventLog: getEventLogService(),
+        events: getEventService(),
         translation: hasTranslationService()
           ? getTranslationService()
           : undefined,
         options: bootstrapOptions,
       },
     });
+    if (
+      bootstrapOptions.eventSystem?.enabled &&
+      bootstrapOptions.platform.deployment === "persistent"
+    ) {
+      getEventService().start();
+    }
   })();
 
   try {
     await initPromise;
   } catch (error) {
     initPromise = null;
+    if (hasEventService()) await getEventService().stop();
+    setEventService(undefined);
     releaseRuntimeServices();
     await closeDatabase();
     await closeLogger();
@@ -198,6 +252,9 @@ export const shutdownRakun = async (): Promise<void> => {
   const initialization = initPromise;
   initPromise = null;
   if (initialization) await initialization.catch(() => undefined);
+  await eventReset;
+  if (hasEventService()) await getEventService().stop();
+  setEventService(undefined);
 
   releaseRuntimeServices();
   initializedPluginIds = new Set();
@@ -295,9 +352,34 @@ export const rakunBootstrap = (options: RakunBootstrapOptions) => {
   }
 
   const contributions = resolveRakunPluginContributions(options);
+  const eventSystem = {
+    ...options.eventSystem,
+    events: [
+      ...builtinEvents,
+      ...(options.eventSystem?.events ?? []),
+      ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.events ?? []),
+    ],
+    subscriptions: [
+      ...builtinSubscriptions,
+      ...(options.eventSystem?.subscriptions ?? []),
+      ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.subscriptions ?? []),
+    ],
+    tasks: [
+      ...builtinTasks,
+      ...(options.eventSystem?.tasks ?? []),
+      ...contributions.plugins.flatMap((plugin) => plugin.eventSystem?.tasks ?? []),
+    ],
+  };
+  validateEventRegistry(eventSystem);
+  if (hasEventService()) {
+    const previousEvents = getEventService();
+    setEventService(undefined);
+    eventReset = previousEvents.stop();
+  }
   const resolvedOptions: ResolvedRakunBootstrapOptions = {
     ...options,
     ...contributions,
+    eventSystem,
     platform: resolvePlatform(options.platform),
   };
 
@@ -363,13 +445,21 @@ export {
   createMemoryCollaborationAdapter,
   closeCollaborationService,
   getCollaborationService,
+  getCollaborationDiagnostics,
   type CollaborationAdapter,
+  type CollaborationAdapterDiagnostics,
   type CollaborationPresence,
   type CollaborationPresenceState,
   type CollaborationRoomState,
   type CollaborationService,
   type CollaborationServiceConfig,
+  type CollaborationServiceDiagnostics,
 } from "./collaboration";
+export type * from './memoryProfiler/types'
+export {
+  getRakunRuntimeDiagnostics,
+  type RakunRuntimeDiagnostics,
+} from "./diagnostics";
 export type {
   AccountRecoveryConfig,
   PasswordResetMailProps,
@@ -443,7 +533,13 @@ export {
   createMongoService,
   getMongoService,
 } from "./orm";
-export type { DBMutationOptions, DBService } from "./orm/dbService";
+export type {
+  DBMutationOptions,
+  DBService,
+  DBTransaction,
+  DBTransactionErrorCode,
+} from "./orm/dbService";
+export { DbErrorTransaction } from "./orm/dbService";
 export type { MongoConfig } from "./orm/database";
 export {
   default as ContentType,
@@ -457,6 +553,8 @@ export {
 export * from "./lib/fields";
 export * from "./translation";
 export * from "./eventLog";
+export * from "./events";
+export { PublishContentTask, WithdrawContentTask, CreateBackupTask, schedulePublicationWindow, scheduleContentWithdrawal } from './events/builtinTasks'
 
 export {
   type AnyRakunOperation,
@@ -582,3 +680,5 @@ export * from "./mail";
 export * from "./contracts";
 export * from "./web";
 export * from "./platform";
+
+export * from './commands'

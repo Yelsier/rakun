@@ -12,16 +12,36 @@ import { ModuleNavigation } from './_components/ModuleNavigation'
 import { EditPageProvider, useEditPageContext } from './_context/EditPageContext'
 import type { EditPageProps } from './edit.types'
 
+import { ManagerPage } from '@/components/manager-page'
 import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/components/ui/sidebar'
 import { Tabs } from '@/components/ui/tabs'
-import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { useWorkspaceHeader } from '@/state/workspace-header'
 
 const EditorSurface = () => {
   const t = useTranslations()
-  const { activeTab } = useEditPageContext()
+  const {
+    activeTab,
+    contentTypeId,
+    hasLocaleVariants,
+    hasVersioning,
+    localeVariantRoute,
+    routeLayout,
+    sections,
+    template,
+  } = useEditPageContext()
+  const isForm = !localeVariantRoute
+  const standaloneInfo =
+    isForm &&
+    sections.hasNonIterables &&
+    !sections.hasIterables &&
+    !sections.hasSeo &&
+    !template.enabled &&
+    !hasLocaleVariants &&
+    !(hasVersioning && contentTypeId) &&
+    routeLayout.routeLayoutModules.length === 0
   const [moduleNavigationOpen, setModuleNavigationOpen] = useState(false)
   const moduleNavigationTab =
     activeTab === 'content' || activeTab === 'template' ? activeTab : undefined
@@ -31,8 +51,13 @@ const EditorSurface = () => {
   }, [activeTab])
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-background md:flex-row">
-      <EditSectionNavigation />
+    <section
+      className={cn(
+        'flex h-full min-h-0 min-w-0 flex-col overflow-hidden',
+        !isForm && 'rounded-lg border bg-background md:flex-row'
+      )}
+    >
+      <EditSectionNavigation variant={isForm ? 'form' : 'rail'} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden flex flex-col">
           {moduleNavigationTab ? (
@@ -52,10 +77,13 @@ const EditorSurface = () => {
           <div
             className={cn(
               'h-full min-h-0 min-w-0',
-              activeTab !== 'seo' && 'px-4 pr-2 md:px-5 md:pr-3 py-4'
+              !isForm && activeTab !== 'seo' && 'px-4 pr-2 md:px-5 md:pr-3 py-4'
             )}
           >
-            <EditTabPanels moduleNavigationInset={Boolean(moduleNavigationTab)} />
+            <EditTabPanels
+              moduleNavigationInset={Boolean(moduleNavigationTab)}
+              standaloneInfo={standaloneInfo}
+            />
           </div>
           {moduleNavigationTab ? (
             <>
@@ -101,6 +129,7 @@ const EditorSurface = () => {
 }
 
 const EditPageContent = () => {
+  const workspaceHeader = useWorkspaceHeader()
   const t = useTranslations()
   const {
     activeTab,
@@ -114,13 +143,8 @@ const EditPageContent = () => {
     previewState,
     template,
   } = useEditPageContext()
-  const {
-    isMobile,
-    setOpen: setLayoutSidebarOpen,
-    setOpenMobile: setLayoutSidebarOpenMobile,
-  } = useSidebar()
+  const { isMobile } = useSidebar()
   const autoPreviewRequested = useRef<string | null>(null)
-  const layoutSidebarClosed = useRef(false)
   const autoPreviewKey = `${contentTypeName}:${contentTypeId ?? 'new'}:${languageCode}:${localeVariantRoute?.key ?? ''}`
 
   useEffect(() => {
@@ -142,21 +166,13 @@ const EditPageContent = () => {
     template.pending,
   ])
 
-  useIsomorphicLayoutEffect(() => {
-    if (layoutSidebarClosed.current) return
-
-    layoutSidebarClosed.current = true
-    setLayoutSidebarOpen(false)
-    setLayoutSidebarOpenMobile(false)
-  }, [setLayoutSidebarOpen, setLayoutSidebarOpenMobile])
-
-  return (
-    <div className="h-full min-h-0 w-full px-[var(--manager-page-inline)] pt-3 pb-3">
+  const content = (
+    <>
       <h1 className="sr-only">{contentTypeName}</h1>
       <Tabs
         value={activeTab}
         onValueChange={handleTabChange}
-        orientation={isMobile ? 'horizontal' : 'vertical'}
+        orientation={!localeVariantRoute || isMobile ? 'horizontal' : 'vertical'}
         className="flex h-full min-h-0 w-full flex-col gap-3"
       >
         <EditToolbar
@@ -190,7 +206,22 @@ const EditPageContent = () => {
           />
         ) : null}
       </Tabs>
+    </>
+  )
+
+  return localeVariantRoute ? (
+    <div
+      className={cn(
+        'h-full min-h-0 w-full px-[var(--manager-page-inline)] pb-3',
+        workspaceHeader?.target ? 'pt-0' : 'pt-3'
+      )}
+    >
+      {content}
     </div>
+  ) : (
+    <ManagerPage variant="form" className="h-full min-h-0 overflow-hidden">
+      {content}
+    </ManagerPage>
   )
 }
 

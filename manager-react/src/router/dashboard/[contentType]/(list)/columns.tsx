@@ -1,9 +1,13 @@
 'use client'
 
+import { ContentOptionLabel } from '@/components/content-option-label'
+import type { FileFieldOutput } from '@rakun-kit/core/client'
+
 import { RowActionsTrigger } from '@/components/row-actions-trigger'
 
 import type { ColumnDef } from '@tanstack/react-table'
 import { Check, Copy, Edit, ListFilter, RotateCcw, Trash, X } from 'lucide-react'
+import { getTitleText } from '@rakun-kit/core/client'
 import type { MaybeTranslatableValue, MentionUser, Permission } from '@rakun-kit/core/client'
 
 import IDColumn from '../../../../components/IDColumnt'
@@ -28,6 +32,7 @@ import { translateFieldLabel } from '@/i18n/fieldLabel'
 
 export const columns = ({
   fields,
+  thumbnailField,
   contentType,
   t,
   getTranslation,
@@ -48,6 +53,7 @@ export const columns = ({
   hasPermissions,
 }: {
   fields: string[]
+  thumbnailField?: string
   contentType: string
   t: (key: string, values?: Record<string, string | number | boolean>) => string
   getTranslation: <T>(object: MaybeTranslatableValue<T>) => T
@@ -163,20 +169,31 @@ export const columns = ({
               return <BooleanIndicator value={value} className="ml-2" />
             }
 
-            if (i === 0 && typeof getTranslation(value) === 'string') {
+            const translated = getTranslation(value)
+            const label = getTitleText(translated) ?? translated
+
+            if (i === 0 && typeof label === 'string') {
               return (
                 <Button asChild variant={'link'} className="p-0">
                   <ManagerLink
                     href={`/${contentType}/${row.getValue('_id')}`}
                     className="flex items-center ml-2"
                   >
-                    {getTranslation(value)}
+                    <ContentOptionLabel
+                      option={{
+                        value: String(row.getValue('_id')),
+                        label,
+                        image: thumbnailField
+                          ? getTranslation((row.original as Record<string, unknown>)[thumbnailField] as FileFieldOutput) ?? null
+                          : undefined,
+                      }}
+                    />
                   </ManagerLink>
                 </Button>
               )
             }
 
-            return <span className="flex items-center ml-2">{getTranslation(value)}</span>
+            return <span className="flex items-center ml-2">{label}</span>
           },
         }) as ColumnDef<object>
     ),

@@ -22,6 +22,7 @@ import {
 import type { VisualEditorStore, VisualModuleSource } from './visual-editor-store'
 import type { PreviewModuleSelectMessage } from '../_hooks/useContentPreview'
 import { useEditErrorStore } from '@/hooks/app-store'
+import { resolvePreviewFieldSelection, revealPreviewField } from './preview-field-selection'
 
 export const VISUAL_PREVIEW_SELECT_EVENT = 'rakun-manager:visual-preview-select'
 
@@ -29,17 +30,23 @@ const RegistryContext = createContext<VisualEditorStore | null>(null)
 const ScopeContext = createContext<{ source: VisualModuleSource; parentId?: string }>({
   source: 'content',
 })
+type InspectorBack = {
+  tab: string
+  label: string
+  onBack: () => void
+}
+
 const SurfaceContext = createContext<{
   host: HTMLDivElement | null
   setHost: (element: HTMLDivElement | null) => void
-  iconHost: HTMLDivElement | null
-  setIconHost: (element: HTMLDivElement | null) => void
   actionsHost: HTMLDivElement | null
   setActionsHost: (element: HTMLDivElement | null) => void
   mobileView: 'structure' | 'preview' | 'edit'
   setMobileView: (view: 'structure' | 'preview' | 'edit') => void
   select: (id: string) => void
   canUpdateTemplate: boolean
+  inspectorBack: InspectorBack | null
+  setInspectorBack: (back: InspectorBack | null) => void
 } | null>(null)
 
 export const useVisualRegistry = () => useContext(RegistryContext)
@@ -76,9 +83,9 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
     registry.getSnapshot
   )
   const [host, setHost] = useState<HTMLDivElement | null>(null)
-  const [iconHost, setIconHost] = useState<HTMLDivElement | null>(null)
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const [mobileView, setMobileView] = useState<'structure' | 'preview' | 'edit'>('preview')
+  const [inspectorBack, setInspectorBack] = useState<InspectorBack | null>(null)
   const previousSelection = useRef<string | null>(null)
   const previousTab = useRef(activeTab)
   const changeTab = useRef(handleTabChange)
@@ -113,7 +120,25 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
       const item = positional ?? visible.find((item) => item.moduleId === message.moduleId)
       if (item) {
         event.preventDefault()
-        select(item.id)
+        const resolved = resolveVisualModule(groups, item.id)
+        const field =
+          message.fieldPath && resolved
+            ? resolvePreviewFieldSelection(
+                groups,
+                resolved.item,
+                message.fieldPath,
+                resolved.item.shared
+                  ? `layout:${message.moduleType}:${message.moduleId}`
+                  : undefined
+              )
+            : undefined
+        select(field?.moduleId ?? item.id)
+        if (field && message.fieldPath) {
+          revealPreviewField(
+            [field.fieldId],
+            `[data-rakun-visual-module="${CSS.escape(field.moduleId)}"]`
+          )
+        }
       }
     }
     window.addEventListener(VISUAL_PREVIEW_SELECT_EVENT, onSelect)
@@ -209,16 +234,16 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
     () => ({
       host,
       setHost,
-      iconHost,
-      setIconHost,
       actionsHost,
       setActionsHost,
       mobileView,
       setMobileView,
       select,
       canUpdateTemplate: Boolean(template.state?.canUpdate),
+      inspectorBack,
+      setInspectorBack,
     }),
-    [host, iconHost, actionsHost, mobileView, select, template.state?.canUpdate]
+    [host, actionsHost, mobileView, select, template.state?.canUpdate, inspectorBack]
   )
   return (
     <RegistryContext.Provider value={canPreview ? registry : null}>
@@ -229,14 +254,12 @@ export const VisualEditorProvider = ({ children }: PropsWithChildren) => {
   )
 }
 
-/** Module icons/actions share the inspector heading while retaining their field owner. */
+/** Module actions share the inspector heading while retaining their field owner. */
 export const VisualModuleHeaderSlot = ({
   id,
-  slot,
   children,
 }: PropsWithChildren<{
   id: string
-  slot: 'icon' | 'actions'
 }>) => {
   const registry = useVisualRegistry()
   const surface = useVisualSurface()
@@ -249,7 +272,7 @@ export const VisualModuleHeaderSlot = ({
   )
   if (!registry) return <>{children}</>
   const selected = resolveVisualModule(snapshot.groups, snapshot.selectedId)
-  const host = slot === 'icon' ? surface?.iconHost : surface?.actionsHost
+  const host = surface?.actionsHost
   if (!host || selected?.item.id !== id || activeTab !== selected.group.source) return null
   return createPortal(
     <div inert={scope.source === 'template' && !template.state?.canUpdate}>{children}</div>,

@@ -47,6 +47,13 @@ export function getContentTypes() {
   return Object.values(registry).concat(Object.values(internalRegistry));
 }
 
+const getThumbnailField = (ct?: ContentType) =>
+  ct && Object.entries(ct.fields).find(([, field]) =>
+    field.meta.type === "File" &&
+    field.meta.isThumbnail &&
+    field.getVisibility() !== "api"
+  )?.[0];
+
 export const encodeContentTypeForManager = <T extends ContentType>(
   ct: T,
   templateEditor = false,
@@ -64,6 +71,7 @@ export const encodeContentTypeForManager = <T extends ContentType>(
     modulePicker: ct.modulePicker,
     uniques: ct.uniques,
     listFields: ct.listFields,
+    thumbnailField: getThumbnailField(ct),
     isHiddenFromManager: ct.isHiddenFromManager,
     schemaVersion: ct.schemaVersion,
     versioning: ct.versioning,
@@ -77,6 +85,7 @@ export const encodeContentTypeForManager = <T extends ContentType>(
       ? removeSchemaFromField(ct.fields[ITERATOR_FIELD_NAME], true)
       : undefined,
     hasSeo: ct.hasSeo,
+    hasGetHook: !!ct.hooks?.onGet,
     routes,
     isInternal: ct.isInternal,
     fields: Object.fromEntries(
@@ -127,6 +136,7 @@ const removeSchemaFromField = (
       contentType: {
         name: target?.name || field.meta.contentType,
         listFields: target?.listFields,
+        thumbnailField: getThumbnailField(target),
       },
     };
   }

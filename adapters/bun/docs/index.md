@@ -3,6 +3,16 @@
 Use this package to run Rakun in a persistent Bun 1.4 process: full stack,
 API + manager with an external frontend, or API only. Read the core manual first.
 
+With `bootstrap.eventSystem.enabled: true`, server initialization starts core's
+periodic durable executor. Commit wakes accelerate delivery and periodic ticks
+recover future schedules and work from other processes. `await app.stop()` stops
+HTTP and the executor, aborts active task signals and awaits work before closing
+MongoDB; `startRakunBun()` also wires SIGINT/SIGTERM. Explicit bootstrap platforms
+are preserved, including a serverless profile that disables the automatic loop.
+The default remains persistent with SSE. Realtime is independent of task delivery.
+See `node_modules/@rakun-kit/core/dist/docs/execution.md` for separate workers,
+shared activation/backlog/failure monitoring and cancellation limits.
+
 ## Setup
 
 Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,
@@ -11,6 +21,10 @@ Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,
 `rakun-bun start`. Its `bootstrap` field accepts the same
 `RakunBootstrapOptions` as the other Rakun adapters; the other fields belong to
 the Bun framework.
+
+When rebuilding this package in a workspace, its `build` and `build:esm` scripts
+restore the CLI's executable permission so existing `rakun-bun` links keep working
+after `dist` is recreated.
 
 ```ts
 import type { RakunBunConfig } from '@rakun-kit/bun'
@@ -41,8 +55,31 @@ Manager preview is enabled for the same origin by default. Disable it with
 `manager.preview.tokenParam` for a separate web host or custom query parameter.
 The Bun web handler resolves the preview token through Rakun's
 `web.previewPage` operation. **Select module** in the manager preview highlights
-rendered modules on hover and opens their editing section on click. Inspection
-also works in production preview requests. The manager fits a real 1440px desktop
+rendered modules on hover and opens their editing section on click. The bridge
+blocks link navigation even when inspection is disabled: ordinary, modified and
+middle clicks on links are intercepted while other page controls stay interactive.
+The preview bridge supports local text patches after the manager's 150 ms
+debounce. Bind direct text with `data-rakun-field="description"` and
+`data-rakun-preview="text"`; `Title` from `@rakun-kit/react` needs only
+`data-rakun-field="title"`. These changes update the iframe without another API
+snapshot or HTML replacement, retaining client component state. Dynamic Data
+binding edits, affected dynamic dependencies and unsupported changes keep the
+normal server path. See the React manual for nested paths, text attributes and
+binding restrictions. This works in development and production previews.
+
+Already hydrated client modules also register a local props renderer. Eligible
+select, number, boolean, date, link, RichText and pure-list changes rerender the
+same React root with new props, preserving component state and recomputing
+classes and conditional markup without fetching HTML. Registration happens
+after hydration and is removed when navigation unmounts the root. Server
+modules can additionally bind links, attributes, class maps, visibility and
+styles; see the React manual's field matrix. No component is imported or loaded
+merely to satisfy a local patch.
+
+The preview bridge also supports **SEO → Analysis → Generate report** in development
+and production. It reports the current preview SEO metadata, rendered headings,
+image alt attributes and JSON-LD, including when the preview updates in place.
+Inspection also works in production preview requests. The manager fits a real 1440px desktop
 or 390px mobile viewport into its center canvas. Selecting a tree entry sends
 `rakun:preview:focus-module` with either a `layoutKey` or a zero-based `moduleIndex` within `entryType` (`content` by default, or
 `template`), optionally with `moduleId`. The bridge validates the parent window and
@@ -52,6 +89,20 @@ Its outline lasts 1.5 seconds and a new
 selection restarts that interval, without intercepting page clicks. Inspection
 hover feedback remains active while inspection is enabled. Reduced-motion
 preferences are respected. No host setup is needed.
+
+Mark the DOM elements that render editable module fields with
+`data-rakun-field="title"`, for example `<h1 data-rakun-field="title">{title}</h1>`.
+This is a plain HTML convention and needs no React wrapper or helper. Inspection
+outlines the nearest marked element and sends its module-relative `fieldPath`
+in the existing `rakun:preview:select-module` message. The manager selects the
+module, scrolls to the field, highlights it and focuses its control. Unmarked
+areas keep selecting the whole module. Markers are scoped to the nearest module.
+Use dot paths for nested values and zero-based array positions, for example
+`data-rakun-field="slides.0.title"`; the manager resolves array positions to its
+stable item identities and opens the nested inspector. If rendered data has no
+item editor (such as a dynamic binding), selection falls back to the editable
+list. Mark a whole compound field such as `link` when its control edits the
+complete value. Shared modules retain their independent editing/save scope.
 
 ## Separate frontend (API + manager only)
 
@@ -140,6 +191,13 @@ public responses retain the core public-media caching and ETag behavior.
 Media read errors are recorded in the persistent event log without URLs, tokens
 or filesystem details. Successful reads are not logged.
 
+Reimport and poster generation use the adapter's trusted `readObject` capability
+to read public and private files directly from disk, including when `baseUrl`
+is relative. Binary uploads pass the unread Fetch body and abort signal to
+core, which checks session, token and permissions before reading and enforces
+the signed size during consumption. Rejected and interrupted bodies are
+cancelled; the Bun bridge does not materialize the upload with `arrayBuffer()`.
+
 ## Module rules
 
 Create `src/modules/Name.tsx` or `src/modules/Name/index.tsx`. Do not create or
@@ -222,7 +280,9 @@ is always retained.
 
 The manager is bundled from `@rakun-kit/manager-react` and mounted at
 `/manager` unless disabled with `manager: false`. It uses the configured API
-base path. Its browser graph is independent from the public web graph, so
+base path. Dynamic Lucide icons are bundled from content-type `menu.icon`
+configuration for navigation. Modules do not accept `modulePicker.icon`.
+Its browser graph is independent from the public web graph, so
 manager code is never shared with or downloaded by a web page. The API handler
 exposes core operation definitions, preserves auth cookies and origin checks,
 records all operation errors through core, serves the configured binary media
@@ -289,6 +349,17 @@ asset; do not add a separate generated stylesheet or CSS watcher.
   again without losing scroll position. Development routes already bypass the
   server route cache, so edits saved in the manager appear on the fresh read.
   Production builds contain no toolbar code, payload, or module markers.
+- Development also watches the installed manager's `dist` JavaScript and CSS.
+  Rebuilding `manager-react` rebuilds the browser bundles and reloads open manager
+  pages automatically. Application-only changes keep the manager page open.
+  In this repository, `bun run preview:bun` waits for the complete manager build
+  (JavaScript, import rewriting and CSS) before publishing a reload, keeping the
+  previous bundle available during compilation or after a failed build. It builds
+  and watches manager source automatically; installed consumers must run their
+  dependency build themselves.
+  Partial browser rebuilds keep the original fingerprints for reused
+  inputs; changed dependencies outside the rebuilt graph invalidate the next
+  startup cache. Cache format changes discard older snapshots automatically.
 - The initial development build writes disposable browser-build metadata and
   assets under `.rakun/cache`, independently from `dist`. A later `rakun-bun dev`
   checks unchanged input metadata immediately and hashes only changed candidates
@@ -311,7 +382,39 @@ asset; do not add a separate generated stylesheet or CSS watcher.
 - Production assets are compressed on demand with Bun's native gzip support
   when requested through `Accept-Encoding`; compressed bytes use the bounded
   memory cache described above. Development assets remain uncompressed.
+- Set `RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS=10000` to emit an immediate sample
+  and periodic searchable, human-readable `[rakun:memory]` summaries. Set
+  `RAKUN_MEMORY_DIAGNOSTICS_FORMAT=json` for pure structured JSON instead. The feature is disabled
+  when unset or `0`, rejects intervals below one second, and does not force GC.
+  Samples name RSS/live-JSC-heap values and deltas, RSS minus the live JS heap,
+  framework caches, collaboration hydrated and adapter-persisted rooms and
+  bytes, realtime subscribers, MongoDB connections, pending requests, watchers,
+  and rebuild state. Rising `collaborationPersistedRooms` plus
+  `collaborationAdapterMiB` points to the default process-memory collaboration
+  adapter; a flat `jsHeapMiB` with rising `rssMinusJsHeapMiB` instead points to
+  runtime-reserved or native memory not represented by live JS objects. Call
+  `RakunBunApplication.getMemoryDiagnostics()` for raw bytes/counters typed as
+  `RakunBunMemoryDiagnostics` when integrating another monitor.
+- The Debugging > Memory profiler manager screen is Bun-only and stores an
+  immediate sample plus samples every five seconds in MongoDB while a manager
+  user records a session. `system.memoryProfiler.read` opens live/history
+  sessions; `system.memoryProfiler.manage` starts, stops, or deletes them.
+  Sessions are labelled in the UI by start date/time and deletion removes every
+  stored sample. This profiler is wired automatically by the Bun adapter and is
+  independent from `RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS` logs.
 - `await app.stop()` closes the HTTP server and watchers, clears Bun memory
   caches, and calls core `shutdownRakun()`. `startRakunBun()` installs graceful
   `SIGTERM`/`SIGINT` handling, including MongoDB closure.
 - No `invalidateTag` support.
+
+
+## Durable core reactions
+
+Enable `bootstrap.eventSystem: { enabled: true }` to use core's shared domain
+commands and durable built-in reactions. Routes and redirects commit with content;
+cache revalidation, notifications and obsolete-media cleanup run after commit in
+independent jobs. Core starts its worker with the persistent platform and stops
+it with `shutdownRakun()`. Keep the existing `revalidation` configuration, or
+`bootstrap.revalidate` for an external web host. The same authenticated path POST
+is delivered by the worker and can be repeated after failure. See
+`node_modules/@rakun-kit/core/dist/docs/commands.md` for guarantees and retries.

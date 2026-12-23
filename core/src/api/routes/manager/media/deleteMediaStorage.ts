@@ -1,3 +1,4 @@
+import { getCommandScope } from '../../../../commands/context'
 import { Logger } from "../../../../lib/Logger";
 import { getMediaService } from "../../../../media";
 
@@ -37,6 +38,7 @@ export const deleteMediaStorage = async ({
   mediaItems: MediaStorageTarget[];
   traceName: string;
 }) => {
+  if (getCommandScope() && !getCommandScope()!.reacting) return;
   const mediaService = getMediaService();
   Logger.addTrace(`${traceName}: media service ready`);
 

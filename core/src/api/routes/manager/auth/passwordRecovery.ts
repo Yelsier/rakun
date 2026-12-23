@@ -1,3 +1,4 @@
+import { observeSecurityCommand } from '../../../../commands/lifecycle'
 import {
   ManagerUser,
   PasswordResetToken,
@@ -137,7 +138,7 @@ export const requestPasswordResetHandler = async ({
   return { ok: true as const }
 }
 
-export const resetPasswordHandler = async ({
+const resetPasswordHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -220,3 +221,5 @@ export const resetPasswordHandler = async ({
 
   return { ok: true as const }
 }
+
+export const resetPasswordHandler = observeSecurityCommand('security.resetPassword', resetPasswordHandlerCommand)

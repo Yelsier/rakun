@@ -109,6 +109,26 @@ const Page = new ContentType({
 });
 
 describe("createDocumentTranslationPatch", () => {
+  it("translates title text while preserving its heading level", async () => {
+    const contentType = new ContentType({
+      name: "TranslatedTitle",
+      fields: { title: Fields.title().translatable() },
+    });
+    const result = await createDocumentTranslationPatch({
+      contentType,
+      document: { title: { _tag: "Translatable", en: { text: "Hello", headingLevel: "h3" } } },
+      from: en,
+      to: [es],
+      overwrite: false,
+      service,
+    });
+    expect(result.patch.title).toEqual({
+      _tag: "Translatable",
+      en: { text: "Hello", headingLevel: "h3" },
+      es: { text: "es:Hello", headingLevel: "h3" },
+    });
+  });
+
   it("translates multiple target languages without overwriting filled values", async () => {
     const result = await createDocumentTranslationPatch({
       contentType: Page,

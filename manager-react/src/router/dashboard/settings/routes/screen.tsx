@@ -1,6 +1,7 @@
 import { ManagerPage, PageHeader } from '@/components/manager-page'
 ;('use client')
 
+import { getListField } from '@rakun-kit/core/client'
 import type { MaybeTranslatableValue } from '@rakun-kit/core/client'
 import { useQueries } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -161,7 +162,7 @@ export const ManagerSettingsRoutesScreen = () => {
         contentType,
         (data?.items ?? []).map((item) => ({
           value: item._id,
-          label: String(getTranslation(item[labelField]) || item._id),
+          label: String(getTranslation(getListField(item, [labelField])) || item._id),
         })),
       ] as const
     })

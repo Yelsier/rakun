@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import {
-  ensureRakunInitialized,
+  ensureRakunBootstrap,
   getRakunBootstrapOptions,
   handleMediaBinaryUpload,
   handlePublicMediaRequest,
@@ -17,6 +17,11 @@ import {
 } from "./media";
 import { rakunExpressCrud } from "./crud";
 import {
+  initializeRakunExpress,
+  type RakunExpressBootstrap,
+} from "./bootstrap";
+import { createExpressPlatform } from "./platform";
+import {
   rakunExpressRealtime,
   type RakunExpressRealtimeOptions,
 } from "./realtime";
@@ -24,6 +29,7 @@ import {
 export type RakunExpressIntegration = (router: Router) => void;
 
 export type RakunExpressOptions = {
+  bootstrap?: RakunExpressBootstrap;
   healthPath?: string | false;
   integrations?: RakunExpressIntegration[];
   realtime?: false | RakunExpressRealtimeOptions;
@@ -88,13 +94,23 @@ export const rakunExpress = (
   } = options;
 
   const router = express.Router();
+  if (options.bootstrap) {
+    const bootstrap =
+      typeof options.bootstrap === "function"
+        ? options.bootstrap()
+        : options.bootstrap;
+    ensureRakunBootstrap({
+      ...bootstrap,
+      platform: bootstrap.platform ?? createExpressPlatform(),
+    });
+  }
   const localMediaConfig = getLocalMediaServiceConfig(
     getRakunBootstrapOptions()?.media,
   );
 
   router.use(async (_req, _res, next) => {
     try {
-      await ensureRakunInitialized();
+      await initializeRakunExpress();
       next();
     } catch (error) {
       next(error);
@@ -186,3 +202,4 @@ export {
 } from "./web";
 export * from "./media";
 export * from './platform'
+export * from "./bootstrap";

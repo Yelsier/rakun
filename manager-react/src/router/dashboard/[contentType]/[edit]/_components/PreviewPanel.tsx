@@ -136,12 +136,17 @@ export const PreviewPanel = ({ className }: { className?: string }) => {
         className="relative min-h-0 flex-1 overflow-hidden"
         aria-busy={previewState.isPreviewPending}
       >
-        {previewState.isPreviewPending ? (
+        {previewState.isPreviewPending ||
+        (previewState.previewWaitingForFields && previewState.previewUrl) ? (
           <span
             role="status"
-            className="absolute right-4 top-1 z-10 rounded bg-background px-2 text-xs text-muted-foreground"
+            className="absolute right-4 top-1 z-10 max-w-[calc(100%_-_2rem)] rounded bg-background px-2 text-xs text-muted-foreground"
           >
-            {t('contentEdit.updating')}
+            {t(
+              previewState.isPreviewPending
+                ? 'contentEdit.updating'
+                : 'contentEdit.previewWaitingForFields'
+            )}
           </span>
         ) : null}
         {previewState.previewUrl ? (
@@ -168,7 +173,11 @@ export const PreviewPanel = ({ className }: { className?: string }) => {
             role="status"
             className="flex h-full items-center justify-center p-4 text-sm text-muted-foreground"
           >
-            {t('contentEdit.loadingPreview')}
+            {t(
+              previewState.previewWaitingForFields
+                ? 'contentEdit.previewWaitingForFields'
+                : 'contentEdit.loadingPreview'
+            )}
           </div>
         )}
       </div>

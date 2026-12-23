@@ -2,6 +2,7 @@
 
 import type { EncodedContentType } from '@rakun-kit/core/client'
 import type { ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import type { ManagerResolvedRoute } from './router/shared/types'
 
 import { AppSidebar, type ManagerSidebarItem } from './components/app-sidebar'
@@ -9,6 +10,8 @@ import BreadcrumbComponent from './components/bread-crumb'
 import { ScrollArea } from './components/ui/scroll-area'
 import { Separator } from './components/ui/separator'
 import { ManagerHelpProvider } from './help/manager-help'
+import { WorkspaceHeaderContext } from './state/workspace-header'
+import { cn } from './lib/utils'
 import {
   SidebarHeader,
   SidebarInset,
@@ -67,6 +70,20 @@ export const ManagerDashboardLayout = ({
   headerEnd,
 }: ManagerDashboardLayoutProps) => {
   const hasInternalPageScroll = route?.kind === 'content-create' || route?.kind === 'content-edit'
+  const [workspaceHeaderTarget, setWorkspaceHeaderTarget] = useState<HTMLDivElement | null>(null)
+  const [workspaceHeaderOccupied, setWorkspaceHeaderOccupied] = useState(false)
+  const workspaceHeader = useMemo(
+    () =>
+      hasInternalPageScroll
+        ? {
+            target: workspaceHeaderTarget,
+            metadata: headerEnd,
+            setOccupied: setWorkspaceHeaderOccupied,
+          }
+        : null,
+    [hasInternalPageScroll, headerEnd, workspaceHeaderTarget]
+  )
+  const compactHeader = hasInternalPageScroll && workspaceHeaderOccupied
 
   return (
     <SidebarProvider className="fixed inset-0 min-h-0 overflow-hidden">
@@ -81,29 +98,54 @@ export const ManagerDashboardLayout = ({
           />
         )}
         <SidebarInset className="min-h-0 overflow-hidden">
-          <SidebarHeader
-            className="flex h-16 shrink-0 flex-row items-center justify-between gap-2 px-[var(--manager-page-inline)]"
-            data-slot="manager-header"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <SidebarTrigger className="-ml-1" />
-              <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-              {headerStart ?? (
-                <BreadcrumbComponent basePath={basePath} pathname={pathname} route={route} />
+          <WorkspaceHeaderContext.Provider value={workspaceHeader}>
+            <SidebarHeader
+              className={cn(
+                'flex shrink-0 flex-row items-center justify-between gap-2 px-[var(--manager-page-inline)]',
+                compactHeader
+                  ? 'h-14 max-sm:h-auto max-sm:min-h-14 max-sm:py-2.5 max-[360px]:gap-1 max-[360px]:px-2'
+                  : 'h-16'
               )}
-            </div>
-            {headerEnd}
-          </SidebarHeader>
+              data-slot="manager-header"
+            >
+              <div
+                className={cn(
+                  'flex min-w-0 flex-1 items-center gap-2',
+                  compactHeader && 'max-sm:mt-1 max-sm:flex-none max-sm:self-start'
+                )}
+              >
+                <SidebarTrigger className="-ml-1" />
+                <Separator
+                  orientation="vertical"
+                  className={cn(
+                    'mr-2 data-[orientation=vertical]:h-4',
+                    compactHeader && 'max-sm:hidden'
+                  )}
+                />
+                <div className={cn('min-w-0', compactHeader && 'max-sm:hidden')}>
+                  {headerStart ?? (
+                    <BreadcrumbComponent basePath={basePath} pathname={pathname} route={route} />
+                  )}
+                </div>
+              </div>
+              <div
+                ref={setWorkspaceHeaderTarget}
+                className={cn('min-w-0 shrink-0', compactHeader && 'max-sm:flex-1 max-sm:shrink')}
+              >
+                {!compactHeader ? headerEnd : null}
+              </div>
+            </SidebarHeader>
 
-          {hasInternalPageScroll ? (
-            <div className="min-h-0 flex-1 overflow-hidden" data-slot="manager-page">
-              {children}
-            </div>
-          ) : (
-            <ScrollArea className="min-h-0 flex-1" data-slot="manager-page">
-              {children}
-            </ScrollArea>
-          )}
+            {hasInternalPageScroll ? (
+              <div className="min-h-0 flex-1 overflow-hidden" data-slot="manager-page">
+                {children}
+              </div>
+            ) : (
+              <ScrollArea className="min-h-0 flex-1" data-slot="manager-page">
+                {children}
+              </ScrollArea>
+            )}
+          </WorkspaceHeaderContext.Provider>
         </SidebarInset>
       </ManagerHelpProvider>
     </SidebarProvider>

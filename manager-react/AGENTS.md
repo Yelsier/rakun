@@ -45,6 +45,12 @@ It must remain usable from external adapters. Do not assume it always runs insid
   prompts so dialogs stay consistent across the manager.
 - Use `lucide-react` icons when a suitable icon exists.
 - Keep manager screens dense, clear, and functional; avoid landing-page composition.
+- Use the internal `FilterActions` component for filter form Apply/Reset actions.
+  Follow the filter form actions recipe in `design/DESIGN_SYSTEM.md`; do not
+  duplicate its alignment, labels, icons, sizes or action order in each screen.
+- Use `DetailsButton` for table inspection controls, following the table inspection
+  recipe in `design/DESIGN_SYSTEM.md`. Avoid duplicating destructive detail actions
+  in an inspection row.
 
 ## Forms
 

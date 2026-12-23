@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import {
   checkFailureCase,
@@ -17,7 +18,7 @@ import {
 } from "../../api/hooks/runContentHooks";
 
 export const deleteHandler =
-  (db: Db, getService: () => DBService) =>
+  (db: Db, getService: () => DBService, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     filter: Filter<T>,
@@ -32,7 +33,10 @@ export const deleteHandler =
       versioned ||
       hasContentHooks(contentType, ["beforeDelete", "afterDelete"]);
     const before = needsDocuments
-      ? await db.collection(contentType.name).find(transformedFilter).toArray()
+      ? await db
+          .collection(contentType.name)
+          .find(transformedFilter, context)
+          .toArray()
       : [];
     const documents = transformObjectIdsToStrings(
       before,
@@ -46,21 +50,30 @@ export const deleteHandler =
       options,
     });
 
-    await db.collection(contentType.name).deleteMany(transformedFilter);
+    await db
+      .collection(contentType.name)
+      .deleteMany(transformedFilter, context);
 
     if (versioned) {
-      await Promise.all(
-        before.map((document) =>
-          recordContentVersion(db, contentType, {
+      const record = (document: (typeof before)[number]) =>
+        recordContentVersion(
+          db,
+          contentType,
+          {
             operation: "delete",
             actorId: options?.actorId,
             reason: options?.reason,
             before: document,
             after: null,
             revision: Number(document._revision ?? 0) + 1,
-          }),
-        ),
-      );
+          },
+          context,
+        );
+      if (context?.session) {
+        for (const document of before) await record(document);
+      } else {
+        await Promise.all(before.map(record));
+      }
     }
 
     await runAfterDeleteHook({

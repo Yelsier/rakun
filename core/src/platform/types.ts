@@ -47,8 +47,14 @@ export type RealtimeMetadata =
       endpoint: string
     }
 
+export type RealtimeDiagnostics = {
+  subscribers: number
+  topics?: number
+}
+
 export interface RealtimeProvider {
   readonly metadata: RealtimeMetadata
+  diagnostics?: () => RealtimeDiagnostics
   subscribe(topic: string, onChange: () => void, options?: { intervalMs?: number }): () => void
   publish(topic: string): void
 }

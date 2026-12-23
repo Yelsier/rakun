@@ -12,7 +12,11 @@ export default function Counter({ initial = 0 }: Props<'Counter'>) {
   return (
     <section className="preview-counter">
       <span>{t({ key: 'previewBun.counterLabel' })}</span>
-      <button type="button" onClick={() => setValue((current) => current + 1)}>
+      <button
+        type="button"
+        data-rakun-field="initial"
+        onClick={() => setValue((current) => current + 1)}
+      >
         + {value}
       </button>
     </section>

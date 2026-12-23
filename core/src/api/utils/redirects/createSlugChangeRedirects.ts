@@ -1,3 +1,4 @@
+import { mapSequential } from '../../../commands/context'
 import { Redirect } from '../../../internal-content-types'
 import type { ManagerUserSchema } from '../../../internal-content-types/ManagerUser'
 import { isAdminRole } from '../../../lib/ManagerRolePolicy'
@@ -7,7 +8,7 @@ import {
   type Permission,
 } from '../../../lib/Permissions'
 import type { DBOutput } from '../../../lib/types'
-import { getMongoService } from '../../../orm'
+import { getCommandDatabase as getMongoService } from '../../../commands/context'
 import type { SlugPathChange } from '../../../schemas/manager/slugRedirects'
 import {
   createManagerNotification,
@@ -112,8 +113,7 @@ const notifyRedirectEnableRequested = async ({
     (user) => canEnableRedirect(user) && user._id !== authorId,
   )
 
-  await Promise.all(
-    recipients.map((user) =>
+  await mapSequential(recipients, (user) =>
       createManagerNotification({
         userId: user._id,
         authorId,
@@ -122,9 +122,7 @@ const notifyRedirectEnableRequested = async ({
         contentType: 'Redirect',
         documentId: redirectId,
         text: `Enable permanent redirect ${change.from} → ${change.to} for ${sourceContentType}/${sourceDocumentId}`,
-      }),
-    ),
-  )
+      }))
 }
 
 export const createSlugChangeRedirects = async ({

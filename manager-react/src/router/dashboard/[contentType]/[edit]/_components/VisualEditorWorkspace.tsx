@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslations, translateLayoutModuleLabel } from '@/i18n'
 import { cn } from '@/lib/utils'
 
+const MAX_TREE_WIDTH = 320
+
 const ResizeHandle = ({
   value,
   min,
@@ -74,9 +76,10 @@ export const VisualEditorWorkspace = () => {
   const page = useEditPageContext()
   const snapshot = useVisualSnapshot()
   const surface = useVisualSurface()!
-  const [treeWidth, setTreeWidth] = useState(256)
+  const [treeWidth, setTreeWidth] = useState(MAX_TREE_WIDTH)
   const [inspectorWidth, setInspectorWidth] = useState(360)
   const [structureOpen, setStructureOpen] = useState(false)
+  const backButtonRef = useRef<HTMLButtonElement>(null)
   const latestPage = useRef(page)
   latestPage.current = page
   const selected = resolveVisualModule(snapshot.groups, snapshot.selectedId)
@@ -84,6 +87,20 @@ export const VisualEditorWorkspace = () => {
   const layout = page.routeLayout.routeLayoutModules.find(
     (module) => page.activeTab === `layout:${module._id}`
   )
+  const inspectorBack = surface.inspectorBack?.tab === page.activeTab ? surface.inspectorBack : null
+  const back =
+    modulePanel && selected?.group.parentId
+      ? {
+          label: t('contentEdit.backToModule'),
+          onBack: () => surface.select(selected.group.parentId!),
+        }
+      : (inspectorBack ??
+        (!modulePanel && snapshot.selectedId
+          ? {
+              label: t('contentEdit.backToModule'),
+              onBack: () => surface.select(snapshot.selectedId!),
+            }
+          : null))
   const title = modulePanel
     ? (selected?.item.title ?? t('contentEdit.selectModule'))
     : layout
@@ -99,6 +116,9 @@ export const VisualEditorWorkspace = () => {
   useEffect(() => {
     setStructureOpen(false)
   }, [snapshot.selectedId, page.activeTab])
+  useEffect(() => {
+    if (inspectorBack) backButtonRef.current?.focus()
+  }, [inspectorBack])
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let last = ''
@@ -121,7 +141,7 @@ export const VisualEditorWorkspace = () => {
           return
         last = state
         void page.previewState.handlePreview({ automatic: true })
-      }, 700)
+      }, 150)
     }
     window.addEventListener('rakun-manager:field-change', changed)
     return () => {
@@ -174,7 +194,7 @@ export const VisualEditorWorkspace = () => {
             surface.mobileView === 'structure' ? 'block md:hidden' : 'hidden',
             'xl:block',
             structureOpen &&
-              'md:absolute md:inset-y-0 md:left-0 md:z-30 md:block md:w-72 md:shadow-xl xl:relative xl:z-auto xl:w-auto xl:shadow-none'
+              'md:absolute md:inset-y-0 md:left-0 md:z-30 md:block md:w-[var(--page-tree-width)] md:shadow-xl xl:relative xl:z-auto xl:w-auto xl:shadow-none'
           )}
         >
           <PageStructure />
@@ -182,7 +202,7 @@ export const VisualEditorWorkspace = () => {
             label={t('contentEdit.pageStructure')}
             value={treeWidth}
             min={224}
-            max={320}
+            max={MAX_TREE_WIDTH}
             onChange={setTreeWidth}
             edge="right"
           />
@@ -224,32 +244,38 @@ export const VisualEditorWorkspace = () => {
             edge="left"
           />
           <div className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3 py-1">
-            <div
-              ref={surface.setIconHost}
-              hidden={!modulePanel}
-              className="shrink-0 empty:hidden"
-              data-rakun-visual-module-icon
-            />
-            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
-              {title}
-            </h2>
+            {back ? (
+              <Button
+                ref={backButtonRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0"
+                aria-label={back.label}
+                onClick={back.onBack}
+              >
+                <ArrowLeft />
+              </Button>
+            ) : null}
+            <div className="min-w-0 flex-1 py-1">
+              <h2 className="truncate text-sm font-semibold" title={title}>
+                {title}
+              </h2>
+              {modulePanel && selected?.item.typeTitle && selected.item.typeTitle !== title ? (
+                <p
+                  className="truncate text-xs text-muted-foreground"
+                  title={selected.item.typeTitle}
+                >
+                  {selected.item.typeTitle}
+                </p>
+              ) : null}
+            </div>
             <div
               ref={surface.setActionsHost}
               hidden={!modulePanel}
               className="shrink-0 empty:hidden"
               data-rakun-visual-module-actions
             />
-            {!modulePanel && snapshot.selectedId ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('contentEdit.backToModule')}
-                onClick={() => surface.select(snapshot.selectedId!)}
-              >
-                <ArrowLeft />
-              </Button>
-            ) : null}
           </div>
           {modulePanel && selected?.group.source === 'template' ? (
             <div className="manager-status manager-status-warning shrink-0 border-b px-3 py-2 text-xs">

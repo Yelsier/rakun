@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useState, type ReactNode } from 'react'
+import type { PageModule } from '@rakun-kit/core/contracts'
+import { registerRakunPreviewModule } from '@rakun-kit/react/preview'
 
 export type RakunModuleInstrumentationMeta = {
   entryType: 'content' | 'layout' | 'template'
@@ -21,6 +23,7 @@ type BoundaryProps = {
   __rakunModuleBoundary: true
   meta: RakunModuleInstrumentationMeta
   children: ReactNode
+  module?: PageModule
 }
 
 // React DOM exposes the owning host fiber on DOM nodes. Keep this private API
@@ -162,9 +165,38 @@ const connectInstrumentation = () => {
 
 export function RakunModuleInstrumentation({
   __rakunModuleBoundary: _boundary,
-  meta: _meta,
+  meta,
   children,
+  module,
 }: BoundaryProps) {
   useEffect(connectInstrumentation, [])
-  return children
+  const [working, setWorking] = useState<{
+    source: PageModule
+    value: Record<string, unknown>
+  } | null>(null)
+  // RSC has already evaluated server components. Only an unevaluated client
+  // component still carries the original module props across this boundary.
+  const canRender =
+    !!module &&
+    isValidElement<Record<string, unknown>>(children) &&
+    (typeof children.type === 'function' || typeof children.type === 'object') &&
+    children.props._id === module._id &&
+    children.props._type === module._type
+  useEffect(() => {
+    if (!canRender || !module || meta.entryType === 'layout' || meta.moduleIndex === undefined)
+      return
+    return registerRakunPreviewModule(
+      {
+        entryType: meta.entryType,
+        moduleIndex: meta.moduleIndex,
+        moduleType: meta.moduleType,
+        index: meta.index,
+      },
+      module,
+      (value) => setWorking({ source: module, value })
+    )
+  }, [canRender, module, meta.entryType, meta.moduleIndex, meta.moduleType, meta.index])
+  return canRender && isValidElement<Record<string, unknown>>(children)
+    ? cloneElement(children, working?.source === module ? working.value : module)
+    : children
 }

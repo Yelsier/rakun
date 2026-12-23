@@ -69,7 +69,7 @@ const EditSectionTab = ({
   )
 }
 
-export const EditSectionNavigation = () => {
+export const EditSectionNavigation = ({ variant = 'rail' }: { variant?: 'rail' | 'form' }) => {
   const t = useTranslations()
   const { isMobile } = useSidebar()
   const {
@@ -150,15 +150,25 @@ export const EditSectionNavigation = () => {
       : []),
   ]
 
+  if (variant === 'form' && editSections.length < 2) return null
+  const horizontal = variant === 'form' || isMobile
+
   return (
     <nav
-      className="shrink-0 border-b bg-muted/20 md:flex md:min-h-0 md:w-14 md:flex-col md:border-r md:border-b-0 md:p-0"
+      className={cn(
+        'shrink-0 border-b',
+        variant === 'rail' &&
+          'bg-muted/20 md:flex md:min-h-0 md:w-14 md:flex-col md:border-r md:border-b-0 md:p-0'
+      )}
       data-tour="content-edit-tabs"
     >
-      {isMobile ? (
+      {horizontal ? (
         <TabsList
           variant="line"
-          className="flex h-13 w-full max-w-full flex-row items-center justify-start gap-1 overflow-x-auto overflow-y-hidden rounded-none px-3 py-2"
+          className={cn(
+            'flex h-13 w-full max-w-full flex-row items-center justify-start gap-1 overflow-x-auto overflow-y-hidden rounded-none py-2',
+            variant === 'rail' && 'px-3'
+          )}
         >
           {editSections.map((section) => (
             <EditSectionTab key={section.value} orientation="horizontal" section={section} />

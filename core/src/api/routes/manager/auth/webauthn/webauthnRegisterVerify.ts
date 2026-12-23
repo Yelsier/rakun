@@ -1,3 +1,4 @@
+import { observeSecurityCommand } from '../../../../../commands/lifecycle'
 import {
   RegistrationResponseJSON,
   verifyRegistrationResponse,
@@ -19,7 +20,7 @@ import { getPlatform } from '../../../../../platform'
 
 const toBase64URL = (buf: Buffer) => buf.toString("base64url");
 
-export const webauthnRegisterVerifyHandler = async ({
+const webauthnRegisterVerifyHandlerCommand = async ({
   ctx,
   input,
 }: {
@@ -138,3 +139,5 @@ export const webauthnRegisterVerifyHandler = async ({
     recoveryCodes: recovery?.codes ?? [],
   };
 };
+
+export const webauthnRegisterVerifyHandler = observeSecurityCommand('security.webauthnRegisterVerify', webauthnRegisterVerifyHandlerCommand)

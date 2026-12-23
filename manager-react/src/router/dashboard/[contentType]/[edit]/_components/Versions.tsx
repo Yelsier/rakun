@@ -1,5 +1,8 @@
 'use client'
 
+import { withScheduleConfirmation } from '../../../schedules/saveConfirmation'
+import { getActionErrorMessage } from '@/helpers/get-action-error-message'
+
 import type { ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
@@ -620,10 +623,16 @@ export const VersionHistory = ({
   const restoreMutation = useManagerMutation('manager.versions.restore')
 
   const restoreVersion = async (versionId: string) => {
-    await restoreMutation.mutateAsync({
-      versionId,
-      reason: 'manager restore',
-    })
+    const confirmation = await withScheduleConfirmation(
+      (scheduleDecision) =>
+        restoreMutation.mutateAsync({
+          versionId,
+          scheduleDecision,
+          reason: 'manager restore',
+        }),
+      t
+    )
+    if (!confirmation.saved) return
     toast.success(t('contentEdit.versionRestored'))
     await versionsQuery.refetch()
     await onRestored?.()
@@ -676,7 +685,11 @@ export const VersionHistory = ({
                   variant="outline"
                   size="sm"
                   loading={restoreMutation.isPending}
-                  onClick={() => void restoreVersion(version._id)}
+                  onClick={() =>
+                    void restoreVersion(version._id).catch((error) =>
+                      toast.error(getActionErrorMessage(error, t('schedules.actionError')))
+                    )
+                  }
                 >
                   <RotateCcw />
                   {t('common.restore')}

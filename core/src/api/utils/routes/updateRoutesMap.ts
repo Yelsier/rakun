@@ -1,4 +1,9 @@
 import {
+  getCommandScope,
+  mapSequential,
+  sequence,
+} from "../../../commands/context";
+import {
   RouteMap,
   Language,
   Route,
@@ -78,6 +83,11 @@ const getGroupRouteItems = async ({
 };
 
 export const regenerateAllRoutesMap = async (): Promise<void> => {
+  if (getCommandScope() && !getCommandScope()!.reacting) {
+    getCommandScope()!.rebuildRoutes = true;
+    return;
+  }
+
   Logger.addTrace("routes.regenerateAll: start");
   const { routes, languages, routeSettings, db } = await loadRouteData();
   Logger.addTrace("routes.regenerateAll: data loaded", {
@@ -92,29 +102,28 @@ export const regenerateAllRoutesMap = async (): Promise<void> => {
   });
 
   const routesMap: RouteMapItemInput[] = (
-    await Promise.all(
-      routes
-        .filter((r) => r.hasPage)
-        .map(async (route) => {
-          const routFields = getRouteFields(route);
-          const localeVariants = await getRouteLocaleVariants(db, route._id);
-          const routesItems = (
-            await db.list(getContentTypeByName(route.contentType), {
-              filter: getActiveContentFilter(route.contentType),
-              options: { limit: "all", fields: routFields },
-            })
-          ).items;
+    await mapSequential(
+      routes.filter((r) => r.hasPage),
+      async (route) => {
+        const routFields = getRouteFields(route);
+        const localeVariants = await getRouteLocaleVariants(db, route._id);
+        const routesItems = (
+          await db.list(getContentTypeByName(route.contentType), {
+            filter: getActiveContentFilter(route.contentType),
+            options: { limit: "all", fields: routFields },
+          })
+        ).items;
 
-          return await generateRouteMapItems(
-            [...routesItems],
-            route,
-            languages,
-            routes,
-            routeSettings,
-            languages,
-            localeVariants,
-          );
-        }),
+        return await generateRouteMapItems(
+          [...routesItems],
+          route,
+          languages,
+          routes,
+          routeSettings,
+          languages,
+          localeVariants,
+        );
+      },
     )
   )
     .flat()
@@ -140,6 +149,8 @@ export async function updateSingleRouteMap({
   contentTypeId: string;
   previousGroupIds?: readonly string[];
 }): Promise<void> {
+  if (getCommandScope() && !getCommandScope()!.reacting) return;
+
   Logger.addTrace("routes.updateSingle: start", {
     contentType,
     contentTypeId,
@@ -207,9 +218,9 @@ export async function updateSingleRouteMap({
     groups: groupIds.length,
   });
 
-  const [routesItems, localeVariants] = await Promise.all([
-    getGroupRouteItems({ db, contentType, groupIds, route }),
-    getRouteLocaleVariants(db, route._id),
+  const [routesItems, localeVariants] = await sequence([
+    () => getGroupRouteItems({ db, contentType, groupIds, route }),
+    () => getRouteLocaleVariants(db, route._id),
   ]);
   const routesMap = await generateRouteMapItems(
     [...routesItems],
@@ -234,6 +245,8 @@ export async function updateSingleRouteMap({
 export async function updateLanguageRoutesMap(
   language: DBOutput<Language>,
 ): Promise<void> {
+  if (getCommandScope() && !getCommandScope()!.reacting) return;
+
   Logger.addTrace("routes.updateLanguage: start", {
     languageId: language._id,
     languageCode: language.code,
@@ -256,29 +269,28 @@ export async function updateLanguageRoutesMap(
   });
 
   const routesMap: RouteMapItemInput[] = (
-    await Promise.all(
-      routes
-        .filter((r) => r.hasPage as boolean)
-        .map(async (route) => {
-          const routFields = getRouteFields(route);
-          const localeVariants = await getRouteLocaleVariants(db, route._id);
-          const routesItems = (
-            await db.list(getContentTypeByName(route.contentType)!, {
-              filter: getActiveContentFilter(route.contentType),
-              options: { limit: "all", fields: routFields },
-            })
-          ).items;
+    await mapSequential(
+      routes.filter((r) => r.hasPage as boolean),
+      async (route) => {
+        const routFields = getRouteFields(route);
+        const localeVariants = await getRouteLocaleVariants(db, route._id);
+        const routesItems = (
+          await db.list(getContentTypeByName(route.contentType)!, {
+            filter: getActiveContentFilter(route.contentType),
+            options: { limit: "all", fields: routFields },
+          })
+        ).items;
 
-          return await generateRouteMapItems(
-            [...routesItems],
-            route,
-            [language],
-            routes,
-            routeSettings,
-            languages,
-            localeVariants,
-          );
-        }),
+        return await generateRouteMapItems(
+          [...routesItems],
+          route,
+          [language],
+          routes,
+          routeSettings,
+          languages,
+          localeVariants,
+        );
+      },
     )
   )
     .flat()
@@ -297,6 +309,8 @@ export async function updateLanguageRoutesMap(
 export async function updateRouteRouteMap(
   route: DBOutput<Route>,
 ): Promise<void> {
+  if (getCommandScope() && !getCommandScope()!.reacting) return;
+
   Logger.addTrace("routes.updateRoute: start", {
     routeId: route._id,
     contentType: route.contentType,
@@ -321,7 +335,7 @@ export async function updateRouteRouteMap(
     items: subRoutes.length,
   });
 
-  await Promise.all(subRoutes.map(updateRouteRouteMap));
+  await mapSequential(subRoutes, updateRouteRouteMap);
 
   if (!route.hasPage) {
     Logger.addTrace("routes.updateRoute: skipped route without page", {

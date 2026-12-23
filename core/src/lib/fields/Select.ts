@@ -28,6 +28,7 @@ export type SelectMeta<
   ui: Multiple extends true ? 'MultiSelect' : 'Select'
   options: Options
   isMultiple: Multiple
+  segmented?: boolean
   minItems?: number
   maxItems?: number
   capabilities: FieldCapabilities
@@ -36,6 +37,7 @@ export type SelectMeta<
 export type EncodedSelectField = EncodedField & {
   options: string[]
   isMultiple: boolean
+  segmented?: boolean
   minItems?: number
   maxItems?: number
 }
@@ -43,6 +45,7 @@ export type EncodedSelectField = EncodedField & {
 type SelectOptions<Options extends readonly string[], Multiple extends boolean> = {
   options: Options
   multiple: Multiple
+  segmented?: boolean
   minItems?: number
   maxItems?: number
 }
@@ -58,14 +61,17 @@ type SelectFieldCore<
   Multiple extends boolean,
   State extends FieldState,
 > = SelectFieldBase<Options, Multiple, State> & {
-  multiple: <TThis extends SelectFieldBase<Options, Multiple, FieldState>>(
+  segmented: <TThis extends SelectFieldBase<Options, Multiple, any>>(
+    this: TThis
+  ) => SelectField<Options, Multiple, FieldStateOf<TThis>>
+  multiple: <TThis extends SelectFieldBase<Options, Multiple, any>>(
     this: TThis
   ) => SelectField<Options, true, FieldStateOf<TThis>>
-  min: <TThis extends SelectFieldBase<Options, Multiple, FieldState>>(
+  min: <TThis extends SelectFieldBase<Options, Multiple, any>>(
     this: Multiple extends true ? TThis : never,
     count: number
   ) => SelectField<Options, Multiple, FieldStateOf<TThis>>
-  max: <TThis extends SelectFieldBase<Options, Multiple, FieldState>>(
+  max: <TThis extends SelectFieldBase<Options, Multiple, any>>(
     this: Multiple extends true ? TThis : never,
     count: number
   ) => SelectField<Options, Multiple, FieldStateOf<TThis>>
@@ -101,6 +107,7 @@ function makeSelectField<
         ui: (options.multiple ? 'MultiSelect' : 'Select') as SelectMeta<Options, Multiple>['ui'],
         options: options.options,
         isMultiple: options.multiple,
+        segmented: options.segmented,
         minItems: options.minItems,
         maxItems: options.maxItems,
         capabilities: {
@@ -110,16 +117,19 @@ function makeSelectField<
       state,
       schemas: sameSchemas(() => buildSelectSchema(options)),
     }),
-    multiple: function <TThis extends SelectFieldBase<Options, Multiple, FieldState>>(this: TThis) {
+    segmented: function <TThis extends SelectFieldBase<Options, Multiple, any>>(this: TThis) {
+      return makeSelectField({ ...options, segmented: true }, this.state as FieldStateOf<TThis>)
+    },
+    multiple: function <TThis extends SelectFieldBase<Options, Multiple, any>>(this: TThis) {
       return makeSelectField({ ...options, multiple: true }, this.state as FieldStateOf<TThis>)
     },
-    min: function <TThis extends SelectFieldBase<Options, Multiple, FieldState>>(
+    min: function <TThis extends SelectFieldBase<Options, Multiple, any>>(
       this: Multiple extends true ? TThis : never,
       count: number
     ) {
       return makeSelectField({ ...options, minItems: count }, this.state as FieldStateOf<TThis>)
     },
-    max: function <TThis extends SelectFieldBase<Options, Multiple, FieldState>>(
+    max: function <TThis extends SelectFieldBase<Options, Multiple, any>>(
       this: Multiple extends true ? TThis : never,
       count: number
     ) {

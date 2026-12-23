@@ -1,3 +1,4 @@
+import { withOperationContext } from '../../../../commands/lifecycle'
 import { Logger } from "../../../../lib/Logger";
 import { syncAdminRole } from "../../../../internal-content-types/syncAdminRole";
 import { getMongoService } from "../../../../orm";
@@ -8,7 +9,7 @@ import {
 } from "../../../../schemas/manager/backups";
 import { checkPermissions } from "../../../utils/checkPermissions";
 
-export const restoreBackupHandler = async ({
+const restoreBackupHandlerCommand = async ({
   input,
   ctx,
 }: {
@@ -30,3 +31,6 @@ export const restoreBackupHandler = async ({
   });
   return result;
 };
+
+export const restoreBackupHandler = (args: Parameters<typeof restoreBackupHandlerCommand>[0]) =>
+  withOperationContext(args.ctx, () => restoreBackupHandlerCommand(args))

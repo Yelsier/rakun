@@ -1,6 +1,6 @@
 import { Language } from "../../internal-content-types";
 import type { DBOutput } from "../../lib/types";
-import { getMongoService } from "../../orm";
+import { getCommandDatabase as getMongoService } from '../../commands/context'
 
 export const getLanguages = async (): Promise<DBOutput<typeof Language>[]> => {
   const db = await getMongoService();

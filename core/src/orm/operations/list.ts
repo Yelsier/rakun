@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import type { MongoOperationContext } from "../mongoContext";
 
 import { checkFailureCase } from "../dbService";
 import { transformObjectIdsToStrings } from "../utils/transformObjectIdsToStrings";
@@ -7,7 +8,7 @@ import ContentType from "../../lib/ContentType";
 import { DBOutput, Query } from "../../lib/types";
 
 export const listhandler =
-  (db: Db) =>
+  (db: Db, context?: MongoOperationContext) =>
   async <T extends ContentType>(
     contentType: T,
     query: Query<T>,
@@ -44,13 +45,13 @@ export const listhandler =
     const items = transformObjectIdsToStrings(
       await db
         .collection(contentType.name)
-        .find<DBOutput<T>>(dbFilter, optionsQuery)
+        .find<DBOutput<T>>(dbFilter, { ...optionsQuery, ...context })
         .toArray(),
     ) as DBOutput<T>[];
 
     const totalItems = await db
       .collection(contentType.name)
-      .countDocuments(dbFilter);
+      .countDocuments(dbFilter, context);
 
     return { totalItems, items };
   };

@@ -338,6 +338,28 @@ describe('route map helpers', () => {
     )
   })
 
+  it('uses identifier paths for hidden home pages in every language', () => {
+    const english = makeLanguage({ code: 'en', default: true })
+    const spanish = makeLanguage({ code: 'es' })
+    const route = makeRoute({ contentType: 'Page' })
+    const routeSettings = {
+      key: 'default',
+      homePage: { _id: 'home-primary' },
+    } as DBOutput<RouteSettings>
+
+    for (const language of [english, spanish]) {
+      const item = {
+        _id: 'hidden-home-variant',
+        _localeVariantGroupId: 'home-primary',
+        slug: { _tag: 'Translatable', en: 'home', es: 'inicio' },
+        _visibility: 'hidden',
+      }
+      expect(
+        buildRoutePath(item, route, language, '', [english, spanish], routeSettings)
+      ).toBe(language.default ? '/hidden-home-variant/' : '/es/hidden-home-variant/')
+    }
+  })
+
   it('maps home page group to roots when settings point at a variant', async () => {
     const english = makeLanguage({ code: 'en', default: true })
     const spanish = makeLanguage({ code: 'es' })

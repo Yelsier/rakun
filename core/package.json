@@ -32,6 +32,7 @@
   ],
   "dependencies": {
     "@simplewebauthn/server": "^13.3.0",
+    "cron-parser": "^5.10.7",
     "lib0": "^0.2.117",
     "otpauth": "^9.5.0",
     "qrcode": "^1.5.4",
@@ -130,6 +131,12 @@
       "import": "./dist/esm/plugins.js",
       "require": "./dist/cjs/plugins.js",
       "default": "./dist/esm/plugins.js"
+    },
+    "./events": {
+      "types": "./dist/esm/events/index.d.ts",
+      "import": "./dist/esm/events/index.js",
+      "require": "./dist/cjs/events/index.js",
+      "default": "./dist/esm/events/index.js"
     },
     "./event-log": {
       "types": "./dist/esm/eventLog/index.d.ts",

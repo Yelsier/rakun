@@ -32,31 +32,141 @@ Import the stylesheet exactly once. `ManagerBrowserApp` owns browser-history
 navigation. Use `ManagerRuntimeApp` when the host supplies navigation.
 
 Built-in screens are split by manager route and loaded on first visit. Lucide
-names configured for content-type and module-picker icons remain unrestricted;
-the manager accepts kebab-case or PascalCase names and loads the selected icon
-on demand.
+names configured for content-type navigation icons remain unrestricted; the
+manager accepts kebab-case or PascalCase names and loads the selected icon
+on demand. Modules use text and previews without configurable icons; field labels
+automatically show a discreet icon for their field type. Remove `modulePicker.icon`
+from content-type definitions.
 
 ## Built-in screen presentation
 
 Built-in screens use a shared page header, separate filter toolbar and page footer.
 Resource Save actions stay in the resource header; Profile, Home page and literal
-forms keep independent save scopes. The editor puts Save after its utility actions.
+forms keep independent save scopes. Built-in content editors place their actions
+in the dashboard header, leaving the workspace height for fields and preview.
+Custom dashboard layouts keep the local editor toolbar without extra host setup.
 The manager uses bundled Inter, accessible action colors and semantic status tokens
 in both themes, and honors reduced motion. Hosts overriding CSS should preserve
 focus indicators, viewport insets, touch targets and internal workspace scrolling.
-Page recipes are internal and are not package exports.
+Filter forms share an inline-end action row (right in LTR): Apply filters with a filter icon,
+then Reset with a counterclockwise arrow. Reset clears draft/applied filters and
+pagination. Page and filter recipes are internal and are not package exports.
+
+## Schedules and events
+
+The editor groups the live publication status, immediate publication actions and
+scheduling beside Save. Status comes from the server independently of working
+edits; saving or discarding edits never restores an old publication state. For
+saved drafts without an approval policy, Save and publish is the primary action,
+with ordinary Save in its menu. Save and publish saves and promotes through one
+domain command, retaining schedule confirmation and rolling back publication
+failures in transactional mode. Review-controlled drafts retain the existing
+approval workflow. The Publication menu can publish only the saved content,
+unpublish across all languages or hide published content. Schedule remains visible
+in the same header row. Its adjacent summary shows the count and, when space
+allows, the next planned date. A floating panel lists this document's active and
+paused publication/withdrawal definitions, dates, timezones and targeted
+languages, including dates outside the displayed calendar month. Open details to
+cancel a definition with confirmation without leaving the editor. The summary
+refreshes every 30 seconds and after schedule creation/cancellation; the calendar
+link opens this content's full history and any further definition pages. These
+actions use saved content without saving pending edits. Collaboration presence
+remains visible to the left of Editor options, separated from its button. Editor
+options retain variants, language, comments, discard and secondary actions.
+Hidden content remains
+accessible by URL. New content is first saved as draft.
+
+The `/schedules` route offers Calendar, Agenda and Definitions views. The definition
+table appears only in its own view; filters and pagination are shared across views.
+Calendar and agenda display only schedule definitions and their
+planned occurrences. They never list subscriber jobs or other internal side
+effects. Occurrences are calculated from each definition, including past dates and
+completed, paused or cancelled definitions; the displayed status belongs to the
+definition, not to an execution. A completed definition has no further occurrences
+and does not imply its job succeeded. Definitions refresh on every page entry,
+even when cached, and every 30 seconds while open.
+
+Assign `system.schedules.read` to expose the calendar and
+`system.schedules.manage` plus resource permissions to cancel definitions from
+their details, with confirmation. Cancelled definitions offer confirmed deletion
+and reactivation. Deletion removes their calendar dates and definition rows while
+preserving Debug history. Reactivation asks for a future date for one-off actions;
+cron starts at the next future occurrence without replaying cancelled dates. Linked
+publication windows must be recreated together in the editor. Reset removes resource/action/state restrictions, resets
+pagination and restores the displayed month's date range. Views mark bounded or
+partial pages and offer definition pagination. Dates use the browser timezone;
+details retain the schedule timezone.
+
+Saved content's toolbar schedules publication/withdrawal for the current document,
+route and language without resource identifiers. Publication can include a linked
+withdrawal. Editor withdrawals use `withdrawalScope: 'document'`: the whole document
+or variant moves to draft, removing its public routes across languages. Other
+variants remain untouched. Assignment identity guards prevent withdrawing a newer
+publication. Cancel both definitions and recreate a linked window to retime it.
+Settings → System schedules all-content backups once, daily, weekly or with custom
+cron, no earlier than the selected local date/time. Forms use the browser's IANA
+zone and default execution/overlap policies; advanced targeting and lifecycle
+controls remain available through manager operations and server APIs.
+
+Saving or restoring scheduled content asks whether to keep dates including the
+changes or cancel schedules while saving; dismissing leaves content unsaved. This
+also applies to collaborative Save. Unsaved Yjs sync does not schedule/save content.
+Durable scheduling requires transactional MongoDB and an adapter worker/tick;
+backups require a persistent worker. See core's installed `dist/docs/schedules.md`.
+
+### Debug → Events
+
+`/debugging/events` has two views, refreshed every 10 seconds:
+
+- Domain events: `manager.events.list` returns safe event metadata (type, version,
+  emission time, actor, resource, correlation and causation), without event payloads.
+  Requires `system.eventLog.read` plus resource read/ownership permissions.
+- Executions: `manager.jobs.list` shows task/subscriber states, attempts, timestamps,
+  delay, safe results and errors, plus shared executor health. Requires
+  `system.jobs.read` plus resource permissions. It includes internal side effects
+  and scheduled jobs. Opening a domain event filters deliveries by `eventId`.
+
+Both views support type, resource, correlation and date filters, clear/reset,
+refresh and bounded cursor pagination. Transactional subscribers commit with the
+event and do not have durable job rows. Event history requires durable events;
+audit logs remain available independently at `/debugging/logs`. No private event or
+task inputs are returned. The Debug card/sidebar respect each view's permissions.
+
+Deep links support `/debugging/events?correlationId=...`,
+`/debugging/events?jobId=...`, `/schedules?resourceType=...&resourceId=...` and
+`/debugging/logs?correlationId=...`. Legacy `/schedules?jobId=...` opens execution
+diagnostics. Navigation respects the host `basePath`.
 
 ## Visual page editor
 
 Content with a page route and configured `preview` opens a three-column workspace:
 page structure, scaled live preview, and the selected module inspector. Content
-without preview retains the form editor. No host configuration change is needed.
+without a page route uses the shared centered form layout and its maximum width,
+without the editor frame or section sidebar. A form with only Info shows its
+fields directly, without tabs. Types with additional sections such as history
+keep horizontal section navigation. Routed content without preview retains the
+section editor. No host configuration change is needed.
 
 The preview keeps an actual 1440px desktop or 390px mobile viewport and fits it
 visually to the canvas; narrowing the manager does not change the website's
 breakpoints. Resizing panels, selecting modules, and changing inspector sections
-keep the field editors mounted. Preview updates are debounced after field changes.
+keep the field editors mounted. Preview updates are debounced by 150 ms after field changes.
 The preview can use browser fullscreen without creating a second iframe.
+
+With the official Bun and Next bridges, eligible content and Template values
+are sent directly to the iframe over `postMessage`. Hydrated client modules
+update their props without remounting, so select-driven styles, booleans,
+numbers, dates, link labels, RichText and pure lists use their normal renderer.
+Server modules use explicit text, link, attribute, class, visibility or style
+bindings. See the React manual for the complete field matrix and examples.
+The manager checks encoded field visibility/type and `hasGetHook` metadata;
+private fields, slug transforms, custom editors and output hooks keep the server
+path. It advances its preview baseline
+only after the iframe acknowledges the entire batch. Dynamic Data binding edits,
+affected dynamic dependencies, missing bindings, locale fallbacks and structural
+changes use the normal API snapshot flow. Legacy hosts retain that flow too.
+An explicit refresh and SEO analysis always render through the server. These
+visual updates do not replace collaboration synchronization, Save, or validation.
 
 The tree follows rendered order and identifies page content, shared template
 entries and layout slots with accessible source labels.
@@ -82,7 +192,10 @@ existing page Save still saves page and template changes. Info, SEO, Variants an
 History open in the inspector; existing `tab` links remain supported.
 
 Layout slots retain route-default/entry-override selection. Their selected shared
-document can be edited in the inspector with its own Save and Discard controls;
+document opens only through **Edit selected module**, replacing the slot selector
+with an editor that fills the inspector. The back arrow at the left of the
+inspector heading restores the selector while retaining the shared draft.
+The editor has its own Save and Discard controls;
 page Save does not save it. Referenced shared content modules use the same
 independent editor and save scope. Saved shared changes refresh the preview. Each shared
 document has an isolated collaborative field scope and retains its draft when
@@ -94,7 +207,16 @@ The optional preview selection mode intercepts module clicks only while enabled.
 Next and Bun bridges also accept the additive `rakun:preview:focus-module`
 message from their authorized parent to scroll/highlight a module selected in the
 tree. The outline disappears after 1.5 seconds; the inspector keeps its selection.
+Field changes and preview refreshes do not repeat the selection highlight or scroll.
+Selections made while the preview is loading are applied once when it is ready.
 Custom/older hosts can omit this capability; tree and inspector still work.
+Preview hosts can also send an optional module-relative `fieldPath` with
+`rakun:preview:select-module`. Bun derives it from the nearest
+`data-rakun-field="title"` HTML attribute. Dot paths such as `slides.0.title`
+select nested array inspectors using their current rendered positions. The
+manager scrolls to and highlights the field and focuses its control; unknown
+array items fall back to their editable list. Saved shared modules keep their
+independent form/save scope. Hosts that omit `fieldPath` keep module selection.
 Required translated fields validate actual locale values; translation metadata
 does not satisfy a required field. Discard explicitly restores mounted fields
 even when the saved collaboration snapshot is otherwise unchanged.
@@ -128,6 +250,13 @@ create periodic refresh timers. SSE multiplexes all active topics onto one
 `EventSource`, so opening multiple editors does not exhaust the browser's
 per-origin connection pool.
 
+When core enables `eventSystem`, comment/review notifications are created by
+independent durable consumers and inbox/counter invalidations are published after
+the notification transaction commits. A successful content mutation can therefore
+precede its notifications. Existing polling and SSE clients require no contract
+changes; serverless hosts must keep processing pending work. Legacy notification
+IDs and read state survive the automatic source-identity migration.
+
 Custom compositions may pass a `RealtimeMetadata` or `RealtimeProvider` to
 `ManagerProvider` / `ManagerAppProvider`. The root package exports
 `pollingRealtime`, `sseRealtime`, `realtimeFromMetadata`, `useSync`, and
@@ -146,6 +275,28 @@ own router or link component.
 Use operation names and payloads from Rakun contracts; do not recreate endpoint
 types in host code. Keep `baseUrl` (API) distinct from `basePath` (manager UI).
 
+## Bun memory profiler
+
+When the manager is served by `@rakun-kit/bun`, Debugging includes a Memory
+profiler route. It polls the active session every five seconds and retains only
+the latest 120 samples in the live chart, avoiding an ever-growing diagnostic
+response. The complete history stays in MongoDB and is loaded when an older
+session is opened. It renders RSS evolution and named framework counters, and
+lists historical sessions by their start date/time. `system.memoryProfiler.read` grants inspection;
+`system.memoryProfiler.manage` grants start, stop, and deletion. Other adapters
+return the normal unavailable state because they do not provide Bun runtime
+memory measurements.
+
+## Title field
+
+`f.title()` renders a single text input joined to a compact H1–H6 selector.
+An optional title with no text is treated as empty, including in working-state
+snapshots. The heading level comes from the field's configured default until
+an editor changes it. Chain `.min(length)` and `.max(length)` on the field to
+validate its trimmed text length. The editor displays a live character count
+and the configured minimum/maximum below the label and above the input, highlighting invalid lengths.
+Save validates each filled translation independently.
+
 ## Link field picker
 
 The `f.link()` editor always shows Title and Destination inputs. A typed or
@@ -155,6 +306,9 @@ icons; selecting an item fills an empty title from its manager label and stores
 `{ routeId, contentTypeId, title }` so core can resolve localized paths.
 Persisted string values are normalized to `{ href, title: '' }` when loaded;
 untitled internal references also remain editable.
+An empty optional link is treated as unfilled in working-state snapshots, so it
+does not block automatic previews. Partially entered titles or destinations are
+preserved for completion.
 
 Compound arrays such as `f.array(f.link())` render each value as a reorderable
 card in the Info editor. Use the drag handle to change their persisted order;
@@ -165,6 +319,16 @@ Each item reuses the internal/direct link picker and may contain unlimited child
 levels. Drag vertically to reorder; drag horizontally to nest or outdent. The
 level buttons expose equivalent keyboard actions. Removing a parent removes
 its complete subtree, and editor-only drag identifiers are never persisted.
+
+## Record thumbnails
+
+Define `image: f.file().type('Image').thumbnail().optional()` on a target content
+type to show its representative image in content lists, relation and content-reference options,
+selected single values and multiple-selection badges. The first marked image
+visible to the manager is used. Missing or broken images show a placeholder;
+types without a marked image keep their text labels. Translated images use the
+active content language. Media URLs, responsive sizes and private-media access
+follow the existing manager media behavior. No stored relation values change.
 
 ## Media uploads
 
@@ -260,9 +424,10 @@ The authenticated sidebar places Visit site at the top-right of its logo block.
 It opens the validated SEO `siteUrl` in a new tab and falls back to `/` on the
 current manager host when the setting is empty. Custom dashboard layout
 renderers receive `siteUrl` in their layout props and should preserve an
-equivalent action. On a published routed document, the edit toolbar also shows
-View page for the exact selected language and locale variant. Draft, hidden,
-trashed, and route-less documents do not show that contextual action.
+equivalent action. On a published or hidden routed document, the edit toolbar also
+shows View page for the exact selected language and locale variant. Hidden
+documents open their generated identifier-based route. Draft, trashed, and
+route-less documents do not show that contextual action.
 
 ## Content and template tabs
 
@@ -272,6 +437,10 @@ manager HTTP client and the toolbar reports shared unsaved changes. Another
 editor on the same published document or draft sees that shared working state;
 an editor on a different draft uses a different room. Leaving and reopening the
 screen reloads the working state from the collaboration backend.
+
+Opening or mounting a field initializes its local conditional state without
+publishing UI defaults as shared edits. Only subsequent field state changes
+are sent to the collaborative document.
 
 The edit header shows one presence avatar per open browser tab, including
 multiple tabs owned by the same user. It keeps two avatars visible and collapses
@@ -307,17 +476,27 @@ and collapse the manager's global navigation when opened. Editors can reopen
 that navigation from the normal header control. On wide screens, fields and the
 available Info, Template, Content, SEO, layout, variant, and history sections
 live in a resizable sidebar with compact vertical navigation and a preview-first
-initial split. Content and Template expose their module tree in an overlay
-navigator so it can be used for selection and reordering without permanently
-narrowing module forms. Module card actions use a separate wrapping row. On
+initial split. The Structure tree lists Content and Template modules, including
+indented nested blocks and compound array items. Modules retain their type label
+alongside their content title. Nested items appear as compact buttons in their
+parent's inspector; selecting one there or in the tree opens only that item's
+fields. The inspector's back button returns to its parent without losing edits.
+Adding a module or nested item from the tree automatically selects it and opens
+its inspector.
+Use the tree or item handles to reorder items. The tree remains visible on wide
+screens and opens as an overlay on smaller screens. On
 tablet-sized screens, the editor opens as an overlay while the preview remains
 the underlying canvas. On mobile, Rakun hides the preview, renders the editor as
 the main surface, and changes the section rail into a horizontally scrollable
 top bar.
 
 Opening the automatic preview reads the current working state without showing
-Save validation errors. Explicit preview refreshes and Save still validate the
-form. Existing relation selections remain available while their options load.
+Save validation errors. When new or incomplete content fails server validation,
+automatic updates retain the last valid preview and show a neutral reminder to
+complete the fields. The next valid change resumes preview updates automatically.
+Connection, permission and server failures still show their normal preview error.
+Explicit preview refreshes and Save still validate the form. Existing relation
+selections remain available while their options load.
 Simple arrays share their field values directly; manager-only row identities
 are never included in collaborative or saved link arrays.
 
@@ -366,6 +545,13 @@ label. Activating it opens the guidance in a popover, including inside iterator
 and nested blocks modules. The manager resolves a translation key through its
 active locale and falls back to displaying the supplied string directly.
 
+Select fields configured with core `.segmented()` show their options as a
+horizontal button group instead of a dropdown. Both single and multiple
+selections support keyboard navigation; multiple selections retain their item
+limits. Optional single selections can be cleared by pressing the selected
+segment again. Required single selections stay selected. Long groups scroll
+horizontally inside narrow panels.
+
 ## Route SEO analysis
 
 The SEO tab of routeable content has separate Metadata and Analysis views.
@@ -389,7 +575,7 @@ lists its previous reports for the active language and route; selecting one
 restores the saved report, while Back to current report returns to the live
 result. Preview analysis requires the route to have manager preview configured.
 The preview adapter must support Rakun's SEO-analysis bridge messages; the
-official Next adapter does so automatically.
+official Bun and Next adapters do so automatically.
 
 The secondary sidebar exposes a separate SEO screen above the media library for
 users with SEO settings read access. Its Generate report action scans published

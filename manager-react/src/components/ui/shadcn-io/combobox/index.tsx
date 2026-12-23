@@ -31,6 +31,7 @@ import { useTranslations } from '@/i18n'
 type ComboboxData = {
   label: string
   value: string
+  display?: ReactNode
 }
 
 type ComboboxContextType = {
@@ -149,7 +150,7 @@ export const ComboboxTrigger = ({ children, placeholder, ...props }: ComboboxTri
         {children ?? (
           <span className="flex w-full items-center justify-between gap-2">
             {value
-              ? data.find((item) => item.value === value)?.label
+              ? (data.find((item) => item.value === value)?.display ?? data.find((item) => item.value === value)?.label ?? value)
               : (placeholder ?? `Select ${type}...`)}
             <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" size={16} />
           </span>

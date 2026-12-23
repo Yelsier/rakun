@@ -7,6 +7,12 @@ while another application renders the website.
 
 ## Install
 
+When `bootstrap.eventSystem.enabled` is true, the Bun server starts core's periodic
+task executor and `app.stop()` awaits it before closing MongoDB. Explicit bootstrap
+platforms are preserved. See [the manual](docs/index.md) and
+`node_modules/@rakun-kit/core/dist/docs/execution.md` for shared health monitoring,
+shutdown and separate persistent workers.
+
 ```sh
 bun add @rakun-kit/bun @rakun-kit/core @rakun-kit/manager-react @rakun-kit/react react react-dom
 ```
@@ -57,7 +63,20 @@ The manager preview is enabled for the same Bun origin by default. Set
 `manager: { preview: false }` to disable it, or provide `webBaseUrl` and
 `tokenParam` when the web application is hosted elsewhere or uses a custom
 preview query parameter. Preview requests with that token are resolved through
-Rakun's `web.previewPage` operation.
+Rakun's `web.previewPage` operation. The same preview bridge powers the
+manager's rendered SEO analysis in development and production.
+
+For field-level preview selection, mark rendered elements with plain HTML
+attributes such as `<h1 data-rakun-field="title">{title}</h1>`. Nested fields use
+dot paths, including zero-based array positions (`slides.0.title`). Select module
+then highlights the marked element and opens/focuses its field in the manager.
+Unmarked areas retain whole-module selection. See [the manual](docs/index.md).
+
+For local text updates, add `data-rakun-preview="text"` to a direct text binding.
+`<Title {...title} data-rakun-field="title" />` enables its text binding
+automatically. Eligible edits reach the iframe after 150 ms without another
+preview API request; Dynamic Data and unsupported changes use server rendering.
+See the React manual for the binding contract and text attribute support.
 
 ## API + manager with a separate frontend
 
@@ -130,6 +149,11 @@ timeout to disable time-based eviction, or `0` for a byte/entry limit to disable
 that memory cache.
 
 ## Local media storage
+
+Server reimport and poster generation read local files directly, including
+private files and setups with a relative API base. Binary uploads pass the
+unread Fetch body to core for authorization and signed-size enforcement before
+buffering, with cancellation on rejection or interruption.
 
 For filesystem storage, configure the Bun helper in bootstrap. Keep the media
 root outside `dist` so builds preserve uploaded files:
@@ -336,6 +360,12 @@ routes for lazy regeneration, and replaces the rendered tree over the
 development WebSocket. A failed rebuild leaves the current application active;
 a browser-side update failure falls back to a page reload.
 
+It also watches the installed manager's `dist` JavaScript and CSS. Rebuilding
+`@rakun-kit/manager-react` updates the served bundles and reloads open manager
+pages without restarting the server. Application-only changes do not reload the
+manager. The repository's `bun run preview:bun` command builds and watches manager
+source automatically.
+
 The first development build stores the browser, navigation, and manager build
 metadata and assets in `.rakun/cache`. Later starts use file metadata as a fast
 path and verify changed candidates against the stored hashes before reusing the
@@ -396,6 +426,47 @@ when the browser advertises support through `Accept-Encoding`. Compressed bytes
 use the bounded memory cache, while development serves the original files to
 keep rebuilds immediate.
 
+Set `RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS` to emit one readable memory summary
+at startup and then at that interval. It is disabled by default; `10000` is a
+reasonable production interval:
+
+```sh
+RAKUN_MEMORY_DIAGNOSTICS_INTERVAL_MS=10000 rakun-bun start
+```
+
+Each searchable `[rakun:memory]` line groups total RSS and deltas, live
+JavaScriptCore heap, RSS minus that live heap, route and compressed-asset cache
+bytes, collaboration rooms and stored update bytes, realtime subscribers,
+MongoDB connections, pending requests, watchers, and rebuild state. This makes
+the output usable directly in Railway logs. In particular, growth in
+`collaborationPersistedRooms` and `collaborationAdapterMiB` identifies the
+default process-memory collaboration adapter; hydrated documents can expire
+while their unsaved serialized state remains in that adapter. If the named
+counters and `jsHeapMiB` remain flat while `rssMinusJsHeapMiB` grows, the
+unattributed growth is in reserved runtime or native memory rather than live JS
+objects. The sampler observes memory but does not force garbage collection.
+
+Set `RAKUN_MEMORY_DIAGNOSTICS_FORMAT=json` when a log collector should receive
+the complete sample as pure structured JSON instead. Human-readable output is
+the default.
+
+For custom monitoring, `app.getMemoryDiagnostics()` returns the same values as
+raw bytes and counters instead of formatted MiB fields. The public return type
+is `RakunBunMemoryDiagnostics`. Intervals below 1000 ms are rejected to avoid
+turning diagnostics into a meaningful source of load.
+
+## Manager memory profiler
+
+The Bun manager's Debugging section includes **Memory profiler**. Users with
+`system.memoryProfiler.read` can open live and historical sessions; users with
+`system.memoryProfiler.manage` can start, stop, and delete them. Starting a
+session stores a first sample immediately and then one sample every five seconds
+in MongoDB. Each session is named in the manager from its start date and time,
+shows RSS evolution plus the named Rakun counters, and can be reopened or
+deleted with all of its samples. The profiler is Bun-specific and is wired by
+the Bun adapter automatically; do not configure its collector in application
+code. It is independent from the environment-variable log sampler above.
+
 `await app.stop()` closes HTTP, file watchers, MongoDB, hydrated collaboration
 documents, and Bun's memory caches. Applications started with `startRakunBun()`
 also perform this graceful cleanup for `SIGTERM` and `SIGINT`, including Railway
@@ -406,8 +477,9 @@ deployment shutdowns.
 - `RakunBunConfig`, `RakunBunCacheOptions`, `RakunBunCssOptions`,
   `RakunBunDocumentProps`, `loadRakunConfig()`, and `resolveRakunConfig()`
 - `createRakunBun()` and `startRakunBun()`
-- `RakunBunApplication.build()`, `.fetch()`, `.serve()`, `.invalidatePath()`,
-  and `.stop()`
+- `RakunBunApplication.build()`, `.fetch()`, `.serve()`,
+  `.getMemoryDiagnostics()`, `.invalidatePath()`, and `.stop()`
+- `RakunBunMemoryDiagnostics`
 - `discoverRakunModules()`
 - `createBunPlatform()`
 - `Link` and `usePathname()` for Bun client navigation

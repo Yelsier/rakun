@@ -1,0 +1,1 @@
+export { ManagerEventsScreen } from './screen'

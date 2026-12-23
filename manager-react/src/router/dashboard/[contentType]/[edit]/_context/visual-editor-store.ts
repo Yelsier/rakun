@@ -7,8 +7,10 @@ export type VisualModuleItem = {
   id: string
   uid: string
   title: string
+  typeTitle?: string
   fieldName?: string
   moduleId?: string
+  shared?: boolean
   templateKey?: string
   templateAlias?: boolean
   hidden?: boolean
@@ -20,6 +22,8 @@ export type VisualModuleGroup = {
   source: VisualModuleSource
   items: VisualModuleItem[]
   add: () => void
+  addLabel?: string
+  canAdd?: boolean
   reorder: (uids: string[]) => void
   remove?: (uid: string) => void
   getModules?: () => VisualModuleValue[]

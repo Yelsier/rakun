@@ -1,3 +1,5 @@
+import { getCommandScope } from '../../../commands/context'
+import { sequence } from '../../../commands/context'
 import {
   Language,
   Route,
@@ -132,6 +134,7 @@ export const computeSlugPathChanges = async ({
   assumePublished?: boolean
   languageCodes?: readonly string[]
 }): Promise<SlugPathChange[]> => {
+  if (getCommandScope() && !getCommandScope()!.reacting) return []
   const { routes, languages, routeSettings, db } = await loadRouteData()
   const contentTypeRecord = getContentTypeByName(contentType)
   if (!contentTypeRecord) return []
@@ -147,6 +150,7 @@ export const computeSlugPathChanges = async ({
     _id: current._id,
     ...(assumePublished ? { _visibility: 'published', _trashed: false } : {}),
   }
+  if (merged._visibility === 'hidden') return []
 
   const route = routes.find((item) => item.contentType === contentType && item.hasPage)
   if (!route) return []
@@ -187,10 +191,7 @@ export const computeSlugPathChanges = async ({
 
   if (prevRoutesMap.length === 0) return []
 
-  const [groupItems, localeVariants] = await Promise.all([
-    getGroupRouteItems({ db, contentType, groupIds, route }),
-    getRouteLocaleVariants(db, route._id),
-  ])
+  const [groupItems, localeVariants] = await sequence([() => getGroupRouteItems({ db, contentType, groupIds, route }), () => getRouteLocaleVariants(db, route._id)])
 
   const itemsById = new Map(groupItems.map((item) => [item._id, item]))
   itemsById.set(merged._id, merged)

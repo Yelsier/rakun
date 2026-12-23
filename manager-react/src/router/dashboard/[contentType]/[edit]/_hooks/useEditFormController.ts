@@ -44,9 +44,10 @@ export const useEditFormController = ({
     }: { showSaveError?: boolean; validate?: boolean } = {}) => {
       saveState()
       if (!validate) {
+        const { _visibility: _, ...data } = draft.current ?? {}
         return {
-          ...draft.current,
-          ...(hasVisibility ? { _visibility: visibility } : {}),
+          ...data,
+          ...(hasVisibility && !defaultData ? { _visibility: visibility } : {}),
         }
       }
       const iterablesValue = iterablesRef.current?.getValue() as
@@ -73,10 +74,10 @@ export const useEditFormController = ({
         ...(iterablesValue || {}),
         ...(nonIterablesValue || {}),
         ...(seoValue || {}),
-        ...(hasVisibility ? { _visibility: visibility } : {}),
+        ...(hasVisibility && !defaultData ? { _visibility: visibility } : {}),
       }
     },
-    [hasVisibility, saveState, setSaveErrorVisible, visibility]
+    [defaultData, hasVisibility, saveState, setSaveErrorVisible, visibility]
   )
 
   const replaceDraft = useCallback((nextDraft: Record<string, FieldValue>) => {

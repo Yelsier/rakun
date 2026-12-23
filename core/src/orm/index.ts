@@ -2,27 +2,21 @@ import type { DBService } from './dbService'
 import {
   connectDatabase,
   closeDatabase as closeDatabaseConnection,
+  getDatabaseConnectionDiagnostics,
   type MongoConfig,
 } from './database'
-import { clearHandler } from './operations/clear'
-import { createHandler } from './operations/create'
-import { deleteHandler } from './operations/delete'
-import { findHandler } from './operations/find'
-import { findDependenciesHandler } from './operations/findDependencies'
-import { getHandler } from './operations/get'
-import { listhandler } from './operations/list'
-import { updateHandler } from './operations/update'
-import { updateManyHandler } from './operations/updateMany'
-import { upsertHandler } from './operations/upsert'
-import { getAllHandler } from './operations/getAll'
-import { createMongoBackupAdapter } from './backups'
-import { createMongoMigrationAdapter } from './migrations'
-import { createMongoVersionAdapter } from './versions'
+import { createMongoDBService } from './mongoService'
 import { Logger } from '../lib/Logger'
 
 const dbServices = new Map<string, DBService>()
 const dbServicePromises = new Map<string, Promise<DBService>>()
 let _config: MongoConfig | null = null
+
+export const getMongoDiagnostics = () => ({
+  ...getDatabaseConnectionDiagnostics(),
+  pendingServices: dbServicePromises.size,
+  services: dbServices.size,
+})
 
 export const createMongoConnection = (config: MongoConfig) => {
   _config = config
@@ -42,26 +36,8 @@ export async function createMongoService(config: MongoConfig): Promise<DBService
 
   const promise = (async () => {
     Logger.addTrace('mongo service connect start')
-    const { db } = await connectDatabase(config)
-
-    let dbService: DBService
-    dbService = {
-      rawDB: db,
-      backups: createMongoBackupAdapter(db),
-      migrations: createMongoMigrationAdapter(db),
-      versions: createMongoVersionAdapter(db),
-      get: getHandler(db),
-      list: listhandler(db),
-      create: createHandler(db, () => dbService),
-      update: updateHandler(db, () => dbService),
-      delete: deleteHandler(db, () => dbService),
-      find: findHandler(db),
-      clear: clearHandler(db, () => dbService),
-      updateMany: updateManyHandler(db, () => dbService),
-      findDependencies: findDependenciesHandler(db),
-      upsert: upsertHandler(db, () => dbService),
-      getAll: getAllHandler(db),
-    }
+    const { db, client } = await connectDatabase(config)
+    const dbService = createMongoDBService(db, client)
     dbServices.set(config.MONGO_URI, dbService)
     Logger.addTrace('mongo service ready')
 

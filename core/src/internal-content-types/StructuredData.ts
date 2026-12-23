@@ -32,7 +32,6 @@ export const StructuredData = new ContentType({
     title: 'structuredData.moduleTitle',
     description: 'structuredData.moduleDescription',
     category: 'structuredData.moduleCategory',
-    icon: 'Braces',
     keywords: ['JSON-LD', 'schema.org', 'SEO'],
   },
   fields: {

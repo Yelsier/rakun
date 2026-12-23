@@ -1,5 +1,6 @@
 'use client'
 
+import { getTitleText } from '@rakun-kit/core/client'
 import { ManagerPage, PageHeader } from '@/components/manager-page'
 import { PageState } from '@/components/page-state'
 
@@ -68,7 +69,8 @@ const getFavoriteTitle = (
   }
 
   if (favorite.title !== undefined && favorite.title !== null) {
-    const translated = getTranslation(favorite.title as MaybeTranslatableValue<string>)
+    const value = getTranslation(favorite.title as MaybeTranslatableValue<unknown>)
+    const translated = getTitleText(value) ?? value
 
     if (typeof translated === 'string' && translated.trim()) {
       return translated
@@ -175,7 +177,8 @@ const getNotificationTitle = (
   }
 
   if (notification.title !== undefined && notification.title !== null) {
-    const translated = getTranslation(notification.title as MaybeTranslatableValue<string>)
+    const value = getTranslation(notification.title as MaybeTranslatableValue<unknown>)
+    const translated = getTitleText(value) ?? value
 
     if (typeof translated === 'string' && translated.trim()) {
       return translated

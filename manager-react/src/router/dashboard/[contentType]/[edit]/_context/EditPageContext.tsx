@@ -31,6 +31,7 @@ import { useContentTypeSections } from '../_hooks/useContentTypeSections'
 import { useEditFormController } from '../_hooks/useEditFormController'
 import { useEditTabErrors } from '../_hooks/useEditTabErrors'
 import { useRouteLayoutData } from '../_hooks/useRouteLayoutData'
+import { revealPreviewField } from './preview-field-selection'
 import { useTranslationDialogState } from '../_hooks/useTranslationDialogState'
 import type {
   ContentTypeRouteMeta,
@@ -369,9 +370,6 @@ export const EditPageProvider = ({
   const visibilityBeforeTrash = ((
     defaultData as { _visibilityBeforeTrash?: EditableDocumentVisibility } | undefined
   )?._visibilityBeforeTrash ?? 'published') as EditableDocumentVisibility
-  const editableVisibility = (
-    visibility === 'trash' ? visibilityBeforeTrash : visibility
-  ) as EditableDocumentVisibility
   const [activeTab, setActiveTabState] = useState<EditPageTab>(() =>
     getInitialTab({
       hasIterables: sections.hasIterables,
@@ -458,6 +456,12 @@ export const EditPageProvider = ({
     setVisibility,
     visibilityBeforeTrash,
   })
+  const liveVisibility = contentTypeId
+    ? documentActions.persistedVisibility ?? visibility
+    : visibility
+  const editableVisibility = (
+    liveVisibility === 'trash' ? visibilityBeforeTrash : liveVisibility
+  ) as EditableDocumentVisibility
   const routeLayout = useRouteLayoutData({
     contentTypeName: contentType.name,
     contentTypeId,
@@ -547,6 +551,12 @@ export const EditPageProvider = ({
         highlightManagerPreviewTarget([
           `[data-rakun-manager-layout-key="${escapeCssValue(layoutModule.key)}"]`,
         ])
+        if (message.fieldPath) {
+          revealPreviewField(
+            [`layout:${message.moduleType}:${message.moduleId}.${message.fieldPath}`],
+            `[data-rakun-manager-layout-key="${escapeCssValue(layoutModule.key)}"]`
+          )
+        }
         return
       }
 
@@ -569,6 +579,7 @@ export const EditPageProvider = ({
     ]
   )
   const previewState = useContentPreview({
+    contentType,
     canPreview,
     contentTypeName: contentType.name,
     contentTypeId,
@@ -697,8 +708,8 @@ export const EditPageProvider = ({
   }
 
   const handleVisibilityChange = (nextVisibility: EditableDocumentVisibility) => {
-    setVisibility(nextVisibility)
-    collaboration?.setFieldState(`${contentType.name}._visibility`, nextVisibility)
+    if (contentTypeId) void documentActions.handleVisibilityChange(nextVisibility)
+    else setVisibility(nextVisibility)
   }
 
   const handleDiscardChanges = async () => {

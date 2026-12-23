@@ -57,6 +57,9 @@ Behavior:
 
 - public media uses `publicBucket`.
 - private media uses `privateBucket`.
+- trusted server processing uses `readObject({ key, access })` to read bytes
+  directly with server credentials; reimport and poster generation work with
+  relative browser URLs and private objects.
 - uploads use Rakun's `/media/upload` endpoint, prefixed by `baseUrl` when provided.
 - pass `uploadUrl` to override the upload endpoint completely.
 - private reads use presigned `GetObject` URLs.

@@ -4,38 +4,38 @@ import { createLocalMediaServiceConfig } from '@rakun-kit/bun/media'
 import tailwindcss from '@tailwindcss/postcss'
 
 import {
+  Carousel,
+  CarouselSlide,
   Counter,
+  Footer,
+  Header,
+  Hero,
   LinkSection,
   Page,
   PageSection,
   RichSection,
-  TemplateSection,
+  Service,
+  ServiceCategory,
+  ServiceGrid,
   previewManagerLanguages,
 } from './src/rakun'
 
 export const bootstrap: RakunBootstrapOptions = {
   literals: {
-    'previewBun.templateHeaderTitle': {
-      description: 'Heading of the shared Bun preview template header',
-      defaultMessage: 'Shared template header',
-      usedBy: ['TemplateSection'],
+    'previewBun.carouselRole': {
+      defaultMessage: 'carousel',
+      description: 'Accessible carousel role description',
+      usedBy: ['Carousel'],
     },
-    'previewBun.templateHeaderBody': {
-      description: 'Instructions in the shared Bun preview template header',
-      defaultMessage:
-        'Edit this module in Template. In Content, add page modules before or after it.',
-      usedBy: ['TemplateSection'],
+    'previewBun.previousSlide': {
+      defaultMessage: 'Previous project',
+      description: 'Previous carousel slide button',
+      usedBy: ['Carousel'],
     },
-    'previewBun.templateFooterTitle': {
-      description: 'Heading of the shared Bun preview template footer',
-      defaultMessage: 'Shared template footer',
-      usedBy: ['TemplateSection'],
-    },
-    'previewBun.templateFooterBody': {
-      description: 'Instructions in the shared Bun preview template footer',
-      defaultMessage:
-        'Each page has its own modules between the locked template modules. Try adding or moving one in Content.',
-      usedBy: ['TemplateSection'],
+    'previewBun.nextSlide': {
+      defaultMessage: 'Next project',
+      description: 'Next carousel slide button',
+      usedBy: ['Carousel'],
     },
     'previewBun.counterLabel': {
       defaultMessage: 'Interactive island',
@@ -43,19 +43,14 @@ export const bootstrap: RakunBootstrapOptions = {
       usedBy: ['Counter'],
     },
     'previewBun.homeLink': {
-      defaultMessage: 'Home page',
+      defaultMessage: 'Home',
       description: 'Link from the Bun preview page to its home route',
-      usedBy: ['NotFound', 'PageSection'],
-    },
-    'previewBun.managerLink': {
-      defaultMessage: 'Manager',
-      description: 'Link from the Bun preview page to the Rakun manager',
-      usedBy: ['PageSection'],
+      usedBy: ['NotFound'],
     },
     'previewBun.navigationLabel': {
-      defaultMessage: 'Preview routes',
+      defaultMessage: 'Main navigation',
       description: 'Accessible label for the Bun preview route links',
-      usedBy: ['PageSection'],
+      usedBy: ['Header'],
     },
     'previewBun.notFoundTitle': {
       defaultMessage: 'Page not found',
@@ -66,8 +61,25 @@ export const bootstrap: RakunBootstrapOptions = {
   internalContentTypes: {
     Page,
   },
-  contentTypes: [PageSection, Counter, LinkSection, RichSection, TemplateSection],
+  contentTypes: [
+    PageSection,
+    Counter,
+    LinkSection,
+    RichSection,
+    Header,
+    Footer,
+    Hero,
+    ServiceCategory,
+    Service,
+    ServiceGrid,
+    CarouselSlide,
+    Carousel,
+  ],
   managerLanguages: previewManagerLanguages,
+  eventSystem: {
+    enabled: process.env.RAKUN_EVENT_SYSTEM_ENABLED === 'true',
+    executor: { intervalMs: 1000, batchSize: 20, leaseMs: 30_000 },
+  },
   routes: [
     {
       key: 'pages',
@@ -76,7 +88,11 @@ export const bootstrap: RakunBootstrapOptions = {
       hasPage: true,
       dynamic: false,
       defaultBasePath: '',
-      layout: [{ type: 'content' }],
+      layout: [
+        { type: 'module', key: 'header', contentType: Header.name },
+        { type: 'content' },
+        { type: 'module', key: 'footer', contentType: Footer.name },
+      ],
     },
   ],
   mongo: {

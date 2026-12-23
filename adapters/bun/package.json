@@ -25,7 +25,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && bun run build:esm && node ../../scripts/copy-package-docs.mjs",
-    "build:esm": "tsc -b --force tsconfig.build.json && node ../../scripts/fix-dist-imports.mjs dist/esm",
+    "build:esm": "tsc -b --force tsconfig.build.json && node ../../scripts/fix-dist-imports.mjs dist/esm && chmod +x dist/esm/cli.js",
     "test": "bun test src"
   },
   "files": [

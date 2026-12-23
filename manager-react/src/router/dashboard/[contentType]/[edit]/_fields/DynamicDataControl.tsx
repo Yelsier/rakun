@@ -26,7 +26,16 @@ import {
   isDynamicDataSourceContentTypeAllowed,
   isTranslatableObject,
 } from '@rakun-kit/core/client'
-import { Cable, ChevronRight, HelpCircle, Link2, ListFilter, Plus, Trash2, X } from 'lucide-react'
+import {
+  ChevronRight,
+  Database,
+  HelpCircle,
+  Link2,
+  ListFilter,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -2285,7 +2294,7 @@ export const DynamicDataControl = ({
               </Badge>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Cable className="h-3.5 w-3.5" />
+                <Database className="h-3.5 w-3.5" />
                 <span className="sr-only">{t('dynamicData.notLinked')}</span>
               </span>
             )}

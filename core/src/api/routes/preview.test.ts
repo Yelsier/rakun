@@ -1,3 +1,4 @@
+import { mongoTestUri } from '../../../test-utils/mongo'
 import { Db } from "mongodb";
 import {
   afterAll,
@@ -32,7 +33,7 @@ import { getPage } from "./web/page";
 import { getPreviewPage } from "./web/previewPage";
 
 const mongoConfig = {
-  MONGO_URI: "mongodb://localhost:27017/cms_test_preview",
+  MONGO_URI: mongoTestUri('cms_test_preview'),
   ENVIRONMENT: "test" as const,
 };
 

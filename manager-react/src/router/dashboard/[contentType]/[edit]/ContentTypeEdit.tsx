@@ -16,6 +16,7 @@ import ContentReferenceField from './_fields/ContentReferenceField'
 import DateField from './_fields/Date'
 import FileField from './_fields/FileField'
 import LinkField from './_fields/LinkField'
+import TitleField from './_fields/TitleField'
 import ListField from './_fields/ListField'
 import MenuField from './_fields/MenuField'
 import NumberField from './_fields/NumberField'
@@ -23,6 +24,7 @@ import RelationField from './_fields/RelationField'
 import StringField from './_fields/StringField'
 import SelectField from './_fields/Select'
 import { FieldValue } from './_fields/shared'
+import { FieldTypeIcon } from './_fields/shared/FieldTypeIcon'
 import { evaluateFieldCondition } from './_fields/shared/condition'
 import {
   ConditionFieldStateProvider,
@@ -119,11 +121,13 @@ const FieldHelp = ({ help }: { help?: string }) => {
 }
 
 const FieldLabel = ({
+  field,
   fieldName,
   labelId,
   isRequired,
   className,
 }: {
+  field: EncodedFieldUnknown
   fieldName: string
   labelId?: string
   isRequired?: boolean
@@ -134,8 +138,12 @@ const FieldLabel = ({
   return (
     <span
       id={labelId}
-      className={cn('flex min-w-0 items-center gap-1 text-sm font-medium leading-5', className)}
+      className={cn(
+        'rakun-manager-preview-field-label flex min-w-0 items-center gap-1 text-sm font-medium leading-5',
+        className
+      )}
     >
+      <FieldTypeIcon field={field} />
       <span className="truncate">{label}</span>
       {isRequired ? (
         <span
@@ -162,12 +170,12 @@ const FieldTags = ({
   const t = useTranslations()
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
-      {children}
       {isTranslatable ? (
         <FieldMetaIcon label={t('contentEdit.translatableField')}>
           <Languages aria-hidden="true" size={16} />
         </FieldMetaIcon>
       ) : null}
+      {children}
     </div>
   )
 }
@@ -179,6 +187,7 @@ export const fieldsMap = {
   Boolean: BooleanField,
   List: ListField,
   Link: LinkField,
+  Title: TitleField,
   Menu: MenuField,
   Date: DateField,
   Select: SelectField,
@@ -557,6 +566,7 @@ const ContentTypeEdit = forwardRef<
               return (
                 <Collapsible defaultOpen key={fieldName} className="group/relation">
                   <Card
+                    data-rakun-manager-field-id={`${id}.${fieldName}`}
                     className={cn(
                       errorStyle({ error: !!error }),
                       'group-data-[state=closed]/relation:gap-0 group-data-[state=closed]/relation:py-2'
@@ -577,6 +587,7 @@ const ContentTypeEdit = forwardRef<
                                 </span>
                               </Button>
                               <FieldLabel
+                                field={fieldValue}
                                 fieldName={fieldName}
                                 labelId={fieldLabelId}
                                 isRequired={fieldValue.isRequired}
@@ -610,11 +621,12 @@ const ContentTypeEdit = forwardRef<
             }
 
             return (
-              <div key={fieldName}>
+              <div key={fieldName} data-rakun-manager-field-id={`${id}.${fieldName}`}>
                 {hideTitle ? null : (
-                  <div className="mb-2 space-y-1">
+                  <div className=" space-y-1">
                     <CardTitle className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-normal">
                       <FieldLabel
+                        field={fieldValue}
                         fieldName={fieldName}
                         labelId={fieldLabelId}
                         isRequired={fieldValue.isRequired}

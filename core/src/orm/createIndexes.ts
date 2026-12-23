@@ -16,6 +16,10 @@ import {
 import { getContentTypes } from "../lib/Registry";
 import { getPersistedUniqueGroups } from "../lib/routeableContent";
 import { EVENT_LOG_COLLECTION } from "../eventLog/mongo";
+import {
+  MEMORY_PROFILER_SAMPLES_COLLECTION,
+  MEMORY_PROFILER_SESSIONS_COLLECTION,
+} from "../memoryProfiler/mongo";
 
 const LEGACY_INTERNAL_COLLECTIONS = [
   ["_rakun_backups", Backup.name],
@@ -47,6 +51,23 @@ export async function createIndexes(db: Db): Promise<void> {
   const contentTypes = getContentTypes();
 
   await copyLegacyInternalCollections(db);
+  await db.collection(ManagerNotification.name).updateMany(
+    { sourceEventId: { $exists: false } },
+    [{ $set: {
+      sourceEventId: { $concat: ['legacy:', '$commentId'] },
+      kind: { $ifNull: ['$kind', 'comment_mention'] },
+    } }],
+  );
+  try {
+    await db.collection(ManagerNotification.name).dropIndex('unique_user_commentId');
+  } catch (error) {
+    if ((error as { code?: number }).code !== 27 && (error as { code?: number }).code !== 26) throw error;
+  }
+  // Deduplication is a delivery guarantee: never swallow an index failure.
+  await db.collection(ManagerNotification.name).createIndex(
+    { user: 1, sourceEventId: 1, kind: 1 },
+    { name: 'unique_user_sourceEventId_kind', unique: true },
+  );
 
   try {
     await db
@@ -55,6 +76,10 @@ export async function createIndexes(db: Db): Promise<void> {
   } catch {}
 
   await Promise.all([
+    db.collection(EVENT_LOG_COLLECTION).createIndex({ deduplicationKey: 1 }, {
+      unique: true,
+      partialFilterExpression: { deduplicationKey: { $type: "string" } },
+    }),
     db
       .collection(EVENT_LOG_COLLECTION)
       .createIndex({ occurredAt: -1, _id: -1 }),
@@ -70,6 +95,15 @@ export async function createIndexes(db: Db): Promise<void> {
     db
       .collection(EVENT_LOG_COLLECTION)
       .createIndex({ tags: 1, occurredAt: -1 }),
+    db
+      .collection(MEMORY_PROFILER_SESSIONS_COLLECTION)
+      .createIndex({ startedAt: -1, _id: -1 }),
+    db
+      .collection(MEMORY_PROFILER_SESSIONS_COLLECTION)
+      .createIndex({ runtimeId: 1, status: 1 }),
+    db
+      .collection(MEMORY_PROFILER_SAMPLES_COLLECTION)
+      .createIndex({ sessionId: 1, capturedAt: -1, _id: -1 }),
     db.collection(Backup.name).createIndex({ createdAt: -1 }),
     db
       .collection(BackupDocument.name)
