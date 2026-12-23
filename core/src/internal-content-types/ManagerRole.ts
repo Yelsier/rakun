@@ -3,6 +3,7 @@ import { Fields } from "../lib/fields";
 import type { DataFront, DBOutput } from "../lib/types";
 
 export const ManagerRole = new ContentType({
+  ownership: false,
   name: "ManagerRole",
   permissions: "ManagerRole",
   fields: {

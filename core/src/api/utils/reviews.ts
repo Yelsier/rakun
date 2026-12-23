@@ -1,3 +1,4 @@
+import { isUserOwner, isTechnicalUser } from '../../lib/ownership'
 import {
   ContentReview,
   ContentReviewDecision,
@@ -183,7 +184,7 @@ export const loadUsersWithRoles = async (ids?: string[]) => {
   for (const user of result.items) {
     const roleId = getRelationId(user.role)
     const role = roleId ? roles.get(roleId) : undefined
-    if (!role) continue
+    if (!role || isTechnicalUser(user)) continue
     users.push({
         _id: user._id,
         name: user.name,
@@ -214,7 +215,7 @@ const hasDocumentPermission = ({
   const ownPermission = getContentPermission(contentType, 'own')
   if (!actionPermission && !ownPermission) return true
 
-  const owns = document.createdBy === user._id
+  const owns = isUserOwner(document, user._id)
   const permissions = owns
     ? [ownPermission, actionPermission].filter((permission): permission is string =>
         Boolean(permission),

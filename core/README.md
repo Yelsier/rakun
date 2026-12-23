@@ -859,7 +859,7 @@ one level. Its numeric limit applies to related projects and is capped at 100.
 
 Schema and validation methods:
 
-- `getInputSchema()`: write schema. Includes `_type`, `createdBy`, and `updatedBy`.
+- `getInputSchema()`: write schema. Includes `_type`, `owner`, `createdBy`, and `updatedBy`.
 - `getSchema()`: persisted schema.
 - `getPopulatedSchema()`: output with populated relations and `_id`.
 - `getOutputSchema()`: public API output.
@@ -1518,3 +1518,14 @@ bun run build --workspace @rakun-kit/core
 ```
 
 The script generates ESM and CJS in `dist/`, adjusting imports and the CJS `package.json` through repo scripts.
+
+## Ownership
+
+Editorial content and media store `owner: { type: 'user', id }` separately from
+`createdBy`. `own` uses the owner; global `*Any` permissions keep their scope.
+Initialization runs a resumable backfill and assigns unrecoverable legacy owners
+to the protected technical Unknown user. User deletion is blocked while content
+is still owned. Generic updates and restores cannot transfer ownership.
+See [the ownership manual](docs/ownership.md) for contracts, duplication and
+variant behavior, upgrade checks and raw-import handling. The contract reserves
+`{ type: 'tenant', id }`, but tenant ownership and transfers are not enabled yet.

@@ -1,3 +1,4 @@
+import { prepareOwnership, assertMutableIdentity } from './ownership'
 import type { Db, Document } from 'mongodb'
 import type { MongoOperationContext } from './mongoContext'
 
@@ -441,8 +442,13 @@ export const createMongoVersionAdapter = (
       nextRevision,
     })
 
-    const restored = {
+    assertMutableIdentity(contentType, version.documentId)
+    const ownershipData = await prepareOwnership(db, contentType, transformObjectIdsToStrings({
       ...version.snapshot,
+      ...(before ? { owner: before.owner, createdBy: before.createdBy } : {}),
+    }), undefined, context, before ? 'restore-existing' : 'restore-deleted')
+    const restored = {
+      ...ownershipData,
       // Publication is live workflow state, independent of historical edits.
       ...(getContentTypeByName(version.contentType)?.documentVisibility
         ? { _visibility: before?._visibility ?? 'draft' }

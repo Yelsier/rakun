@@ -1,3 +1,5 @@
+import { OwnerSchema } from "./ownership";
+import type { Owner } from "./ownership";
 import z from "zod";
 
 import type {
@@ -222,6 +224,7 @@ type ContentTypeSchema<Shape> = z.ZodType<Shape, Shape>;
 type ContentTypeShape<Fields, Metadata> = Simplify<Fields & Metadata>;
 
 type BaseMetadata<N extends string> = {
+  owner?: Owner;
   _type: N;
   _schemaVersion?: number;
   _visibility?: DocumentVisibility;
@@ -336,6 +339,8 @@ type ContentTypeParams<
    * select the resource and actions.
    */
   permissions?: ContentTypePermissions;
+  /** Whether documents carry transferable ownership (default: external types only). */
+  ownership?: boolean;
   /** Lifecycle hooks run around mutations and public output resolution. */
   hooks?: ContentTypeHooks;
   /**
@@ -351,6 +356,7 @@ type FieldSchemaMode = "input" | "db" | "populated";
 type SchemaShape = Record<string, z.ZodTypeAny>;
 
 const baseMetadataSchema = {
+  owner: OwnerSchema.optional(),
   _schemaVersion: z.number().optional(),
   _visibility: DocumentVisibility.optional(),
   _visibilityBeforeTrash: DocumentVisibilityBeforeTrash.optional(),
@@ -447,6 +453,8 @@ export default class ContentType<
   documentVisibility?: boolean;
   /** Manager permission configuration. */
   permissions?: ContentTypePermissions;
+  /** Whether documents carry transferable ownership (default: external types only). */
+  ownership?: boolean;
   /** Lifecycle hooks registered for this content type. */
   hooks?: ContentTypeHooks;
   /** Dynamic field and list binding configuration. */
@@ -480,6 +488,7 @@ export default class ContentType<
     this.versioning = params.versioning;
     this.documentVisibility = params.documentVisibility;
     this.permissions = params.permissions;
+    this.ownership = params.ownership;
     this.hooks = params.hooks;
     this.dynamicData = params.dynamicData;
     this.dynamicDataSource = params.dynamicDataSource;
@@ -668,6 +677,7 @@ export default class ContentType<
         listFields: this.listFields as NestedPaths<
           ContentTypePopulatedShape<Fields, N>
         >[],
+        ownership: this.ownership,
         permissions: this.permissions,
         hooks: this.hooks,
         dynamicData: this.dynamicData,
@@ -683,6 +693,7 @@ export default class ContentType<
       migrations: this.migrations,
       versioning: this.versioning,
       documentVisibility: this.documentVisibility,
+      ownership: this.ownership,
       permissions: this.permissions,
       hooks: this.hooks,
       dynamicData: this.dynamicData,
@@ -716,6 +727,10 @@ export default class ContentType<
   }
 
   private validatePublicFields(fields: FieldRecord) {
+    if ("owner" in fields) {
+      throw new Error("Field owner is reserved for ownership metadata.");
+    }
+
     if (ITERATOR_FIELD_NAME in fields) {
       throw new Error(
         `Field ${ITERATOR_FIELD_NAME} is reserved. Use ContentType.iterator instead.`,

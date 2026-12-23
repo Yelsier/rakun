@@ -1,3 +1,4 @@
+import { isUserOwner, userOwnershipFilter } from '../../../../lib/ownership'
 import { MediaFolder, Media } from "../../../../internal-content-types";
 import { isAppError, throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
@@ -74,7 +75,7 @@ const ensureFolderByPath = async ({
       MediaFolder,
       canReadAny
         ? { path: currentPath }
-        : { path: currentPath, createdBy: userId },
+        : { path: currentPath, ...userOwnershipFilter(userId) },
     );
     if (existing) {
       parentId = existing._id;
@@ -117,7 +118,7 @@ const ensureFolderByPath = async ({
           MediaFolder,
           canReadAny
             ? { path: currentPath }
-            : { path: currentPath, createdBy: userId },
+            : { path: currentPath, ...userOwnershipFilter(userId) },
         );
         if (conflictResolved) {
           parentId = conflictResolved._id;
@@ -134,7 +135,7 @@ const ensureFolderByPath = async ({
           const otherOwner = await db.find(MediaFolder, {
             path: currentPath,
           });
-          if (otherOwner && otherOwner.createdBy !== userId) {
+          if (otherOwner && !isUserOwner(otherOwner, userId)) {
             throwAppError("FORBIDDEN", {
               reason: "You do not have access to the requested folder path",
             });
@@ -248,7 +249,7 @@ export const finalizeUploadHandler = async ({
           id: input.folderId,
         });
       }
-      if (!canReadAny && existingFolder.createdBy !== user._id) {
+      if (!canReadAny && !isUserOwner(existingFolder, user._id)) {
         throwAppError("FORBIDDEN", {
           reason: "You do not have access to the requested folder",
         });

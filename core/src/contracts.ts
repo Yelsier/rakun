@@ -63,3 +63,6 @@ export * from './schemas/web/sitemap'
 export * from './schemas/web/staticPaths'
 export * from './schemas/web/robots'
 export * from './schemas/web/llms'
+
+export { OwnerSchema, getUserOwnerId, isUserOwner, userOwner, UNKNOWN_USER_ID } from './lib/ownership'
+export type { Owner } from './lib/ownership'

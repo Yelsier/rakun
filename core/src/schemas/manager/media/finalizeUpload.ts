@@ -1,3 +1,4 @@
+import { OwnerSchema } from '../../../lib/ownership'
 import z from 'zod'
 
 import { mediaAccessSchema, mediaUploadPurposeSchema } from './prepareUpload'
@@ -70,6 +71,7 @@ export const mediaRecordOutput = z.object({
       contentType: z.literal('MediaFolder'),
     })
     .optional(),
+  owner: OwnerSchema.optional(),
   createdBy: z.string().optional(),
   updatedBy: z.string().optional(),
   createdAt: z.date().optional(),

@@ -147,6 +147,7 @@ const documentMetadataKeys = new Set([
   '_visibility',
   '_visibilityBeforeTrash',
   'createdAt',
+  'owner',
   'createdBy',
   'trashedAt',
   'trashedBy',

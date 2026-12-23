@@ -1,5 +1,7 @@
 'use client'
 
+import { isUserOwner } from '@rakun-kit/core/client'
+
 import { ContentOptionLabel } from '@/components/content-option-label'
 import type { FileFieldOutput } from '@rakun-kit/core/client'
 
@@ -313,16 +315,7 @@ export const columns = ({
         const id = row.getValue('_id') as string
         const isDuplicating = duplicatingItemId === id
         const item = row.original as Record<string, unknown>
-        const createdBy = item.createdBy
-        const creatorId =
-          typeof createdBy === 'string'
-            ? createdBy
-            : createdBy &&
-                typeof createdBy === 'object' &&
-                typeof (createdBy as { _id?: unknown })._id === 'string'
-              ? (createdBy as { _id: string })._id
-              : null
-        const ownsItem = creatorId === currentUserId
+        const ownsItem = isUserOwner(item, currentUserId)
         const hasOwnPermission = hasPermissions([`content.${contentType}.own` as Permission])
         const canReadAny = hasPermissions([`content.${contentType}.readAny` as Permission])
         const canUpdate =

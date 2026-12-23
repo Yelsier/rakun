@@ -1,3 +1,5 @@
+import { UNKNOWN_USER_ID } from '../lib/ownership'
+import { throwAppError } from '../lib/errors'
 import { ManagerUser, MfaChallenge, Session, UserMfa } from '../internal-content-types'
 import { getMongoService } from '../orm'
 import type { LoginOutput } from '../schemas/manager/auth/login'
@@ -5,6 +7,7 @@ import { SESSION_MAX_AGE_MS } from '../api/sessionCookie'
 import { getPlatform } from '../platform'
 
 export const completePrimaryAuthentication = async (userId: string): Promise<LoginOutput> => {
+  if (userId === UNKNOWN_USER_ID) throwAppError('FORBIDDEN', { reason: 'Technical users cannot authenticate' })
   const db = await getMongoService()
   const mfa = await db.find(UserMfa, { 'user._id': userId })
 

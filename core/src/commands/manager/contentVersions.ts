@@ -147,6 +147,7 @@ const createContentVersionHandlerCommand = async ({
   const document = await createHandler({
     input: { contentType: input.contentType, data },
     ctx,
+    familySource: source,
   })
   const documentId = String((document as { _id: string })._id)
   publishLocaleVariantChanges(input.contentType)

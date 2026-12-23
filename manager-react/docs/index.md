@@ -38,6 +38,22 @@ on demand. Modules use text and previews without configurable icons; field label
 automatically show a discreet icon for their field type. Remove `modulePicker.icon`
 from content-type definitions.
 
+## Ownership and authorship
+
+Content actions, editing, module pickers and bulk deletion use explicit `owner`
+metadata instead of `createdBy`. Custom clients must retain `owner` on fetched
+records and omit it from update and collaborative edit payloads. Core listing
+projections include it so actions can use the same permission rules as the server.
+Use `isUserOwner` from `@rakun-kit/core/client` when checking ownership.
+
+The Created by column remains an authorship filter. Missing/deleted authors keep
+their identifier and render the translated `common.unknownUser` label, including
+comments, reviews and notifications. Mention-user contracts mark unresolved
+accounts with `missing: true`; they do not supply a localized display name.
+There is no ownership transfer action or tenant selector in this delivery.
+See the `@rakun-kit/core/dist/docs/ownership.md` manual for upgrade and
+migration requirements.
+
 ## Built-in screen presentation
 
 Built-in screens use a shared page header, separate filter toolbar and page footer.

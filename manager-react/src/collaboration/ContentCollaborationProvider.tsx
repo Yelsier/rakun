@@ -36,6 +36,7 @@ const DOCUMENT_METADATA_FIELDS = new Set([
   '_localeVariantRole',
   '_localeVariantName',
   'createdAt',
+  'owner',
   'createdBy',
   'trashedAt',
   'trashedBy',

@@ -1,3 +1,6 @@
+import { checkOwnership } from "../../api/utils/checkOwnership";
+import { getLocaleVariantGroupId } from "../../lib/localeVariants";
+import { userOwner, supportsOwnership } from '../../lib/ownership'
 import { defineDomainCommand } from "../run";
 import { z } from "zod";
 import { throwAppError } from "../../lib/errors";
@@ -16,9 +19,11 @@ import { initializePrimaryLocaleVariantAssignments } from "../../api/utils/local
 const createHandlerCommand = async ({
   input,
   ctx,
+  familySource,
 }: {
   input: CreateInput;
   ctx: RakunRequestContext;
+  familySource?: Record<string, unknown>;
 }) => {
   const db = await getMongoService();
   const { contentType: contentTypeName } = input;
@@ -27,6 +32,21 @@ const createHandlerCommand = async ({
   const contentType = requireContentType(contentTypeName);
   forbidContentTemplateAccess(contentType);
   const data = { ...(input.data as Record<string, unknown>) };
+  if (familySource) {
+    const sourceId = familySource._id;
+    if (typeof sourceId !== "string") {
+      throwAppError("VALIDATION", { errors: [{ message: "A saved variant source is required" }] });
+    }
+    await checkOwnership({ ctx, contentType, id: sourceId, permission: "updateAny" });
+    familySource = await db.get(contentType, sourceId) as Record<string, unknown>;
+    data._localeVariantGroupId = getLocaleVariantGroupId(familySource as Record<string, unknown> & { _id: string });
+    data._localeVariantRole = "variant";
+  }
+  if (!familySource) {
+    delete data._localeVariantGroupId
+    delete data._localeVariantName
+    delete data._localeVariantRole
+  }
 
   const createPermission = getContentPermission(contentType, "own");
 
@@ -44,7 +64,8 @@ const createHandlerCommand = async ({
   try {
     const parsedInput = contentType.validate({
       ...data,
-      createdBy: user._id,
+      owner: supportsOwnership(contentType) ? familySource?.owner ?? userOwner(user._id) : undefined,
+      createdBy: familySource ? familySource.createdBy : user._id,
       updatedBy: user._id,
     });
     Logger.addTrace("manager.create: input validated");

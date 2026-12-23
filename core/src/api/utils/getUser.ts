@@ -1,3 +1,4 @@
+import { isTechnicalUser } from '../../lib/ownership'
 import { RakunRequestContext } from "../context";
 import { getSessionCookie } from "../sessionCookie";
 import { ManagerUser, Session } from "../../internal-content-types";
@@ -23,7 +24,7 @@ export const getUser = async (ctx: RakunRequestContext) => {
 
   const user = await db.find(ManagerUser, { _id: session.user._id });
 
-  if (!user) return null;
+  if (!user || isTechnicalUser(user)) return null;
 
   return await populateRelations<ManagerUser>(user, {
     exposePrivateMedia: true,

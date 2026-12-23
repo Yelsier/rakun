@@ -1,3 +1,4 @@
+import { isTechnicalUser, UNKNOWN_USER_ID } from '../../../lib/ownership'
 import { ManagerUser } from "../../../internal-content-types";
 import { getMongoService } from "../../../orm";
 import type { ListMentionUsersOutput, MentionUser } from "../../../schemas/manager/users";
@@ -11,7 +12,7 @@ type ManagerUserMentionRecord = {
   avatarPreviewUrl?: string;
 };
 
-export const toMentionUser = (user: ManagerUserMentionRecord): MentionUser => ({
+export const toMentionUser = (user: ManagerUserMentionRecord): MentionUser => isTechnicalUser(user) ? fallbackMentionUser(user._id) : ({
   _id: user._id,
   name: user.name,
   user: user.user,
@@ -26,7 +27,8 @@ export const toMentionUser = (user: ManagerUserMentionRecord): MentionUser => ({
 
 export const fallbackMentionUser = (id: string): MentionUser => ({
   _id: id,
-  user: "Unknown user",
+  user: "",
+  missing: true,
   avatar: null,
 });
 
@@ -39,7 +41,7 @@ export const listMentionUsersHandler = async ({
 
   const db = await getMongoService();
   const result = await db.list(ManagerUser, {
-    filter: {},
+    filter: { _id: { $ne: UNKNOWN_USER_ID } },
     options: {
       fields: ["name", "user", "avatarUrl", "avatarPreviewUrl"],
       limit: "all",

@@ -1,5 +1,7 @@
 'use client'
 
+import { isUserOwner } from '@rakun-kit/core/client'
+
 import { ManagerPage, PageHeader } from '@/components/manager-page'
 
 import type { Permission } from '@rakun-kit/core/client'
@@ -126,10 +128,10 @@ export const ManagerSettingsRobotsScreen = () => {
   }, [open, form])
 
   const canEditItem = (item: RobotsRuleManager) =>
-    Boolean(canUpdateAny || (item.createdBy && item.createdBy === user._id))
+    Boolean(canUpdateAny || isUserOwner(item, user._id))
 
   const canDeleteItem = (item: RobotsRuleManager) =>
-    Boolean(canDeleteAny || (item.createdBy && item.createdBy === user._id))
+    Boolean(canDeleteAny || isUserOwner(item, user._id))
 
   const openForCreate = () => {
     form.reset(defaultValues)

@@ -1,3 +1,4 @@
+import { isTechnicalUser } from './ownership'
 import type { ManagerUserSchema } from "../internal-content-types/ManagerUser";
 import { isAdminRole } from "./ManagerRolePolicy";
 import type ContentType from "./ContentType";
@@ -135,6 +136,7 @@ export const hasPermissions = (
   user: ManagerUserSchema,
   permissions: Permission[],
 ) => {
+  if (isTechnicalUser(user)) return false;
   const allPermissions = getPermissionList();
 
   const mappedPermissions = mapPermissions(permissions);

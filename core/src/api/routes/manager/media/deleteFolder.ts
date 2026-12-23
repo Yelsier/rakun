@@ -1,3 +1,4 @@
+import { isUserOwner } from '../../../../lib/ownership'
 import { Media, MediaFolder } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
@@ -32,7 +33,7 @@ export const deleteFolderHandler = async ({
   }
 
   const canDeleteAny = hasPermissions(user, ["content.Media.deleteAny"]);
-  if (!canDeleteAny && rootFolder.createdBy !== user._id) {
+  if (!canDeleteAny && !isUserOwner(rootFolder, user._id)) {
     throwAppError("FORBIDDEN", {
       reason: "You do not have access to delete this folder",
     });
@@ -66,7 +67,7 @@ export const deleteFolderHandler = async ({
 
   if (!canDeleteAny) {
     const unauthorizedFolder = foldersToVisit.find(
-      (folder) => folder.createdBy !== user._id,
+      (folder) => !isUserOwner(folder, user._id),
     );
 
     if (unauthorizedFolder) {
@@ -87,7 +88,7 @@ export const deleteFolderHandler = async ({
 
   if (!canDeleteAny) {
     const unauthorizedMedia = mediaResult.items.find(
-      (media) => media.createdBy !== user._id,
+      (media) => !isUserOwner(media, user._id),
     );
 
     if (unauthorizedMedia) {

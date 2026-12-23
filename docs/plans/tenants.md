@@ -5,9 +5,10 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. All implementation
-deliveries are pending. This document describes the target behavior; it does not
-claim these capabilities are already available.
+The functional model below captures the agreed requirements. Delivery 1 is
+implemented: explicit ownership, its permission checks and the legacy backfill
+work without tenants. Deliveries 2–7 remain pending. Tenant isolation and accepted
+transfers are not available yet.
 
 Names for new fields other than `owner`, operations, permissions, and events will
 be finalized when designing each delivery's contracts. URL examples illustrate
@@ -359,9 +360,10 @@ resolve that account.
 - Documentation must explain migration and the transaction requirement
   specific to transfers.
 
-## Current implementation baseline
+## Baseline before delivery 1
 
-These facts describe the starting point and guide implementation:
+These historical facts describe the starting point. Delivery 1 replaces the
+creator-based ownership checks; the remaining facts guide later deliveries:
 
 - `checkOwnership` compares `createdBy`, but additional checks exist in
   listings, reviews, media, and the bulk-delete interface.
@@ -405,7 +407,7 @@ production before all isolation surfaces have been verified.
 
 | Delivery | Outcome | Dependencies | Status |
 | --- | --- | --- | --- |
-| 1 | Explicit ownership, permissions, and migration without tenants. | None. | Pending. |
+| 1 | Explicit ownership, permissions, and migration without tenants. | None. | Implemented. |
 | 2 | Tenant domain, memberships, ceilings, and core isolation. | 1. | Pending. |
 | 3 | Administration and work by space in the manager. | 2. | Pending. |
 | 4 | Shared routes, mappings, and public context. | 2 and 3. | Pending. |
@@ -444,6 +446,57 @@ production before all isolation surfaces have been verified.
   ownership.
 - Installations without tenants retain their global `*Any` permissions and
   current routes. Direct transfers without acceptance are not exposed.
+
+**Implemented outcome (2026-12-23)**
+
+- The contract is `{ type: 'user' | 'tenant', id: string }`. Only user owners are
+  enabled. Editorial types, media and folders carry ownership; administrative
+  records retain their own policies. Overridden internal types inherit the
+  built-in ownership policy.
+- Core authorization, own listings, review checks, private media access, folder
+  operations, manager actions, module pickers and bulk deletion use shared owner
+  helpers. The Created by filter remains an authorship filter.
+- Ordinary creation uses the acting user. Independent copies start a new family
+  owned and authored by their creator; variants retain the family's owner and
+  original author. Generic creation cannot inject family membership.
+- ORM and manager updates, bulk updates, collaboration, history and backup
+  restores cannot reassign ownership. Restoring deleted content with a deleted
+  owner assigns Unknown and preserves the author's identifier. User deletion is
+  blocked while owned content remains, including drafts and trash.
+- Initialization runs an idempotent, per-document backfill, creates owner indexes
+  and reserves the protected Unknown user and role. Failures resume from missing
+  assignments without rewriting authorship. Reserved identities cannot log in,
+  exercise permissions, receive access grants or be changed/deleted through
+  ordinary operations. Initialization and backfill phases use safe persistent
+  lifecycle events.
+- Missing accounts retain their IDs and expose `missing: true`; manager authors,
+  comments, notifications and reviews use the existing translated Unknown user
+  label. Tenants, tenant creation destinations and transfer operations remain
+  unavailable.
+- Consumer documentation is in `core/docs/ownership.md`, linked from the core
+  installed index, with manager contracts documented in its source manual.
+
+**Verification recorded for this delivery**
+
+- The ownership suite passes 17 tests / 82 assertions on both a temporary MongoDB
+  replica set and a separate standalone server. It covers divergent creator and
+  owner fixtures, projected own listings, reviews, folders, duplication, variants,
+  history, backups, invalid/deleted owners, resumable failure, technical accounts,
+  bulk/dotted/undefined updates, global Any permissions and safe migration events.
+- The complete monorepo build and core type tests pass. Affected media,
+  translation and manager module-picker tests pass in isolated processes.
+- A dedicated agent-browser session on the isolated Express/Vite preview verifies
+  a deleted author's translated label, Edit/trash actions for the actual owner,
+  their absence for a different owner even when the actor authored that document,
+  and the disappearance of bulk trash for a mixed-owner selection. The owner can
+  open and save through the collaborative existing-content editor, retaining its
+  owner and original author.
+- Running the core test files in separate processes isolates the repository's
+  existing shared-mock contamination: 83 of 86 suites pass. The remaining three
+  suites have four existing failures, reproduced unchanged on the original HEAD:
+  two population fixtures with invalid creation data, one default-language route
+  regeneration case, and one deleted-document restore/public-route expectation.
+  The combined `bun run test` also fails on the original HEAD due to shared mocks.
 
 ### Delivery 2. Tenants, memberships, ceilings, and core isolation
 

@@ -244,3 +244,6 @@ export { ADMIN_ROLE_NAME, isAdminRole } from "./lib/ManagerRolePolicy";
 export type { ManagerUserSchema } from "./internal-content-types/ManagerUser";
 
 export { composeTemplateModules, getTemplateModuleKey } from './lib/templateComposition'
+
+export { OwnerSchema, getUserOwnerId, isUserOwner, userOwner, UNKNOWN_USER_ID } from './lib/ownership'
+export type { Owner } from './lib/ownership'

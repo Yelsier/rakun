@@ -74,6 +74,7 @@ describe("translateDocumentHandler", () => {
     const current = {
       _id: "page-id",
       _type: HandlerPage.name,
+      owner: { type: "user", id: "user-id" },
       createdBy: "user-id",
       title: {
         _tag: "Translatable",
@@ -88,7 +89,7 @@ describe("translateDocumentHandler", () => {
     }));
 
     mockGetMongoService.mockResolvedValue({
-      find: mock(async () => ({ createdBy: "user-id" })),
+      find: mock(async () => ({ owner: { type: "user", id: "user-id" }, createdBy: "user-id" })),
       get: mock(async () => current),
       getAll: mock(async () => [en, fr]),
       update,

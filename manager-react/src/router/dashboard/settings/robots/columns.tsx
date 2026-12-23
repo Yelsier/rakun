@@ -21,6 +21,7 @@ export type RobotsRuleManager = {
   value?: string
   crawlDelay?: number
   order: number
+  owner?: unknown
   createdBy?: string
 }
 

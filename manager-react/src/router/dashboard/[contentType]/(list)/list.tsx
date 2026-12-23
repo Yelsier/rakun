@@ -1,5 +1,7 @@
 'use client'
 
+import { getUserOwnerId } from '@rakun-kit/core/client'
+
 import { ManagerPage, PageHeader, ListToolbar } from '@/components/manager-page'
 import { keepPreviousData } from '@tanstack/react-query'
 import type { RowSelectionState } from '@tanstack/react-table'
@@ -62,18 +64,7 @@ const getContentRowId = (row: object, index: number) => {
   return typeof id === 'string' ? id : String(index)
 }
 
-const getContentOwnerId = (row: object) => {
-  const createdBy = (row as { createdBy?: unknown }).createdBy
-  if (typeof createdBy === 'string') return createdBy
-  if (
-    createdBy &&
-    typeof createdBy === 'object' &&
-    typeof (createdBy as { _id?: unknown })._id === 'string'
-  ) {
-    return (createdBy as { _id: string })._id
-  }
-  return null
-}
+const getContentOwnerId = (row: object) => getUserOwnerId(row)
 
 const ContentListSearch = memo(function ContentListSearch({
   resetKey,
@@ -278,7 +269,7 @@ const ListContents: React.FC<{
           limit: itemsPerPage,
           page,
           fields: fields
-            ? [...fields, ...(thumbnailField ? [thumbnailField, '_type'] : []), 'createdBy', '_trashed', '_visibility', '_visibilityBeforeTrash']
+            ? [...fields, ...(thumbnailField ? [thumbnailField, '_type'] : []), 'createdBy', 'owner', '_trashed', '_visibility', '_visibilityBeforeTrash']
             : undefined,
         },
       },

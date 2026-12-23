@@ -3,6 +3,7 @@ import { Fields } from "../lib/fields";
 import type { DataFront } from "../lib/types";
 
 export const Redirect = new ContentType({
+  ownership: true,
   name: "Redirect",
   permissions: "Redirect",
   fields: {

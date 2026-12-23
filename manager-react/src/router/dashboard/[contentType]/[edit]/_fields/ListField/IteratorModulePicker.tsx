@@ -1,5 +1,7 @@
 'use client'
 
+import { isUserOwner } from '@rakun-kit/core/client'
+
 import { useTranslations } from '@/i18n'
 
 const REQUIRED_MARK = '*'
@@ -263,13 +265,13 @@ const getReadPermissions = (contentType: IteratorModuleContentType) =>
 const canPerformModuleAction = ({
   action,
   contentType,
-  createdBy,
+  owner,
   currentUserId,
   hasAnyPermission,
 }: {
   action: 'updateAny' | 'deleteAny'
   contentType: IteratorModuleContentType
-  createdBy?: unknown
+  owner?: unknown
   currentUserId: string
   hasAnyPermission: ReturnType<typeof useSession>['hasAnyPermission']
 }) => {
@@ -281,7 +283,7 @@ const canPerformModuleAction = ({
 
   const ownPermissions = getEncodedContentPermissions(contentType, ['own'])
 
-  return createdBy === currentUserId && hasAnyPermission(ownPermissions)
+  return isUserOwner({ owner }, currentUserId) && hasAnyPermission(ownPermissions)
 }
 
 export const IteratorModulePickerDialog = ({
@@ -334,7 +336,7 @@ export const IteratorModulePickerDialog = ({
   const existingModuleQueries = useQueries({
     queries: readableOptions.map((option) => {
       const fields =
-        option.labelField === '_id' ? ['_id', 'createdBy'] : ['_id', option.labelField, 'createdBy']
+        option.labelField === '_id' ? ['_id', 'owner'] : ['_id', option.labelField, 'owner']
 
       return {
         ...createManagerQueryOptions(managerClient, 'manager.list', {
@@ -369,14 +371,14 @@ export const IteratorModulePickerDialog = ({
             canDelete: canPerformModuleAction({
               action: 'deleteAny',
               contentType: option.contentType,
-              createdBy: item.createdBy,
+              owner: item.owner,
               currentUserId: user._id,
               hasAnyPermission,
             }),
             canEdit: canPerformModuleAction({
               action: 'updateAny',
               contentType: option.contentType,
-              createdBy: item.createdBy,
+              owner: item.owner,
               currentUserId: user._id,
               hasAnyPermission,
             }),

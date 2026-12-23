@@ -1,3 +1,4 @@
+import { runOwnershipMigration } from './orm/ownershipMigration'
 import { builtinEvents } from './commands/events'
 import { builtinSubscriptions } from './commands/subscriptions'
 import { builtinTasks } from './events/builtinTasks'
@@ -200,6 +201,7 @@ export const ensureRakunInitialized = async () => {
     );
 
     await runMigrations(db);
+    await runOwnershipMigration(db);
     await syncAdminRole(db);
 
     const shouldSyncRoutes = bootstrapOptions?.syncRoutes;
@@ -408,6 +410,8 @@ export const rakunBootstrap = (options: RakunBootstrapOptions) => {
   clearExternalContentTypes();
 
   for (const ct of Object.values(configuredInternalContentTypes)) {
+    // Host overrides retain the built-in type's ownership policy.
+    ct.ownership ??= Object.values(internalContentTypes).find((builtin) => builtin.name === ct.name)?.ownership ?? false
     if (routeableContentTypes.has(ct.name)) {
       ct.enableDocumentVisibility();
       ct.enableSeoField(
@@ -682,3 +686,5 @@ export * from "./web";
 export * from "./platform";
 
 export * from './commands'
+
+export { runOwnershipMigration } from './orm/ownershipMigration'

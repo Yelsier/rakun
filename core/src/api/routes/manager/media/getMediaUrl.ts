@@ -1,3 +1,4 @@
+import { isUserOwner } from '../../../../lib/ownership'
 import { isAppError, throwAppError } from "../../../../lib/errors";
 import { Media } from "../../../../internal-content-types";
 import { hasPermissions } from "../../../../lib/Permissions";
@@ -61,7 +62,7 @@ export const getMediaUrlHandler = async ({
 
     if (
       !hasPermissions(user, ["content.Media.readAny"]) &&
-      mediaRecord.createdBy !== user._id
+      !isUserOwner(mediaRecord, user._id)
     ) {
       throwAppError("FORBIDDEN", {
         reason: "You do not have access to this media",

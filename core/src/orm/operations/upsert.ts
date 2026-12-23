@@ -25,11 +25,13 @@ export const upsertHandler =
     const exists = await findHandler(db, context)(contentType, filter);
 
     if (exists) {
+      const updateData = { ...data };
+      delete (updateData as Record<string, unknown>).owner;
       return updateHandler(db, getService, context)(
         contentType,
         exists._id,
         {
-          ...data,
+          ...updateData,
           createdAt: undefined,
           createdBy: undefined,
         },

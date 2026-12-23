@@ -3,6 +3,7 @@ import { Fields } from "../lib/fields";
 import type { DataFront } from "../lib/types";
 
 export const RobotsRule = new ContentType({
+  ownership: true,
   name: "RobotsRule",
   permissions: "RobotsRule",
   fields: {

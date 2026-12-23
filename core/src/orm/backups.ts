@@ -1,3 +1,4 @@
+import { prepareBackupOwnership } from './backupOwnership'
 import { observeOperation } from "../commands/lifecycle";
 import { getPlatform } from "../platform";
 import type { Db, Document } from "mongodb";
@@ -294,17 +295,18 @@ export const createMongoBackupAdapter = (db: Db): BackupAdapter => {
 
     let restoredCount = 0;
 
+    const plan = new Map<string, Document[]>()
     for (const contentType of backup.contentTypes) {
-      const snapshots = await db
-        .collection<BackupSnapshotDocument>(BACKUP_DOCUMENTS)
-        .find({
-          backupId: input.backupId,
-          contentType,
-          ...(storedBackup?.snapshotGeneration
-            ? { generation: storedBackup.snapshotGeneration }
-            : {}),
-        })
-        .toArray();
+      const snapshots = await db.collection<BackupSnapshotDocument>(BACKUP_DOCUMENTS).find({
+        backupId: input.backupId,
+        contentType,
+        ...(storedBackup?.snapshotGeneration ? { generation: storedBackup.snapshotGeneration } : {}),
+      }).toArray()
+      plan.set(contentType, snapshots.map((snapshot) => snapshot.document))
+    }
+    await prepareBackupOwnership(db, plan)
+    for (const contentType of backup.contentTypes) {
+      const snapshots = plan.get(contentType)!.map((document) => ({ document }))
 
       Logger.addTrace("backups.restore: content type snapshots loaded", {
         backupId: backup._id,

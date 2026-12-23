@@ -29,6 +29,7 @@ const draftCopyMetadataKeys = new Set([
   '_trashed',
   '_visibilityBeforeTrash',
   'createdAt',
+  'owner',
   'createdBy',
   'trashedAt',
   'trashedBy',

@@ -1,3 +1,4 @@
+import { assertImmutableOwnership, assertMutableIdentity } from '../ownership'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
@@ -29,6 +30,11 @@ export const updateManyHandler =
     options?: DBMutationOptions,
   ): Promise<{ updatedCount: number }> => {
     checkFailureCase("UpdateError");
+    assertImmutableOwnership(data)
+    if (['ManagerUser', 'ManagerRole'].includes(contentType.name)) {
+      const identities = await db.collection(contentType.name).find(transformStringToObjectIds(filter), context).toArray()
+      for (const identity of identities) assertMutableIdentity(contentType, String(identity._id))
+    }
     const hookDb = getService();
     const effectiveData = await runBeforeUpdateManyHook({
       db: hookDb,
@@ -38,6 +44,7 @@ export const updateManyHandler =
       options,
     });
 
+    assertImmutableOwnership(effectiveData);
     try {
       contentType.partialValidate(effectiveData);
     } catch (error) {

@@ -1,3 +1,4 @@
+import { isUserOwner } from '../../lib/ownership'
 import ContentType from "../../lib/ContentType";
 import { throwAppError } from "../../lib/errors";
 import { Logger } from "../../lib/Logger";
@@ -20,7 +21,7 @@ export const checkOwnership = async ({
   const user = ctx.getUser();
   const db = await getMongoService();
 
-  const search = await db.find(contentType, { _id: id }, ["createdBy"]);
+  const search = await db.find(contentType, { _id: id }, ["owner"]);
 
   if (!search) {
     throwAppError("NOT_FOUND", {
@@ -29,7 +30,7 @@ export const checkOwnership = async ({
     });
   }
 
-  const ownsContent = search.createdBy === user._id;
+  const ownsContent = isUserOwner(search, user._id);
   const ownPermission = getContentPermission(contentType, "own");
   const actionPermission = getContentPermission(contentType, permission);
 

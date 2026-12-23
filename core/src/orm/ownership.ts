@@ -1,0 +1,112 @@
+import type { Db } from 'mongodb'
+import type ContentType from '../lib/ContentType'
+import {
+  OwnerSchema,
+  supportsOwnership,
+  UNKNOWN_ROLE_ID,
+  UNKNOWN_USER_ID,
+  userOwner,
+} from '../lib/ownership'
+import { getContentTypes } from '../lib/Registry'
+import { throwAppError } from '../lib/errors'
+import type { MongoOperationContext } from './mongoContext'
+import { parseId } from './utils/parseId'
+import { isId } from '../lib/utils/id'
+import { transformObjectIdsToStrings } from './utils/transformObjectIdsToStrings'
+
+export const assertImmutableOwnership = (data: Record<string, unknown>) => {
+  if (Object.keys(data).some((key) => key === 'owner' || key.startsWith('owner.'))) {
+    throwAppError('FORBIDDEN', { reason: 'Ownership changes require an accepted transfer' })
+  }
+}
+
+export const assertMutableIdentity = (contentType: ContentType, id: string) => {
+  if (
+    (contentType.name === 'ManagerUser' && id === UNKNOWN_USER_ID) ||
+    (contentType.name === 'ManagerRole' && id === UNKNOWN_ROLE_ID)
+  ) {
+    throwAppError('FORBIDDEN', { reason: 'Reserved technical identities cannot be changed' })
+  }
+}
+
+export const prepareOwnership = async (
+  db: Db,
+  contentType: ContentType,
+  data: Record<string, unknown>,
+  actorId?: string,
+  context?: MongoOperationContext,
+  intent: 'create' | 'restore-existing' | 'restore-deleted' = 'create'
+) => {
+  if (!supportsOwnership(contentType)) {
+    const { owner: _, ...record } = data
+    return record
+  }
+  let owner = OwnerSchema.parse(
+    data.owner ??
+      userOwner(actorId ?? (typeof data.createdBy === 'string' ? data.createdBy : UNKNOWN_USER_ID))
+  )
+  let createdBy = data.createdBy
+  // A variant is part of the same family, even when another editor creates it.
+  if (intent !== 'restore-existing' && typeof data._localeVariantGroupId === 'string') {
+    const primary = await db.collection(contentType.name).findOne(
+      {
+        $or: [
+          { _id: parseId(data._localeVariantGroupId) },
+          {
+            _localeVariantGroupId: parseId(data._localeVariantGroupId),
+            _localeVariantRole: 'primary',
+          },
+        ],
+      },
+      context
+    )
+    if (primary) {
+      const family = transformObjectIdsToStrings(primary)
+      owner = OwnerSchema.parse(family.owner)
+      if (intent === 'create') createdBy = family.createdBy
+    }
+  }
+  if (owner.type === 'tenant') {
+    throwAppError('FORBIDDEN', { reason: 'Tenant ownership is not enabled' })
+  }
+  if (
+    owner.id !== UNKNOWN_USER_ID &&
+    (!isId(owner.id).success ||
+      !(await db.collection('ManagerUser').findOne({ _id: parseId(owner.id) }, context)))
+  ) {
+    if (intent === 'create' && data.owner !== undefined) {
+      throwAppError('FORBIDDEN', { reason: 'The proposed content owner does not exist' })
+    }
+    owner = userOwner(UNKNOWN_USER_ID)
+  }
+  return { ...data, owner, createdBy }
+}
+
+export const guardIdentityDeletion = async (
+  db: Db,
+  contentType: ContentType,
+  documents: Array<{ _id: unknown }>,
+  context?: MongoOperationContext
+) => {
+  if (contentType.name !== 'ManagerUser' && contentType.name !== 'ManagerRole') return
+  for (const document of documents) {
+    assertMutableIdentity(contentType, String(document._id))
+    if (contentType.name !== 'ManagerUser') continue
+    for (const ownedType of getContentTypes().filter(supportsOwnership)) {
+      if (
+        await db.collection(ownedType.name).findOne(
+          {
+            'owner.type': 'user',
+            'owner.id': document._id,
+          },
+          context
+        )
+      ) {
+        throwAppError('CONFLICT', {
+          key: 'USER_OWNS_CONTENT',
+          message: 'Transfer or delete owned content before deleting this user',
+        })
+      }
+    }
+  }
+}

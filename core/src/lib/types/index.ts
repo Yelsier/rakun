@@ -1,3 +1,4 @@
+import type { Owner } from "../ownership";
 import type z from "zod";
 
 import type { Field } from "../fields/Field";
@@ -194,6 +195,7 @@ export type ApiOnlyKeys<F extends ContentType["fields"]> = KeysByVisibility<
 >;
 
 export type DBMetadata = {
+  owner?: Owner;
   _id: string;
   _type: string;
   _schemaVersion?: number;
@@ -250,3 +252,6 @@ export type ErrorModule = {
   _id: string;
   _type: "ErrorModule";
 };
+
+export { OwnerSchema, getUserOwnerId, isUserOwner, userOwner, UNKNOWN_USER_ID } from "../ownership";
+export type { Owner };

@@ -1,3 +1,4 @@
+import { userOwnershipFilter } from '../../../lib/ownership'
 import { Logger } from "../../../lib/Logger";
 import { getContentPermission, hasPermissions } from "../../../lib/Permissions";
 import { Media, RouteLocaleVariant } from "../../../internal-content-types";
@@ -52,7 +53,7 @@ export const listHandler = async ({
     Logger.addTrace("manager.list: applying own filter");
     query.filter = {
       ...query.filter,
-      createdBy: user._id,
+      ...userOwnershipFilter(user._id),
     };
   }
 
@@ -81,6 +82,10 @@ export const listHandler = async ({
     contentType.name === "RouteLayoutModuleOverride"
   ) {
     await syncConfiguredRoutes();
+  }
+
+  if (query.options?.fields) {
+    query.options.fields = Array.from(new Set([...query.options.fields, 'owner']))
   }
 
   const raw = await db.list(contentType, query);

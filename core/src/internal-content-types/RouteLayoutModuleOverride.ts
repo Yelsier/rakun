@@ -3,6 +3,7 @@ import { Fields } from "../lib/fields";
 import type { DataFront, DataInput, DBOutput } from "../lib/types";
 
 export const RouteLayoutModuleOverride = new ContentType({
+  ownership: true,
   name: "RouteLayoutModuleOverride",
   permissions: "Route",
   fields: {

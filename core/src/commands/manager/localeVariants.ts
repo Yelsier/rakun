@@ -521,6 +521,7 @@ const createLocaleVariantHandlerCommand = async ({
       data: cloneForLocaleVariant(contentType, source, input.name),
     },
     ctx,
+    familySource: source,
   });
   const createdId = String((created as { _id: string })._id);
 

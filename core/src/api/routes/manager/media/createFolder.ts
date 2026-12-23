@@ -1,3 +1,4 @@
+import { isUserOwner } from '../../../../lib/ownership'
 import { MediaFolder } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { hasPermissions } from "../../../../lib/Permissions";
@@ -52,7 +53,7 @@ export const createFolderHandler = async ({
 
     if (
       !hasPermissions(user, ["content.Media.readAny"]) &&
-      parent.createdBy !== user._id
+      !isUserOwner(parent, user._id)
     ) {
       throwAppError("FORBIDDEN", {
         reason: "You do not have access to the parent folder",

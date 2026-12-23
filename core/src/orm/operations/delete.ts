@@ -1,3 +1,4 @@
+import { guardIdentityDeletion } from '../ownership'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 
@@ -30,6 +31,7 @@ export const deleteHandler =
     const transformedFilter = transformStringToObjectIds(filter);
     const versioned = !!contentType.versioning && !options?.skipVersioning;
     const needsDocuments =
+      ["ManagerUser", "ManagerRole"].includes(contentType.name) ||
       versioned ||
       hasContentHooks(contentType, ["beforeDelete", "afterDelete"]);
     const before = needsDocuments
@@ -41,6 +43,8 @@ export const deleteHandler =
     const documents = transformObjectIdsToStrings(
       before,
     ) as unknown as DBOutput<T>[];
+
+    await guardIdentityDeletion(db, contentType, before, context);
 
     await runBeforeDeleteHook({
       db: hookDb,

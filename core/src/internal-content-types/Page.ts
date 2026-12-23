@@ -3,6 +3,7 @@ import { Fields } from '../lib/fields'
 import { HelloWorld } from './HelloWorld'
 
 export const Page = new ContentType({
+  ownership: true,
   name: 'Page',
   permissions: 'Page',
   fields: {

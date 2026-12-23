@@ -1,0 +1,89 @@
+# Explicit ownership
+
+Rakun stores ownership separately from authorship. `owner` has the public
+`Owner` contract, exported by `@rakun-kit/core`, `/contracts`, `/client`, and
+`/types`:
+
+```ts
+type Owner =
+  | { type: 'user'; id: string }
+  | { type: 'tenant'; id: string }
+```
+
+Only user ownership is currently enabled. The tenant branch reserves the future
+contract; tenant owners and transfers are rejected. There is no tenant activation
+option or transfer endpoint in this delivery. Global `readAny`, `updateAny`, and
+`deleteAny` permissions and public routes retain their existing scope.
+
+`own` tests `owner.type === 'user'` and `owner.id === actor._id`. It never falls
+back to `createdBy`. Use `isUserOwner(document, userId)` or
+`getUserOwnerId(document)` from `/client` or `/contracts` in custom managers;
+`OwnerSchema` and `userOwner(id)` are available from the same entries.
+
+## Types and creation
+
+Application content types carry ownership by default. `ContentType` accepts
+`ownership: false` for records that are not owned editorial content. Internal
+types opt in explicitly: Page, Media, MediaFolder, shared route layout records,
+Redirect and RobotsRule. Users, roles, logs, sessions and site configuration keep
+their own rules. Host overrides of internal types inherit the built-in policy
+unless they explicitly configure it. `owner` is a reserved metadata name, not a
+field to declare in `ContentType.fields`.
+
+Manager creation sets the acting user as owner and creator. Generic input cannot
+choose another owner or join an existing variant family. Trusted ORM creation
+can supply an existing user owner; otherwise it uses `actorId`, then `createdBy`, then the
+reserved Unknown identity. Unresolvable ORM creator identifiers also use Unknown
+without rewriting authorship. Embedded values remain part of their owning document.
+
+Independent duplication produces a new family, owned and authored by the user
+making the copy. Locale variants and draft versions retain the family's owner
+and original author, even when another editor creates them. `updatedBy` records
+the acting editor. Creating a variant also requires permission to edit its source;
+read access and personal creation permission alone are insufficient. The owner is included in history snapshots.
+
+`db.update`, `db.updateMany`, generic manager updates and collaboration cannot
+change or unset ownership, including dotted paths. Upserts preserve an existing
+record's owner. Historical restores preserve the live owner and author. Restoring
+a deleted document whose previous owner no longer exists assigns Unknown while
+retaining the original `createdBy` identifier. Administrative backup restores
+also preserve ownership of live documents and reject removing a current owner
+before replacing live collections. These protections do not make a whole backup
+restore atomic.
+
+Deleting a user through the ORM or manager is blocked while any owned content,
+including media, folders, drafts or trash, references that user. Historical
+author identifiers are not rewritten when an account is deleted.
+
+## Migration and operation
+
+Back up existing databases before upgrading. Initialization runs the ownership
+backfill after schema migrations and before accepting requests. It covers
+registered owned types, keeps existing owners, assigns valid creators as initial
+owners and assigns deleted or absent creators to Unknown. Missing variant owners
+inherit the primary owner's identity. Authorship, timestamps and revisions are
+not rewritten. An index on `owner.type` and `owner.id` supports permission queries.
+
+The backfill writes one document at a time and requires no MongoDB transactions.
+It is safe on standalone MongoDB. Completed documents act as checkpoints;
+failure stops initialization without rolling back earlier assignments. Retrying
+initialization resumes the missing assignments. Check missing ownership with
+`{ $or: [{ owner: { $exists: false } }, { owner: null }] }` on each owned collection.
+Never serve manager requests with this permission model before completing the
+backfill. For trusted raw imports, call `await runOwnershipMigration(dbService)`
+from `@rakun-kit/core` after the import and before serving requests again.
+
+The reserved Unknown user has ID `000000000000000000000001` and its no-permission
+role has ID `000000000000000000000002`. Initialization rejects pre-existing
+unrelated records at either ID. The user cannot authenticate or exercise
+permissions, including `own`, even if a stored role is changed. Ordinary ORM and
+manager operations cannot update, grant access to, restore over or delete these
+identities. Unknown is excluded from mention and review candidate selection.
+Missing authors are returned with their original identifier and `missing: true`;
+the manager renders its translated `common.unknownUser` label.
+
+Backfill attempts, failures and completion are recorded through the persistent
+operation lifecycle as `ownership.migrate.*`, with the content type and migration
+identity. Creation of the reserved identities records `ownership.unknown.initialize.*`.
+API failures and successful mutations retain automatic auditing.
+No content payloads or credentials are recorded by these migration events.

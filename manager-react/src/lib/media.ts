@@ -1,3 +1,4 @@
+import type { Owner } from '@rakun-kit/core/client'
 import type {
   FileOptimizeOptions,
   FinalizeUploadInput,
@@ -54,6 +55,7 @@ export type MediaFolderRecord = {
   path: string;
   parent?: SelfRelation<"MediaFolder">;
   description?: string;
+  owner?: Owner
   createdBy?: string;
   updatedBy?: string;
   createdAt?: Date;
@@ -91,6 +93,7 @@ export type MediaRecord = {
   folder?: ExistingRelation<"MediaFolder">;
   uploadedAt: Date;
   status: MediaStatus;
+  owner?: Owner
   createdBy?: string;
   updatedBy?: string;
   createdAt?: Date;

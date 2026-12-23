@@ -1,3 +1,4 @@
+import { assertImmutableOwnership, assertMutableIdentity } from '../ownership'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
@@ -36,6 +37,8 @@ export const updateHandler =
     options?: DBMutationOptions,
   ): Promise<DBOutput<T>> => {
     checkFailureCase("UpdateError");
+    assertImmutableOwnership(data);
+    assertMutableIdentity(contentType, String(id));
     const hookDb = getService();
     const parsedId = parseId(id);
     const versioned = !!contentType.versioning && !options?.skipVersioning;
@@ -67,6 +70,7 @@ export const updateHandler =
       options,
     });
 
+    assertImmutableOwnership(effectiveData);
     try {
       contentType.partialValidate(effectiveData);
     } catch (error) {

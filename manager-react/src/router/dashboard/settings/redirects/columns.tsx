@@ -26,6 +26,7 @@ export type RedirectManager = {
   headerValue?: string
   functionName: 'none' | 'acceptLanguageToParam' | 'headerValueToParam'
   functionConfig?: string
+  owner?: unknown
   createdBy?: string
 }
 

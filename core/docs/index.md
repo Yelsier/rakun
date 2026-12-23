@@ -144,6 +144,15 @@ host shutdown, separate persistent workers and shared backlog monitoring, read
 exposes `initializeRakunExpress()` for startup before the first request. Bun's
 server owns its periodic executor and shutdown.
 
+## Ownership and migration
+
+Editorial content and media use explicit `owner` metadata for `own` permissions,
+separately from `createdBy`. Initialization backfills existing documents and
+protects a reserved technical Unknown user. Generic saves and restores cannot
+transfer ownership, and user deletion is blocked while content is still owned.
+Read [ownership.md](ownership.md) before upgrading, importing legacy content or
+implementing a custom manager. Tenants and accepted transfers are not yet enabled.
+
 ## ORM transactions
 
 `getMongoService()` returns a `DBService` with the portable

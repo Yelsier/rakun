@@ -1,3 +1,6 @@
+import { prepareOwnership, assertMutableIdentity } from '../ownership'
+import { UNKNOWN_USER_ID } from '../../lib/ownership'
+import { throwAppError } from '../../lib/errors'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
@@ -33,12 +36,22 @@ export const createHandler =
   ): Promise<DBOutput<T>> => {
     checkFailureCase("CreationError");
     const hookDb = getService();
-    const effectiveData = await runBeforeInsertHook({
+    const hookedData = await runBeforeInsertHook({
       db: hookDb,
       contentType,
       data,
       options,
     });
+
+    const record = hookedData as Record<string, unknown>
+    if (record._id) assertMutableIdentity(contentType, String(record._id))
+    if (['Session', 'MfaChallenge'].includes(contentType.name) &&
+        String((record.user as { _id?: unknown } | undefined)?._id) === UNKNOWN_USER_ID) {
+      throwAppError('FORBIDDEN', { reason: 'Technical users cannot authenticate' })
+    }
+    const effectiveData = await prepareOwnership(
+      db, contentType, hookedData, options?.actorId, context
+    ) as DataInput<T>
 
     try {
       contentType.validate(effectiveData);

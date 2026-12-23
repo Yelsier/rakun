@@ -1,5 +1,7 @@
 'use client'
 
+import { isUserOwner } from '@rakun-kit/core/client'
+
 import { lazy, Suspense } from 'react'
 
 import type { EncodedContentType, Permission } from '@rakun-kit/core/client'
@@ -68,11 +70,11 @@ export const ManagerContentTypeEditScreen = ({
   }
 
   const defaultData = itemQuery.data as Record<string, FieldValue> & {
-    createdBy?: string
+    owner?: unknown
   }
 
   if (
-    defaultData.createdBy !== user?._id &&
+    !isUserOwner(defaultData, user?._id ?? '') &&
     !hasPermissions([`content.${contentType.name}.updateAny` as Permission])
   ) {
     return (

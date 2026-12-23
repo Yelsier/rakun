@@ -1,3 +1,4 @@
+import { userOwnershipFilter } from '../../../../lib/ownership'
 import { MediaFolder } from "../../../../internal-content-types";
 import { hasPermissions } from "../../../../lib/Permissions";
 import { getMongoService } from "../../../../orm";
@@ -25,7 +26,7 @@ export const listFoldersHandler = async ({
     : { parent: { $exists: false } };
 
   if (!hasPermissions(user, ["content.Media.readAny"])) {
-    filter.createdBy = user._id;
+    Object.assign(filter, userOwnershipFilter(user._id));
   }
 
   const result = await db.list(MediaFolder, {
