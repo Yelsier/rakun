@@ -124,6 +124,7 @@ export type FileMeta<
   ui: 'File'
   mediaType: MediaType
   isMultiple: Multiple
+  isThumbnail?: boolean
   minItems?: number
   maxItems?: number
   uploadMethod: FileUploadMethod
@@ -134,6 +135,7 @@ export type FileMeta<
 export type EncodedFileField = EncodedField & {
   mediaType: FileMediaType
   isMultiple: boolean
+  isThumbnail?: boolean
   minItems?: number
   maxItems?: number
   uploadMethod?: FileUploadMethod
@@ -146,6 +148,7 @@ export type FileFieldOutput = FileOutputValue
 type FileOptions<MediaType extends FileMediaType, Multiple extends boolean> = {
   mediaType: MediaType
   multiple: Multiple
+  isThumbnail?: boolean
   minItems?: number
   maxItems?: number
   uploadMethod: FileUploadMethod
@@ -186,6 +189,21 @@ type FileFieldCore<
       this: TThis,
       options?: Partial<FileOptimizeOptions>
     ) => FileField<MediaType, Multiple, FieldStateOf<TThis>>
+    /**
+     * Uses this image to represent the record in manager lists, relation and
+     * content-reference pickers, and selected values or badges. Missing or broken
+     * images display a placeholder icon.
+     *
+     * Only available for single Image files. If several fields are marked, the
+     * first one visible to the manager is used; API-only fields are ignored.
+     * Stored media references and web output remain unchanged.
+     *
+     * @example
+     * image: f.file().type('Image').thumbnail().optional()
+     */
+    thumbnail: <TThis extends FileFieldBase<MediaType, Multiple, FieldState>>(
+      this: MediaType extends 'Image' ? (Multiple extends false ? TThis : never) : never
+    ) => FileField<MediaType, Multiple, FieldStateOf<TThis>>
   }
 
 type FileFieldBase<
@@ -212,6 +230,9 @@ function makeFileField<
   Multiple extends boolean,
   State extends FieldState,
 >(options: FileOptions<MediaType, Multiple>, state: State): FileField<MediaType, Multiple, State> {
+  if (options.isThumbnail && (options.mediaType !== 'Image' || options.multiple)) {
+    throw new Error('Thumbnail fields must be single Image files')
+  }
   const field: FileFieldCore<MediaType, Multiple, State> = {
     ...createField({
       meta: {
@@ -219,6 +240,7 @@ function makeFileField<
         ui: 'File',
         mediaType: options.mediaType,
         isMultiple: options.multiple,
+        isThumbnail: options.isThumbnail,
         minItems: options.minItems,
         maxItems: options.maxItems,
         uploadMethod: options.uploadMethod,
@@ -252,6 +274,11 @@ function makeFileField<
       applyFileOutputPresence(buildFileOutputSchema(options), state) as z.ZodType<
         FieldOutput<MaybeMultiple<FileOutputValue, Multiple>, State>
       >,
+    thumbnail: function <TThis extends FileFieldBase<MediaType, Multiple, FieldState>>(
+      this: MediaType extends 'Image' ? (Multiple extends false ? TThis : never) : never
+    ) {
+      return makeFileField({ ...options, isThumbnail: true }, this.state as FieldStateOf<TThis>)
+    },
     type: function <
       TThis extends FileFieldBase<MediaType, Multiple, FieldState>,
       NextMediaType extends FileMediaType,

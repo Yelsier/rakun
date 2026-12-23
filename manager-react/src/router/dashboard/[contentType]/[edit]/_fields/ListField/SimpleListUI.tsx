@@ -1,7 +1,5 @@
 'use client'
 
-import { getListField } from '@rakun-kit/core/client'
-
 import { CheckIcon } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
 import type { EncodedSimpleListField } from '@rakun-kit/core/client'
@@ -16,8 +14,8 @@ import { ItemLimitStatus } from '../shared/ItemLimitStatus'
 import GenericSimpleListUI from './GenericSimpleListUI'
 import { useTranslations } from '@/i18n'
 
-import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
-import { useManagerQuery } from '@/client/react'
+import { ContentOptionLabel } from '@/components/content-option-label'
+import { useContentOptions } from '@/hooks/use-content-options'
 import { useEditErrorStore } from '@/hooks/app-store'
 import {
   Tags,
@@ -113,9 +111,7 @@ const mapPrimitiveDefaultDataToStrings = (
 const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) => {
   const t = useTranslations()
   const relationField = props.field as EncodedRelationField
-  const { getTranslation } = useLanguage()
   const { removeRelatedErrors } = useEditErrorStore()
-  const labelField = relationField.contentType.listFields?.[0] || '_id'
 
   const defaultIds = useMemo(
     () => mapDefaultDataToIds(props.defaultData, props.isTranslatable),
@@ -143,34 +139,8 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
       },
     })
 
-  const { data } = useManagerQuery({
-    name: 'manager.list',
-    input: {
-      contentType: relationField.contentType.name,
-      query: {
-        options: {
-          limit: 'all',
-          fields: [labelField],
-        },
-      },
-    },
-  })
-
-  const queryData = data as
-    | { items?: Array<Record<string, unknown> & { _id: string }> }
-    | undefined
-  const options = useMemo(() => {
-    const items = (queryData?.items ?? []) as Array<Record<string, unknown> & { _id: string }>
-    return items.map((item) => ({
-      value: item._id,
-      label: String(getTranslation(getListField(item, [labelField])) || item._id),
-    }))
-  }, [queryData?.items, getTranslation, labelField])
-
-  const labelsById = useMemo(
-    () => new Map(options.map((option) => [option.value, option.label])),
-    [options],
-  )
+  const { options, hasThumbnail } = useContentOptions(relationField.contentType)
+  const optionsById = new Map(options.map((option) => [option.value, option]))
 
   const mapIdsToExistingRelations = (ids: string[]) =>
     ids.map(
@@ -246,7 +216,12 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
           <TagsTrigger>
             {value.map((selectedId) => (
               <TagsValue key={selectedId} onRemove={() => handleRemove(selectedId)}>
-                {labelsById.get(selectedId) || selectedId}
+                <ContentOptionLabel
+                  option={optionsById.get(selectedId)}
+                  label={selectedId}
+                  hasThumbnail={hasThumbnail}
+                  compact
+                />
               </TagsValue>
             ))}
           </TagsTrigger>
@@ -269,9 +244,10 @@ const RelationSimpleListUI: React.FC<SimpleListProps> = ({ id, ref, ...props }) 
                     }
                     key={option.value}
                     value={option.value}
+                    keywords={[option.label]}
                     onSelect={handleToggle}
                   >
-                    {option.label}
+                    <ContentOptionLabel option={option} />
                     {value.includes(option.value) ? (
                       <CheckIcon className='text-muted-foreground' size={14} />
                     ) : null}

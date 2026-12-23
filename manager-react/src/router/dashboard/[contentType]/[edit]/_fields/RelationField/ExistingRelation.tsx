@@ -1,8 +1,7 @@
-import { getListField } from '@rakun-kit/core/client'
-import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
-import type { Id } from '@rakun-kit/core/client'
+import { ContentOptionLabel } from '@/components/content-option-label'
+import { useContentOptions } from '@/hooks/use-content-options'
 import { useState } from 'react'
-import { RelationExistingDefaltData, RelationFieldValue } from '@rakun-kit/core/client'
+import type { RelationExistingDefaltData, RelationFieldValue } from '@rakun-kit/core/client'
 
 import type { RelationPropsRef } from '.'
 import Loading from '../../../../../../components/loading'
@@ -19,9 +18,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from '@/components/ui/shadcn-io/combobox'
-import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
 import { decodeCamelCase } from '@/helpers/decodeCamelCase'
-import { useManagerQuery } from '@/client/react'
 import { useEditErrorStore } from '@/hooks/app-store'
 
 const isRelationExistingDefaultData = (
@@ -36,7 +33,6 @@ const ExistingRelation: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
       ? (props.defaultData as RelationExistingDefaltData)?._id
       : ''
   )
-  const { getTranslation } = useLanguage()
   const { removeRelatedErrors } = useEditErrorStore()
 
   const getValue = () => {
@@ -49,34 +45,10 @@ const ExistingRelation: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
       : null
   }
 
-  const field = props.contentType.listFields?.[0] || '_id'
-
-
-  const { data, error, isPending } = useManagerQuery({
-    name: 'manager.list',
-    input: {
-      contentType: props.contentType.name,
-      query: {
-        options: {
-          limit: 'all',
-          fields: [field],
-        },
-      },
-    },
-  })
-
-  const items =
-    (
-      data as
-        | {
-            items: { _id: Id; [key: string]: MaybeTranslatableValue<string> }[]
-          }
-        | undefined
-    )?.items ?? []
-
-  const values = items.map((item) => ({
-    value: item._id,
-    label: getTranslation(getListField(item, [field])) || item._id,
+  const { data, error, isPending, options, hasThumbnail } = useContentOptions(props.contentType)
+  const values = options.map((option) => ({
+    ...option,
+    display: <ContentOptionLabel option={option} />,
   }))
 
   return (
@@ -95,7 +67,10 @@ const ExistingRelation: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
           data={values}
           type={decodeCamelCase(props.contentType.name)}
         >
-          <ComboboxTrigger className="w-full" placeholder={props.dynamicFallbackPlaceholder} />
+          <ComboboxTrigger
+            className={hasThumbnail ? 'h-11 w-full px-3' : 'w-full'}
+            placeholder={props.dynamicFallbackPlaceholder}
+          />
           <ComboboxContent>
             <ComboboxInput placeholder={props.dynamicFallbackPlaceholder} />
             <ComboboxEmpty />
@@ -103,7 +78,7 @@ const ExistingRelation: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
               <ComboboxGroup>
                 {values.map((v) => (
                   <ComboboxItem keywords={[v.label]} key={v.value} value={v.value}>
-                    {v.label}
+                    {v.display}
                   </ComboboxItem>
                 ))}
               </ComboboxGroup>

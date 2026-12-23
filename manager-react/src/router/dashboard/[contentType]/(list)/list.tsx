@@ -214,7 +214,8 @@ const ListContents: React.FC<{
   fields?: string[]
   documentVisibility?: boolean
   hasPageRoutes?: boolean
-}> = ({ title, contentType, fields, documentVisibility, hasPageRoutes }) => {
+  thumbnailField?: string
+}> = ({ title, contentType, fields, documentVisibility, hasPageRoutes, thumbnailField }) => {
   const [page, setPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -277,7 +278,7 @@ const ListContents: React.FC<{
           limit: itemsPerPage,
           page,
           fields: fields
-            ? [...fields, 'createdBy', '_trashed', '_visibility', '_visibilityBeforeTrash']
+            ? [...fields, ...(thumbnailField ? [thumbnailField, '_type'] : []), 'createdBy', '_trashed', '_visibility', '_visibilityBeforeTrash']
             : undefined,
         },
       },
@@ -292,6 +293,7 @@ const ListContents: React.FC<{
     fields,
     documentVisibility,
     hasPageRoutes,
+    thumbnailField,
   })
   if (!isPlaceholderData) {
     displaySnapshotRef.current = {
@@ -299,6 +301,7 @@ const ListContents: React.FC<{
       fields,
       documentVisibility,
       hasPageRoutes,
+      thumbnailField,
     }
   }
   const displayContentType = displaySnapshotRef.current.contentType
@@ -596,6 +599,7 @@ const ListContents: React.FC<{
           <DataTable
             columns={columns({
               fields: displayFields || [],
+              thumbnailField: displaySnapshotRef.current.thumbnailField,
               contentType: displayContentType,
               t,
               getTranslation,

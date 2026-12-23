@@ -572,6 +572,7 @@ export const managerRouteDefinitions = [
         fields={contentType?.listFields ?? []}
         documentVisibility={contentType?.documentVisibility}
         hasPageRoutes={contentType?.routes?.some((item) => item.hasPage)}
+        thumbnailField={contentType?.thumbnailField}
       />
     ),
   }),

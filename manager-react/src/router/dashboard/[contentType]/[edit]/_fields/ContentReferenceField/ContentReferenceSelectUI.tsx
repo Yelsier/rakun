@@ -3,6 +3,7 @@
 import { useTranslations } from '@/i18n'
 
 import { X } from 'lucide-react'
+import { ContentOptionLabel } from '@/components/content-option-label'
 
 import { useFieldValues, type DefaultDataTypes } from '../shared'
 import { FieldWrapper } from '../shared/FieldWrapper'
@@ -36,7 +37,8 @@ const ContentReferenceSelectUI: React.FC<ContentReferencePropsRef> = ({
       defaultData: defaultData as DefaultDataTypes<string>,
       defaultValue: '',
     })
-  const { options } = useContentReferenceOptions(contentType)
+  const { options, hasThumbnail } = useContentReferenceOptions(contentType)
+  const selected = options.find((option) => option.value === value)
 
   return (
     <FieldWrapper
@@ -46,7 +48,7 @@ const ContentReferenceSelectUI: React.FC<ContentReferencePropsRef> = ({
       getState={getState}
       ref={ref}
     >
-      <div className='flex gap-2'>
+      <div className='flex items-center gap-2'>
         {!props.isRequired && value && (
           <Button
             onClick={() => onValueChange('')}
@@ -58,19 +60,21 @@ const ContentReferenceSelectUI: React.FC<ContentReferencePropsRef> = ({
           </Button>
         )}
         <Select value={value} onValueChange={onValueChange}>
-          <SelectTrigger className='w-full'>
+          <SelectTrigger className={hasThumbnail ? 'w-full data-[size=default]:h-11' : 'w-full'}>
             <SelectValue
               placeholder={
                 props.dynamicFallbackPlaceholder ?? `Select ${contentType.name}`
               }
-            />
+            >
+              {value ? <ContentOptionLabel option={selected} label={value} hasThumbnail={hasThumbnail} /> : null}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectLabel>{contentType.name}</SelectLabel>
               {options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+                  <ContentOptionLabel option={option} />
                 </SelectItem>
               ))}
             </SelectGroup>

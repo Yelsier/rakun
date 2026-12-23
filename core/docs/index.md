@@ -365,6 +365,20 @@ explicit, backward-compatible modifier. Other modifiers include `.multiple()`,
 Special manager editors are selected with `.type(...)`, for example `Slug`,
 `RichText`, `Email`, `Password` and `Image`.
 
+Mark a record's representative image with
+`image: f.file().type('Image').thumbnail().optional()`. The manager displays it
+beside the first text column in content lists and beside the label in relation
+and content-reference pickers, including selected
+single values and multiple-value badges. Missing or broken images use an image
+placeholder. This changes manager presentation only; stored media references and
+web output stay the same. `.thumbnail()` requires a single Image file and
+preserves other field modifiers. Declare one per content type; if several are
+marked, the first field visible to the manager wins. API-only fields are ignored.
+Manager content-type metadata exposes its name as optional `thumbnailField`,
+including the compact target metadata of content-reference fields. Pickers query
+that field alongside their label and use the normal populated media output,
+including authorized private-media URLs and translated images.
+
 Use `f.select(['draft', 'published']).segmented()` to display options as
 horizontal segments in the manager. It also works with `.multiple()` and its
 item limits. This changes presentation only: single selections remain strings,

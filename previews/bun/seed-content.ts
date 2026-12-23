@@ -1,5 +1,5 @@
 import type { Db, Document } from 'mongodb'
-import { ITERATOR_FIELD_NAME } from '@rakun-kit/core'
+import { getMediaService, ITERATOR_FIELD_NAME } from '@rakun-kit/core'
 import { updateSingleRouteMap } from '@rakun-kit/core/api-utils'
 
 import {
@@ -66,12 +66,36 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
   }
 
   const categories: Record<string, Document> = {}
+  const media = getMediaService()
+  const images: Document[] = []
+  for (const artwork of ['aurora', 'borealis', 'canopy', 'ember', 'lagoon', 'studio']) {
+    const key = `public/bun-preview/${artwork}.svg`
+    const content = new Uint8Array(await Bun.file(new URL(`./seed-media/${artwork}.svg`, import.meta.url)).arrayBuffer())
+    await media.rawAdapter.putObject({ key, mime: 'image/svg+xml', content, access: 'public' })
+    images.push(await upsert('Media', { key }, {
+      key,
+      name: artwork,
+      originalName: `${artwork}.svg`,
+      access: 'public',
+      mime: 'image/svg+xml',
+      extension: 'svg',
+      size: content.byteLength,
+      width: 1200,
+      height: 900,
+      orientation: 'landscape',
+      status: 'uploaded',
+      uploadedAt: new Date(),
+    }))
+  }
   for (const [slug, title, description] of [
     ['strategy', 'Strategy', 'A clear direction before making anything.'],
     ['design', 'Design', 'Identity and interfaces with a sense of purpose.'],
     ['development', 'Development', 'Fast, accessible websites that are easy to look after.'],
   ]) {
-    categories[slug] = await upsert(ServiceCategory.name, { slug }, { slug, title, description })
+    categories[slug] = await upsert(ServiceCategory.name, { slug }, {
+      slug, title, description,
+      image: existing('Media', images[Object.keys(categories).length]),
+    })
   }
 
   const serviceData = [
@@ -143,6 +167,7 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
         { slug: service.slug },
         {
           ...service,
+          image: existing('Media', images[services.length]),
           category: existing(ServiceCategory.name, categories[service.category]),
           link: { href: '/contact', title: 'Talk about your project' },
         }
@@ -351,5 +376,6 @@ export const seedPreviewContent = async (db: Db, language: Document) => {
     pages: seededPages.length,
     services: services.length,
     categories: Object.keys(categories).length,
+    images: images.length,
   }
 }

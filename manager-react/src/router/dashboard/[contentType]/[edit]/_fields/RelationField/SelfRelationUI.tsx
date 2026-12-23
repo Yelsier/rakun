@@ -1,6 +1,5 @@
-import { getListField } from '@rakun-kit/core/client'
-import type { MaybeTranslatableValue } from '@rakun-kit/core/types'
-import type { Id } from '@rakun-kit/core/client'
+import { ContentOptionLabel } from '@/components/content-option-label'
+import { useContentOptions } from '@/hooks/use-content-options'
 import { useState } from 'react'
 
 import type { RelationPropsRef } from '.'
@@ -20,8 +19,6 @@ import {
 } from '@/components/ui/shadcn-io/combobox'
 import { decodeCamelCase } from '@/helpers/decodeCamelCase'
 import { useEditErrorStore } from '@/hooks/app-store'
-import { useManagerQuery } from '@/client/react'
-import { useLanguage } from '@/lib/providers/language/LanguageClientProvider'
 
 type SelfRelationDefaultData = {
   type: 'self'
@@ -47,19 +44,9 @@ const SelfRelationUI: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
   const [value, setValue] = useState<string>(
     isSelfRelationDefaultData(props.defaultData) ? props.defaultData._id : '',
   )
-  const { getTranslation } = useLanguage()
   const { removeRelatedErrors } = useEditErrorStore()
 
-  const field = contentType?.listFields?.[0] || '_id'
-
-  const { data, error, isPending } = useManagerQuery({
-    name: 'manager.list',
-    input: {
-      contentType: contentType?.name ?? '',
-      query: { options: { limit: 'all', fields: [field] } },
-    },
-    enabled: !!contentType,
-  })
+  const { data, error, isPending, options, hasThumbnail } = useContentOptions(contentType)
 
   const getValue = () => {
     if (!value) {
@@ -98,13 +85,9 @@ const SelfRelationUI: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
     return <ErrorMessage {...extractErrorProps(error)} />
   }
 
-  const { items } = data as {
-    items: { _id: Id; [key: string]: MaybeTranslatableValue<string> }[]
-  }
-
-  const values = items.map((item) => ({
-    value: item._id,
-    label: getTranslation(getListField(item, [field])) || item._id,
+  const values = options.map((option) => ({
+    ...option,
+    display: <ContentOptionLabel option={option} />,
   }))
 
   return (
@@ -125,7 +108,7 @@ const SelfRelationUI: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
         type={decodeCamelCase(contentType.name)}
       >
         <ComboboxTrigger
-          className='w-full'
+          className={hasThumbnail ? 'h-11 w-full px-3' : 'w-full'}
           placeholder={props.dynamicFallbackPlaceholder}
         />
         <ComboboxContent>
@@ -139,7 +122,7 @@ const SelfRelationUI: React.FC<RelationPropsRef> = ({ ref, ...props }) => {
                   key={v.value}
                   value={v.value}
                 >
-                  {v.label}
+                  {v.display}
                 </ComboboxItem>
               ))}
             </ComboboxGroup>

@@ -39,6 +39,45 @@ describe('field type inference', () => {
     expect(f).toBe(Fields)
   })
 
+  it('marks a single image as the record thumbnail without changing its value', () => {
+    const base = f.file().type('Image')
+    const field = base.optional().thumbnail().optimize().translatable()
+    expect(base.meta.isThumbnail).toBeUndefined()
+    expect(field.meta.isThumbnail).toBe(true)
+    expect(field.state.required).toBe(false)
+    expect(field.state.translatable).toBe(true)
+    expect(f.file().type('Image').thumbnail().optional().meta.isThumbnail).toBe(true)
+    const reference = { type: 'existing', contentType: 'Media', _id: '507f1f77bcf86cd799439011' }
+    expect(base.thumbnail().getInputSchema().parse(reference)).toEqual(reference)
+    expect(() => base.thumbnail().multiple()).toThrow('single Image')
+    expect(() => base.thumbnail().type('Video')).toThrow('single Image')
+  })
+
+  it('encodes the first manager-visible thumbnail for relations and content references', () => {
+    const Target = new ContentType({
+      name: 'ThumbnailTarget',
+      fields: {
+        hidden: f.file().type('Image').thumbnail().apiOnly(),
+        image: f.file().type('Image').thumbnail().optional(),
+        other: f.file().type('Image').thumbnail(),
+      },
+    })
+    registerContentType(Target)
+    const Parent = new ContentType({
+      name: 'ThumbnailParent',
+      fields: {
+        relation: f.relation(Target, 'existing'),
+        reference: f.contentReference(Target.name),
+      },
+    })
+    const encoded = encodeContentTypeForManager(Parent)
+    expect(encodeContentTypeForManager(Target).thumbnailField).toBe('image')
+    expect(encoded.fields.relation.contentType).toHaveProperty('thumbnailField', 'image')
+    expect(encoded.fields.reference.contentType).toHaveProperty('thumbnailField', 'image')
+    expect(encodeContentTypeForManager(Target).fields.image.isThumbnail).toBe(true)
+    expect(encodeContentTypeForManager(Parent).thumbnailField).toBeUndefined()
+  })
+
   it('makes fields required by default and supports explicit optional fields', () => {
     const PresenceDefaults = new ContentType({
       name: 'PresenceDefaults',

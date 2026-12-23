@@ -33,7 +33,7 @@ export type ContentReferenceMeta<
 }
 
 export type EncodedContentReferenceField = EncodedField & {
-  contentType: Pick<EncodedContentType, 'name' | 'listFields'>
+  contentType: Pick<EncodedContentType, 'name' | 'listFields' | 'thumbnailField'>
   isMultiple: boolean
   minItems?: number
   maxItems?: number

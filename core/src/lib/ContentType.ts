@@ -999,6 +999,7 @@ export const EncodedContentTypeSchema = z.object({
   modulePicker: ModulePicker,
   uniques: z.array(z.array(z.string())),
   listFields: z.array(z.string()).optional(),
+  thumbnailField: z.string().optional(),
   isHiddenFromManager: z.boolean().optional(),
   schemaVersion: z.number().optional(),
   versioning: z.union([z.boolean(), z.object({ maxVersions: z.number().optional() })]).optional(),

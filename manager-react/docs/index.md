@@ -320,6 +320,16 @@ levels. Drag vertically to reorder; drag horizontally to nest or outdent. The
 level buttons expose equivalent keyboard actions. Removing a parent removes
 its complete subtree, and editor-only drag identifiers are never persisted.
 
+## Record thumbnails
+
+Define `image: f.file().type('Image').thumbnail().optional()` on a target content
+type to show its representative image in content lists, relation and content-reference options,
+selected single values and multiple-selection badges. The first marked image
+visible to the manager is used. Missing or broken images show a placeholder;
+types without a marked image keep their text labels. Translated images use the
+active content language. Media URLs, responsive sizes and private-media access
+follow the existing manager media behavior. No stored relation values change.
+
 ## Media uploads
 
 The manager preserves Unicode original file names when uploading media. Names

@@ -30,6 +30,7 @@ export const previewManagerLanguages: ManagerLanguagePack[] = [
       'field.eyebrow': 'Eyebrow',
       'field.services': 'Services',
       'field.summary': 'Summary',
+      'field.image': 'Image',
       'field.duration': 'Typical duration',
       'field.featured': 'Featured',
       'field.deliverables': 'Deliverables',

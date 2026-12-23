@@ -22,9 +22,9 @@ The seeded manager login is
 ### Demo content
 
 - Four published static pages: Home, Services, Studio and Contact.
-- Three service categories: Strategy, Design and Development.
+- Three service categories: Strategy, Design and Development, each with an image.
 - Six services with a category relation, summary, duration, featured flag,
-  deliverables and a contact link. Services and categories are reusable content
+  deliverables, an image and a contact link. Services and categories are reusable content
   records; they do not have individual public routes.
 - **Hero**: eyebrow, heading, introduction and an optional link.
 - **Service grid**: an ordered selection of existing services. Editing a service
@@ -42,6 +42,10 @@ The seeded manager login is
 In the manager, try editing **Services** and **Service categories**, reordering
 services inside a page's grid, or adding a Hero or Carousel under **Pages →
 Home → Content**. Page sections can be shared; carousel slides are inline.
+Both services and categories mark their optional image with `.thumbnail()`.
+Category selectors in Services and service selectors in Service grid show these
+images beside their labels and on selected values, with a placeholder when empty.
+The seed stores six bundled demo artworks in local media without downloads.
 The contact address uses the reserved `.example` domain and does not receive mail.
 
 Running `bun preview:bun:seed` again updates the demo pages, services and

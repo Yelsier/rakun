@@ -1,5 +1,8 @@
 'use client'
 
+import { ContentOptionLabel } from '@/components/content-option-label'
+import type { FileFieldOutput } from '@rakun-kit/core/client'
+
 import { RowActionsTrigger } from '@/components/row-actions-trigger'
 
 import type { ColumnDef } from '@tanstack/react-table'
@@ -29,6 +32,7 @@ import { translateFieldLabel } from '@/i18n/fieldLabel'
 
 export const columns = ({
   fields,
+  thumbnailField,
   contentType,
   t,
   getTranslation,
@@ -49,6 +53,7 @@ export const columns = ({
   hasPermissions,
 }: {
   fields: string[]
+  thumbnailField?: string
   contentType: string
   t: (key: string, values?: Record<string, string | number | boolean>) => string
   getTranslation: <T>(object: MaybeTranslatableValue<T>) => T
@@ -174,7 +179,15 @@ export const columns = ({
                     href={`/${contentType}/${row.getValue('_id')}`}
                     className="flex items-center ml-2"
                   >
-                    {label}
+                    <ContentOptionLabel
+                      option={{
+                        value: String(row.getValue('_id')),
+                        label,
+                        image: thumbnailField
+                          ? getTranslation((row.original as Record<string, unknown>)[thumbnailField] as FileFieldOutput) ?? null
+                          : undefined,
+                      }}
+                    />
                   </ManagerLink>
                 </Button>
               )
