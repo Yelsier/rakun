@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { EVENT_LOG_MANAGE_PERMISSION, getEventLogService } from '../../../../eventLog'
 import type {
   CleanupEventLogsInput,
@@ -7,7 +8,7 @@ import type { RakunRequestContext } from '../../../context'
 import { setApiSuccessEventData } from '../../../operations/apiEventLog'
 import { checkPermissions } from '../../../utils/checkPermissions'
 
-export const cleanupEventLogsHandler = async ({
+const cleanupEventLogsHandlerImpl = async ({
   ctx,
   input,
 }: {
@@ -28,3 +29,5 @@ export const cleanupEventLogsHandler = async ({
 
   return { deletedCount }
 }
+
+export const cleanupEventLogsHandler = inManagerSpace(cleanupEventLogsHandlerImpl)

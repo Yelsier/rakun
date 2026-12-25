@@ -1,3 +1,4 @@
+import { inManagerSpace, withManagerSpace, withoutSpace } from '../tenants/context'
 import { getContentTypeByName } from '../lib/Registry'
 import { initializePrimaryLocaleVariantAssignments } from '../api/utils/localeVariants'
 import type ContentType from '../lib/ContentType'
@@ -334,7 +335,7 @@ const trackDatabase = (scope: CommandScope) => {
   }
 }
 
-export const runDomainCommand = async <T>(
+const runDomainCommandInSpace = async <T>(
   ctx: RakunRequestContext,
   command: (db: DBTransaction) => Promise<T>,
   options: { scheduleDecision?: 'keep' | 'cancel' } = {}
@@ -358,15 +359,18 @@ export const runDomainCommand = async <T>(
     scope.db = tracked.facade
     return commandStorage.run(scope, async () => {
       const result = await command(scope.db)
-      await tracked.flush()
+      await withoutSpace(() => tracked.flush())
       return result
     })
   })
 }
 
+export const runDomainCommand = <T>(ctx: RakunRequestContext, command: (db: DBTransaction) => Promise<T>, options: { scheduleDecision?: 'keep' | 'cancel' } = {}): Promise<T> =>
+  withManagerSpace(ctx, (scoped) => runDomainCommandInSpace(scoped, command, options))
+
 export const defineDomainCommand =
   <A extends { ctx: RakunRequestContext }, O>(command: (args: A) => Promise<O>) =>
-  (args: A): Promise<O> => {
+  inManagerSpace((args: A): Promise<O> => {
     const decision = (args as A & { input?: { scheduleDecision?: 'keep' | 'cancel' } }).input
       ?.scheduleDecision
     return runDomainCommand(
@@ -383,4 +387,4 @@ export const defineDomainCommand =
       },
       { scheduleDecision: decision }
     )
-  }
+  })

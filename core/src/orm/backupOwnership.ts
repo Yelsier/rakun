@@ -1,3 +1,4 @@
+import { tenantsEnabled } from '../tenants/context'
 import type { Db, Document } from 'mongodb'
 import { getContentTypeByName, getContentTypes } from '../lib/Registry'
 import {
@@ -27,6 +28,7 @@ export const prepareBackupOwnership = async (db: Db, plan: Map<string, Document[
   }
   const users = plan.get('ManagerUser') ?? (await db.collection('ManagerUser').find({}).toArray())
   const userIds = new Set(users.map((user) => String(user._id)))
+  const tenantIdsInRestore = new Set((plan.get('Tenant') ?? await db.collection('Tenant').find({}).toArray()).map((tenant) => String(tenant._id)))
 
   for (const [name, documents] of plan) {
     const contentType = getContentTypeByName(name)
@@ -41,6 +43,8 @@ export const prepareBackupOwnership = async (db: Db, plan: Map<string, Document[
       const live = current.get(String(document._id))
       if (live) {
         document.owner = live.owner
+        document.tenantId = live.tenantId
+        document._editorialRoleId = live._editorialRoleId
         document.createdBy = live.createdBy
       }
       const owner = OwnerSchema.parse(
@@ -51,8 +55,12 @@ export const prepareBackupOwnership = async (db: Db, plan: Map<string, Document[
             )
         )
       )
-      if (owner.type === 'tenant')
-        throwAppError('FORBIDDEN', { reason: 'Tenant ownership is not enabled' })
+      if (document.tenantId && (!tenantsEnabled() || !tenantIdsInRestore.has(String(document.tenantId)))) throwAppError('CONFLICT', { key: 'TENANT_UNAVAILABLE' })
+      if (owner.type === 'tenant') {
+        if (!tenantsEnabled() || String(document.tenantId) !== owner.id || !tenantIdsInRestore.has(owner.id)) throwAppError('FORBIDDEN', { reason: 'The restored tenant owner is unavailable' })
+        document.owner = transformStringToObjectIds(owner)
+        continue
+      }
       if (!userIds.has(owner.id)) {
         if (live)
           throwAppError('CONFLICT', {
@@ -71,6 +79,13 @@ export const prepareBackupOwnership = async (db: Db, plan: Map<string, Document[
         const primary = byId.get(String(document._localeVariantGroupId))
         if (primary) document.owner = primary.owner
       }
+    }
+  }
+  if (plan.has('Tenant')) {
+    const tenantIds = new Set(plan.get('Tenant')!.map((t) => String(t._id)))
+    for (const ct of getContentTypes().filter(supportsOwnership)) {
+      const docs = plan.get(ct.name) ?? await db.collection(ct.name).find({ tenantId: { $ne: null } }).toArray()
+      if (docs.some((d) => d.tenantId && !tenantIds.has(String(d.tenantId)))) throwAppError('CONFLICT', { key: 'TENANT_HAS_CONTENT' })
     }
   }
   if (plan.has('ManagerUser')) {

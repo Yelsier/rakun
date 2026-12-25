@@ -1,3 +1,5 @@
+import { validateManagerReferences } from '../../../../tenants/persistence'
+import { inManagerSpace } from '../../../../tenants/context'
 import { randomBytes, randomUUID } from 'crypto'
 import { z } from 'zod'
 
@@ -75,7 +77,7 @@ const getPreviewRoute = async ({
   return { route, routes, routeSettings }
 }
 
-export const createPreviewHandler = async ({
+const createPreviewHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -127,6 +129,7 @@ export const createPreviewHandler = async ({
     throw error
   }
 
+  await validateManagerReferences(contentType, parsedData, db)
   const previewItem = {
     ...parsedData,
     _id: itemId,
@@ -153,6 +156,7 @@ export const createPreviewHandler = async ({
     throw error
   }
 
+  if (templateModules) await validateManagerReferences(contentType, { modules: templateModules }, db)
   await db.create(PreviewSnapshot, {
     _type: PreviewSnapshot.name,
     tokenHash: hashPreviewToken(token),
@@ -181,3 +185,5 @@ export const createPreviewHandler = async ({
     expiresAt: expiresAt.toISOString(),
   }
 }
+
+export const createPreviewHandler = inManagerSpace(createPreviewHandlerImpl)

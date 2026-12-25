@@ -1,3 +1,4 @@
+import { assertGlobalAdministration } from '../tenants/context'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Db, MongoClient } from 'mongodb'
 
@@ -231,10 +232,11 @@ export const createMongoDBService = (db: Db, client: MongoClient): DBService => 
     ...guard(crud, assertRoot),
     versions: guard(versions, assertRoot),
     events: guard(events, assertRoot),
-    backups: guard(createMongoBackupAdapter(db), assertRoot),
-    migrations: guard(createMongoMigrationAdapter(db), assertRoot),
+    backups: guard(createMongoBackupAdapter(db), () => { assertRoot(); assertGlobalAdministration() }),
+    migrations: guard(createMongoMigrationAdapter(db), () => { assertRoot(); assertGlobalAdministration() }),
     get rawDB() {
       assertRoot()
+      assertGlobalAdministration()
       return db
     },
     transaction,

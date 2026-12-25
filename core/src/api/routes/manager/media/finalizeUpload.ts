@@ -1,4 +1,5 @@
-import { isUserOwner, userOwnershipFilter } from '../../../../lib/ownership'
+import { getSpaceContext, inManagerSpace } from '../../../../tenants/context'
+import { isSpaceOwner, spaceOwnershipFilter } from '../../../../tenants/context'
 import { MediaFolder, Media } from "../../../../internal-content-types";
 import { isAppError, throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
@@ -75,7 +76,7 @@ const ensureFolderByPath = async ({
       MediaFolder,
       canReadAny
         ? { path: currentPath }
-        : { path: currentPath, ...userOwnershipFilter(userId) },
+        : { path: currentPath, ...spaceOwnershipFilter(userId) },
     );
     if (existing) {
       parentId = existing._id;
@@ -118,7 +119,7 @@ const ensureFolderByPath = async ({
           MediaFolder,
           canReadAny
             ? { path: currentPath }
-            : { path: currentPath, ...userOwnershipFilter(userId) },
+            : { path: currentPath, ...spaceOwnershipFilter(userId) },
         );
         if (conflictResolved) {
           parentId = conflictResolved._id;
@@ -135,7 +136,7 @@ const ensureFolderByPath = async ({
           const otherOwner = await db.find(MediaFolder, {
             path: currentPath,
           });
-          if (otherOwner && !isUserOwner(otherOwner, userId)) {
+          if (otherOwner && !isSpaceOwner(otherOwner, userId)) {
             throwAppError("FORBIDDEN", {
               reason: "You do not have access to the requested folder path",
             });
@@ -172,7 +173,7 @@ const mapMediaError = (error: unknown): never => {
   });
 };
 
-export const finalizeUploadHandler = async ({
+const finalizeUploadHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -191,6 +192,7 @@ export const finalizeUploadHandler = async ({
 
     if (
       tokenPayload.userId !== user._id ||
+      (tokenPayload.tenantId ?? undefined) !== getSpaceContext()?.tenantId ||
       !isCompatibleMediaUploadKey(tokenPayload.key, input.key) ||
       (input.access && tokenPayload.access !== input.access) ||
       (tokenPayload.purpose ?? undefined) !== (input.purpose ?? undefined)
@@ -249,7 +251,7 @@ export const finalizeUploadHandler = async ({
           id: input.folderId,
         });
       }
-      if (!canReadAny && !isUserOwner(existingFolder, user._id)) {
+      if (!canReadAny && !isSpaceOwner(existingFolder, user._id)) {
         throwAppError("FORBIDDEN", {
           reason: "You do not have access to the requested folder",
         });
@@ -371,3 +373,5 @@ export const finalizeUploadHandler = async ({
     return mapMediaError(error);
   }
 };
+
+export const finalizeUploadHandler = inManagerSpace(finalizeUploadHandlerImpl)

@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import { z } from "zod";
 
 import { Logger } from "../../../lib/Logger";
@@ -43,7 +44,7 @@ const normalizeRouteData = (data: unknown) => {
   return { basePath: routeData.basePath };
 };
 
-export const translateDocumentHandler = async ({
+const translateDocumentHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -148,3 +149,5 @@ export const translateDocumentHandler = async ({
     throw error;
   }
 };
+
+export const translateDocumentHandler = inManagerSpace(translateDocumentHandlerImpl)

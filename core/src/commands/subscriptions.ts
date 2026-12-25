@@ -145,6 +145,7 @@ const deliverNotifications = async (
         ManagerNotification,
         {
           _type: ManagerNotification.name,
+          tenantId: request.tenantId,
           user: relation(ManagerUser.name, request.userId),
           author: relation(ManagerUser.name, request.authorId),
           commentId: request.eventId,

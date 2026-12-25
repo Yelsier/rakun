@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { defineDomainCommand } from '../run'
 import { RouteLayoutModule, RouteLayoutModuleOverride } from '../../internal-content-types'
 import { throwAppError } from '../../lib/errors'
@@ -57,7 +58,7 @@ const toOverrideRecord = (
   ...(typeof item.moduleId === 'string' ? { moduleId: item.moduleId } : {}),
 })
 
-export const getRouteLayoutHandler = async ({
+const getRouteLayoutHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -186,3 +187,5 @@ const setRouteLayoutOverrideHandlerCommand = async ({
 export const setRouteLayoutOverrideHandler = defineDomainCommand(
   setRouteLayoutOverrideHandlerCommand
 )
+
+export const getRouteLayoutHandler = inManagerSpace(getRouteLayoutHandlerImpl)

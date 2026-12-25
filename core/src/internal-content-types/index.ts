@@ -43,3 +43,8 @@ export * from "./RobotsRule";
 export * from "./Page";
 export * from "./HelloWorld";
 export * from "./PreviewSnapshot";
+
+export { Tenant } from './Tenant'
+export { TenantRole } from './TenantRole'
+export { TenantMembership } from './TenantMembership'
+export { TenantInvitation } from './TenantInvitation'

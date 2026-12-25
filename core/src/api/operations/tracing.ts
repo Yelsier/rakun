@@ -1,3 +1,4 @@
+import { withManagerSpace } from '../../tenants/context'
 import type { RakunRequestContext } from '../context'
 import { Logger } from '../../lib/Logger'
 
@@ -110,7 +111,9 @@ const traceOperation = (name: string, operation: AnyRakunOperation): AnyRakunOpe
     resolve: async (args: { ctx: RakunRequestContext; input: unknown }) => {
       addOperationStartTrace(name, args.input)
       try {
-        const result = await operation.resolve(args as never)
+        const result = name.startsWith('manager.') && !name.startsWith('manager.auth.') && operation.access !== 'public'
+          ? await withManagerSpace(args.ctx, (ctx) => operation.resolve({ ...args, ctx } as never))
+          : await operation.resolve(args as never)
         addOperationSuccessTrace(name, result)
         return result
       } catch (error) {

@@ -247,3 +247,5 @@ export { composeTemplateModules, getTemplateModuleKey } from './lib/templateComp
 
 export { OwnerSchema, getUserOwnerId, isUserOwner, userOwner, UNKNOWN_USER_ID } from './lib/ownership'
 export type { Owner } from './lib/ownership'
+
+export type { TenantConfig } from './tenants/context'

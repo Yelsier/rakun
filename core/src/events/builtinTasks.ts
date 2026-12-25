@@ -1,3 +1,4 @@
+import { getSpaceContext, inManagerSpace, withManagerSpace } from '../tenants/context'
 import { z } from 'zod'
 import { defineTask, PermanentTaskError, SkipTaskError } from './definitions'
 import { getEventService } from './index'
@@ -21,6 +22,10 @@ import { runDomainCommand } from '../commands/run'
 import { getCommandScope } from '../commands/context'
 
 const target = z.object({
+  tenantId: z
+    .string()
+    .regex(/^[a-f\d]{24}$/i)
+    .optional(),
   contentType: z.string().min(1),
   documentId: z.string().min(1),
   routeKey: z.string().min(1).optional(),
@@ -44,10 +49,12 @@ const actorContext = async (
     throw new PermanentTaskError('schedule.actor_missing')
   const user = await db.find(ManagerUser, { _id: context.job.actor.id })
   const roleId = user && getRelationId(user.role)
-  const role = roleId ? await db.find(ManagerRole, { _id: roleId }) : null
+  const role =
+    getSpaceContext()?.user.role ?? (roleId ? await db.find(ManagerRole, { _id: roleId }) : null)
   if (!user || !role) throw new PermanentTaskError('schedule.actor_missing')
   const resolved = { ...user, role } as unknown as ManagerUserSchema
   return {
+    tenantId: (context.job.input as { tenantId?: string }).tenantId,
     user: resolved,
     getUser: () => resolved,
     req: { headers: { 'x-correlation-id': context.job.correlationId ?? context.job.id } },
@@ -305,12 +312,13 @@ export const scheduleContentWithdrawal = async (options: {
   const input = await captureWithdrawalTarget(options.ctx, options.input)
   return getEventService().schedules.create(WithdrawContentTask, input, {
     ...options.schedule,
+    tenantId: getSpaceContext()?.tenantId ?? options.ctx.tenantId,
     actor: { type: 'manager-user', id: options.ctx.getUser()._id },
   })
 }
 
 /** Internal manager helper for creating or replacing independent withdrawals. */
-export const captureWithdrawalTarget = async (ctx: RakunRequestContext, input: Target) => {
+const captureWithdrawalTargetImpl = async (ctx: RakunRequestContext, input: Target) => {
   const options = { ctx, input }
   const expected = await runDomainCommand(options.ctx, async (db) => {
     const ct = requireContentType(options.input.contentType)
@@ -333,11 +341,17 @@ export const captureWithdrawalTarget = async (ctx: RakunRequestContext, input: T
       revision: getDocumentRevisionToken(document),
     }
   })
-  return { ...input, ...expected }
+  return {
+    ...input,
+    ...((getSpaceContext()?.tenantId ?? ctx.tenantId)
+      ? { tenantId: getSpaceContext()?.tenantId ?? ctx.tenantId }
+      : {}),
+    ...expected,
+  }
 }
 
 /** Trusted server helper; manager authorization/screens are provided separately. */
-export const schedulePublicationWindow = async (options: {
+const schedulePublicationWindowImpl = async (options: {
   ctx: RakunRequestContext
   input: Target
   startAt: Date
@@ -350,6 +364,7 @@ export const schedulePublicationWindow = async (options: {
   const service = getEventService()
   const id = crypto.randomUUID()
   const metadata = {
+    tenantId: getSpaceContext()?.tenantId ?? options.ctx.tenantId,
     correlationId: crypto.randomUUID(),
     actor: { type: 'manager-user', id: options.ctx.getUser()._id },
     resource: { type: options.input.contentType, id: options.input.documentId },
@@ -367,7 +382,12 @@ export const schedulePublicationWindow = async (options: {
   return service.schedules.createPair(
     {
       task: PublishContentTask,
-      input: options.input,
+      input: {
+        ...options.input,
+        ...((getSpaceContext()?.tenantId ?? options.ctx.tenantId)
+          ? { tenantId: (getSpaceContext()?.tenantId ?? options.ctx.tenantId)! }
+          : {}),
+      },
       options: {
         ...metadata,
         id,
@@ -377,8 +397,18 @@ export const schedulePublicationWindow = async (options: {
     },
     {
       task: WithdrawContentTask,
-      input: { ...options.input, publicationJobId: scheduleOccurrenceId(id, startAt) },
+      input: {
+        ...options.input,
+        ...((getSpaceContext()?.tenantId ?? options.ctx.tenantId)
+          ? { tenantId: (getSpaceContext()?.tenantId ?? options.ctx.tenantId)! }
+          : {}),
+        publicationJobId: scheduleOccurrenceId(id, startAt),
+      },
       options: { ...metadata, trigger: { at: endAt } },
     }
   )
 }
+
+export const captureWithdrawalTarget = (ctx: RakunRequestContext, input: Target) =>
+  withManagerSpace(ctx, (scoped) => captureWithdrawalTargetImpl(scoped, input))
+export const schedulePublicationWindow = inManagerSpace(schedulePublicationWindowImpl)

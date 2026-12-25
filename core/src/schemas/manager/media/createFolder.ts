@@ -1,7 +1,10 @@
+import { OwnerSchema } from '../../../lib/ownership'
 import z from 'zod'
 
 export const mediaFolderOutput = z.object({
   _id: z.string(),
+  owner: OwnerSchema.optional(),
+  tenantId: z.string().optional(),
   name: z.string(),
   slug: z.string(),
   path: z.string(),

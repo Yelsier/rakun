@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import { ManagerFavorite, ManagerUser } from "../../../internal-content-types";
 import { getContentTypeByName } from "../../../lib/Registry";
 import { getMongoService } from "../../../orm";
@@ -100,7 +101,7 @@ const resolveFavorite = async ({
   }
 };
 
-export const listFavoritesHandler = async ({
+const listFavoritesHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -143,7 +144,7 @@ export const listFavoritesHandler = async ({
   };
 };
 
-export const toggleFavoriteHandler = async ({
+const toggleFavoriteHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -211,3 +212,6 @@ export const toggleFavoriteHandler = async ({
     favorites: result.favorites,
   };
 };
+
+export const listFavoritesHandler = inManagerSpace(listFavoritesHandlerImpl)
+export const toggleFavoriteHandler = inManagerSpace(toggleFavoriteHandlerImpl)

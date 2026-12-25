@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import { isTechnicalUser, UNKNOWN_USER_ID } from '../../../lib/ownership'
 import { ManagerUser } from "../../../internal-content-types";
 import { getMongoService } from "../../../orm";
@@ -32,7 +33,7 @@ export const fallbackMentionUser = (id: string): MentionUser => ({
   avatar: null,
 });
 
-export const listMentionUsersHandler = async ({
+const listMentionUsersHandlerImpl = async ({
   ctx,
 }: {
   ctx: RakunRequestContext;
@@ -51,3 +52,5 @@ export const listMentionUsersHandler = async ({
 
   return result.items.map((user) => toMentionUser(user));
 };
+
+export const listMentionUsersHandler = inManagerSpace(listMentionUsersHandlerImpl)

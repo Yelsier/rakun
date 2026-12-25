@@ -1,3 +1,4 @@
+import { scopedFilter } from '../../tenants/context'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 
@@ -21,7 +22,7 @@ export const findHandler =
         .collection(contentType.name)
         .findOne<
           DBOutput<T>
-        >(transformStringToObjectIds(filter || {}), { ...context, projection: fields }),
+        >(transformStringToObjectIds(scopedFilter(contentType, filter || {})), { ...context, projection: fields }),
     );
 
     return document;

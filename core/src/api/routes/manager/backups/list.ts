@@ -1,9 +1,10 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { getMongoService } from "../../../../orm";
 import { RakunRequestContext } from "../../../context";
 import { ListBackupsOutput } from "../../../../schemas/manager/backups";
 import { checkPermissions } from "../../../utils/checkPermissions";
 
-export const listBackupsHandler = async ({
+const listBackupsHandlerImpl = async ({
   ctx,
 }: {
   ctx: RakunRequestContext;
@@ -13,3 +14,5 @@ export const listBackupsHandler = async ({
   const db = await getMongoService();
   return db.backups.list();
 };
+
+export const listBackupsHandler = inManagerSpace(listBackupsHandlerImpl)

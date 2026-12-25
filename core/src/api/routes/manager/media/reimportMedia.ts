@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { getEventService, hasEventService, InlineDeliveryError } from "../../../../events";
 import { runDomainCommand } from "../../../../commands/run";
 import { Media } from "../../../../internal-content-types";
@@ -123,7 +124,7 @@ export const storeReimportedMedia = async ({
 /** @deprecated Use storeReimportedMedia. */
 export const storeReimportedImage = storeReimportedMedia;
 
-export const reimportMediaHandler = async ({
+const reimportMediaHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -289,3 +290,5 @@ export const reimportMediaHandler = async ({
 
   return await resolveMediaRecordUrls(outputBase);
 };
+
+export const reimportMediaHandler = inManagerSpace(reimportMediaHandlerImpl)

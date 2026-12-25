@@ -10,15 +10,19 @@ type Owner =
   | { type: 'tenant'; id: string }
 ```
 
-Only user ownership is currently enabled. The tenant branch reserves the future
-contract; tenant owners and transfers are rejected. There is no tenant activation
-option or transfer endpoint in this delivery. Global `readAny`, `updateAny`, and
-`deleteAny` permissions and public routes retain their existing scope.
+User ownership works without tenants. `tenants: { enabled: true }` additionally
+enables tenant ownership and the core space model described in
+[tenants.md](tenants.md). Transfers remain unavailable. In Personal, global
+`readAny`, `updateAny` and `deleteAny` retain their existing behavior; inside an
+organization, local effective permissions and the active space limit them.
 
-`own` tests `owner.type === 'user'` and `owner.id === actor._id`. It never falls
+For user-owned documents, `own` tests `owner.type === 'user'` and `owner.id === actor._id`. It never falls
 back to `createdBy`. Use `isUserOwner(document, userId)` or
 `getUserOwnerId(document)` from `/client` or `/contracts` in custom managers;
-`OwnerSchema` and `userOwner(id)` are available from the same entries.
+`OwnerSchema` and `userOwner(id)` are available from the same entries. For
+tenant-owned content, an active member also needs the applicable local permission
+within the ceiling. `isUserOwner` remains an identity helper for user owners;
+custom tenant managers must use the active effective permissions and scope too.
 
 ## Types and creation
 
@@ -30,14 +34,15 @@ their own rules. Host overrides of internal types inherit the built-in policy
 unless they explicitly configure it. `owner` is a reserved metadata name, not a
 field to declare in `ContentType.fields`.
 
-Manager creation sets the acting user as owner and creator. Generic input cannot
+Personal manager creation sets the acting user as owner and creator. Tenant
+creation sets the organization as owner and the actor as creator. Generic input cannot
 choose another owner or join an existing variant family. Trusted ORM creation
 can supply an existing user owner; otherwise it uses `actorId`, then `createdBy`, then the
 reserved Unknown identity. Unresolvable ORM creator identifiers also use Unknown
 without rewriting authorship. Embedded values remain part of their owning document.
 
-Independent duplication produces a new family, owned and authored by the user
-making the copy. Locale variants and draft versions retain the family's owner
+Independent duplication produces a new family in the active space, owned by that
+space's normal creation owner and authored by the user making the copy. Locale variants and draft versions retain the family's owner
 and original author, even when another editor creates them. `updatedBy` records
 the acting editor. Creating a variant also requires permission to edit its source;
 read access and personal creation permission alone are insufficient. The owner is included in history snapshots.

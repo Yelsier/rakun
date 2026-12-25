@@ -1,3 +1,5 @@
+import { getSpaceContext } from '../../../../tenants/context'
+import { inManagerSpace } from '../../../../tenants/context'
 import { getMongoService } from "../../../../orm";
 import { RakunRequestContext } from "../../../context";
 import {
@@ -6,7 +8,7 @@ import {
 } from "../../../../schemas/manager/versions";
 import { checkPermissions } from "../../../utils/checkPermissions";
 
-export const getVersionHandler = async ({
+const getVersionHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -14,7 +16,9 @@ export const getVersionHandler = async ({
   ctx: RakunRequestContext;
 }): Promise<ContentVersionRecord | null> => {
   const user = ctx.getUser();
-  checkPermissions(user, ["content.ContentVersion.readAny"]);
+  if (!getSpaceContext()?.tenantId) checkPermissions(user, ["content.ContentVersion.readAny"]);
   const db = await getMongoService();
   return db.versions.get(input.versionId);
 };
+
+export const getVersionHandler = inManagerSpace(getVersionHandlerImpl)

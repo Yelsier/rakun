@@ -225,6 +225,8 @@ type ContentTypeShape<Fields, Metadata> = Simplify<Fields & Metadata>;
 
 type BaseMetadata<N extends string> = {
   owner?: Owner;
+  tenantId?: string;
+  _editorialRoleId?: string;
   _type: N;
   _schemaVersion?: number;
   _visibility?: DocumentVisibility;
@@ -319,7 +321,7 @@ type ContentTypeParams<
    * Groups of fields that must be unique. Multiple fields in one group form a
    * compound uniqueness constraint.
    */
-  uniques?: Array<Array<keyof ContentTypeFields<F, I>>>;
+  uniques?: Array<Array<keyof ContentTypeFields<F, I> | 'tenantId'>>;
   /**
    * Field paths displayed as the document summary in manager lists and relation
    * selectors. Nested paths use dot notation.
@@ -357,6 +359,8 @@ type SchemaShape = Record<string, z.ZodTypeAny>;
 
 const baseMetadataSchema = {
   owner: OwnerSchema.optional(),
+  tenantId: z.string().optional(),
+  _editorialRoleId: z.string().optional(),
   _schemaVersion: z.number().optional(),
   _visibility: DocumentVisibility.optional(),
   _visibilityBeforeTrash: DocumentVisibilityBeforeTrash.optional(),
@@ -727,7 +731,7 @@ export default class ContentType<
   }
 
   private validatePublicFields(fields: FieldRecord) {
-    if ("owner" in fields) {
+    if (["owner", "tenantId", "_editorialRoleId"].some((key) => key in fields)) {
       throw new Error("Field owner is reserved for ownership metadata.");
     }
 

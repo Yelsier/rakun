@@ -23,6 +23,8 @@ const SYSTEM_DUPLICATE_FIELDS = new Set([
   "_visibilityBeforeTrash",
   "createdAt",
   "owner",
+  "tenantId",
+  "_editorialRoleId",
   "createdBy",
   "trashedAt",
   "trashedBy",

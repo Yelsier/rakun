@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import {
   getCollaborationService,
   getContentCollaborationRoomId,
@@ -63,7 +64,7 @@ const getAuthorizedDocument = async ({
   return { contentType, document }
 }
 
-export const syncContentCollaborationHandler = async ({
+const syncContentCollaborationHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -109,7 +110,7 @@ export const syncContentCollaborationHandler = async ({
   }
 }
 
-export const saveContentCollaborationHandler = async ({
+const saveContentCollaborationHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -141,7 +142,7 @@ export const saveContentCollaborationHandler = async ({
   }
 }
 
-export const discardContentCollaborationHandler = async ({
+const discardContentCollaborationHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -163,3 +164,7 @@ export const discardContentCollaborationHandler = async ({
     savedStateVector: encodeBinary(discarded.savedStateVector),
   }
 }
+
+export const syncContentCollaborationHandler = inManagerSpace(syncContentCollaborationHandlerImpl)
+export const saveContentCollaborationHandler = inManagerSpace(saveContentCollaborationHandlerImpl)
+export const discardContentCollaborationHandler = inManagerSpace(discardContentCollaborationHandlerImpl)

@@ -1,3 +1,5 @@
+import { isUserOwner } from '../../../../lib/ownership'
+import { throwAppError } from '../../../../lib/errors'
 import { ManagerUser, Media } from "../../../../internal-content-types";
 import { getMongoService } from "../../../../orm";
 import {
@@ -19,6 +21,10 @@ export const updateAccountHandler = async ({
     input.avatarId && input.avatarId !== user.avatarId
       ? await db.get(Media, input.avatarId)
       : undefined;
+
+  if (avatar && (avatar.tenantId || !isUserOwner(avatar, user._id))) {
+    throwAppError('FORBIDDEN', { reason: 'Account avatars must be personally owned media' })
+  }
 
   const updated = await db.update(ManagerUser, user._id, {
     ...(input.name !== undefined

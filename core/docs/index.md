@@ -108,7 +108,7 @@ rakunBootstrap({
 
 Important bootstrap options are `literals`, `contentTypes`,
 `internalContentTypes`, `routes`, `apiOperations`, `plugins`, `mongo`, `media`,
-`mail`, `translation`, `collaboration`, `managerLanguages`, `login`,
+`mail`, `translation`, `collaboration`, `tenants`, `managerLanguages`, `login`,
 `accountRecovery`, `logger` and `syncRoutes`.
 
 - `rakunBootstrap(options)` registers configuration synchronously.
@@ -151,7 +151,9 @@ separately from `createdBy`. Initialization backfills existing documents and
 protects a reserved technical Unknown user. Generic saves and restores cannot
 transfer ownership, and user deletion is blocked while content is still owned.
 Read [ownership.md](ownership.md) before upgrading, importing legacy content or
-implementing a custom manager. Tenants and accepted transfers are not yet enabled.
+implementing a custom manager. Optional tenant domain contracts and core isolation
+are described in [tenants.md](tenants.md). Manager space screens, contextual public
+routes and accepted transfers remain separate, pending deliveries.
 
 ## ORM transactions
 

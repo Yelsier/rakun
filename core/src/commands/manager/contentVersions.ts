@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { mapSequential, getCommandDatabase as getMongoService } from '../context'
 import { defineDomainCommand } from '../run'
 import { throwAppError } from '../../lib/errors'
@@ -91,7 +92,7 @@ const toContentVersions = async ({
   }
 }
 
-export const listContentVersionsHandler = async ({
+const listContentVersionsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -286,3 +287,5 @@ const promoteContentVersionHandlerCommand = async ({
 export const createContentVersionHandler = defineDomainCommand(createContentVersionHandlerCommand)
 
 export const promoteContentVersionHandler = defineDomainCommand(promoteContentVersionHandlerCommand)
+
+export const listContentVersionsHandler = inManagerSpace(listContentVersionsHandlerImpl)

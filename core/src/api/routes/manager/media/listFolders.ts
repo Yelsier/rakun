@@ -1,4 +1,5 @@
-import { userOwnershipFilter } from '../../../../lib/ownership'
+import { inManagerSpace } from '../../../../tenants/context'
+import { spaceOwnershipFilter } from '../../../../tenants/context'
 import { MediaFolder } from "../../../../internal-content-types";
 import { hasPermissions } from "../../../../lib/Permissions";
 import { getMongoService } from "../../../../orm";
@@ -9,7 +10,7 @@ import {
 } from "../../../../schemas/manager/media/listFolders";
 import { checkAnyPermissions } from "../../../utils/checkPermissions";
 
-export const listFoldersHandler = async ({
+const listFoldersHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -26,7 +27,7 @@ export const listFoldersHandler = async ({
     : { parent: { $exists: false } };
 
   if (!hasPermissions(user, ["content.Media.readAny"])) {
-    Object.assign(filter, userOwnershipFilter(user._id));
+    Object.assign(filter, spaceOwnershipFilter(user._id));
   }
 
   const result = await db.list(MediaFolder, {
@@ -39,6 +40,8 @@ export const listFoldersHandler = async ({
   return {
     items: result.items.map((item) => ({
       _id: item._id,
+      owner: item.owner,
+      tenantId: item.tenantId,
       name: item.name,
       slug: item.slug,
       path: item.path,
@@ -47,3 +50,5 @@ export const listFoldersHandler = async ({
     })),
   };
 };
+
+export const listFoldersHandler = inManagerSpace(listFoldersHandlerImpl)

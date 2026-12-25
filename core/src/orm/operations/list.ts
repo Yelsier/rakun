@@ -1,3 +1,4 @@
+import { scopedFilter } from '../../tenants/context'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 
@@ -40,7 +41,7 @@ export const listhandler =
       Object.assign(optionsQuery, { sort: options.sort });
     }
 
-    const dbFilter = transformStringToObjectIds(filter || {});
+    const dbFilter = transformStringToObjectIds(scopedFilter(contentType, filter || {}));
 
     const items = transformObjectIdsToStrings(
       await db

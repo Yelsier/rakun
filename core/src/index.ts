@@ -1,3 +1,4 @@
+import { assertTenantsCanDisable } from './tenants/persistence'
 import { runOwnershipMigration } from './orm/ownershipMigration'
 import { builtinEvents } from './commands/events'
 import { builtinSubscriptions } from './commands/subscriptions'
@@ -201,6 +202,7 @@ export const ensureRakunInitialized = async () => {
     );
 
     await runMigrations(db);
+    await assertTenantsCanDisable(db.rawDB as Db);
     await runOwnershipMigration(db);
     await syncAdminRole(db);
 
@@ -688,3 +690,5 @@ export * from "./platform";
 export * from './commands'
 
 export { runOwnershipMigration } from './orm/ownershipMigration'
+
+export { withManagerSpace, getSpaceContext, type TenantConfig, type SpaceContext } from './tenants/context'

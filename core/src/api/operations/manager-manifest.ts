@@ -6,6 +6,91 @@ type ManagerOperationManifest = RakunOperationManifestFromContracts<
 >;
 
 export const managerOperationManifest = {
+  "manager.spaces": {
+    kind: "query",
+    method: "get",
+    path: "/manager/spaces",
+  },
+  "manager.tenants.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenants/list",
+  },
+  "manager.tenants.create": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenants/create",
+  },
+  "manager.tenants.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenants/delete",
+  },
+  "manager.tenants.ceiling.preview": {
+    kind: "query",
+    method: "post",
+    path: "/manager/tenants/ceiling/preview",
+  },
+  "manager.tenants.ceiling.apply": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenants/ceiling/apply",
+  },
+  "manager.tenant.roles.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenant/roles/list",
+  },
+  "manager.tenant.roles.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/roles/save",
+  },
+  "manager.tenant.roles.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/roles/delete",
+  },
+  "manager.tenant.members.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenant/members/list",
+  },
+  "manager.tenant.members.setRole": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/members/setRole",
+  },
+  "manager.tenant.members.revoke": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/members/revoke",
+  },
+  "manager.tenant.leave": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/leave",
+  },
+  "manager.tenant.invitations.create": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/invitations/create",
+  },
+  "manager.tenant.invitations.revoke": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/invitations/revoke",
+  },
+  "manager.invitations.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/invitations/list",
+  },
+  "manager.invitations.accept": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/invitations/accept",
+  },
   "manager.schedules.list": {
     kind: "query",
     method: "post",

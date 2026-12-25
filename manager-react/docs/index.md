@@ -50,7 +50,17 @@ The Created by column remains an authorship filter. Missing/deleted authors keep
 their identifier and render the translated `common.unknownUser` label, including
 comments, reviews and notifications. Mention-user contracts mark unresolved
 accounts with `missing: true`; they do not supply a localized display name.
-There is no ownership transfer action or tenant selector in this delivery.
+There is no ownership transfer action or tenant selector in this delivery. Core
+now includes opt-in tenant domain contracts; the manager space UI is delivery 3.
+A custom client can send `x-rakun-tenant` through request `headers` and call
+`manager.spaces`, `manager.tenants.*`, `manager.tenant.*` and
+`manager.invitations.*` through the typed generic client. Omit the header for
+Personal. Read `@rakun-kit/core/dist/docs/tenants.md` before integrating them.
+Use `manager.spaces.permissions` for effective authority; the global session role
+is not a tenant role. Retain `tenantId` on fetched content, omit protected
+`tenantId`/`owner`/`_editorialRoleId` from saves, and partition custom query caches,
+forms, collaboration rooms and realtime topics by space. Built-in screens do not
+yet implement those tenant workflows, so do not activate them for production.
 See the `@rakun-kit/core/dist/docs/ownership.md` manual for upgrade and
 migration requirements.
 

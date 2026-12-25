@@ -1,3 +1,5 @@
+import { getPermissionContextUser } from './permissionContext'
+import { tenantPermissions } from '../tenants/types'
 import { isTechnicalUser } from './ownership'
 import type { ManagerUserSchema } from "../internal-content-types/ManagerUser";
 import { isAdminRole } from "./ManagerRolePolicy";
@@ -29,6 +31,7 @@ export const REVIEW_SELF_APPROVE_PERMISSION = "review.workflow.selfApprove";
 export const AUTH_IP_BLOCK_MANAGE_PERMISSION = 'auth.ipBlocks.manage'
 
 const builtInPermissions: Permission[] = [
+  ...tenantPermissions,
   'system.schedules.read',
   'system.schedules.manage',
   'system.jobs.read',
@@ -137,6 +140,8 @@ export const hasPermissions = (
   permissions: Permission[],
 ) => {
   if (isTechnicalUser(user)) return false;
+  const scopedUser = getPermissionContextUser();
+  if (scopedUser?._id === user._id) user = scopedUser;
   const allPermissions = getPermissionList();
 
   const mappedPermissions = mapPermissions(permissions);

@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { defineDomainCommand } from "../run";
 import { z } from "zod";
 
@@ -50,7 +51,7 @@ export const requireTemplateUpdate = (
   if (permission) checkPermissions(ctx.getUser(), [permission]);
 };
 
-export const templateGetHandler = async ({
+const templateGetHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -147,3 +148,5 @@ const templateUpdateHandlerCommand = async ({
 export const templateUpdateHandler = defineDomainCommand(
   templateUpdateHandlerCommand,
 );
+
+export const templateGetHandler = inManagerSpace(templateGetHandlerImpl)

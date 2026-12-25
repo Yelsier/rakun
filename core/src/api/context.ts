@@ -13,6 +13,9 @@ export type CookieOptions = {
 };
 
 export type RakunRequestContext = {
+  /** Internal audit identity shared by scoped request contexts. */
+  auditContext?: RakunRequestContext;
+  tenantId?: string;
   req?: {
     headers?: Record<string, string | string[] | undefined>;
     cookies?: Record<string, string>;
@@ -27,6 +30,7 @@ export type RakunRequestContext = {
 };
 
 export type RakunRequestContextInput = {
+  tenantId?: string;
   headers?: Record<string, string | string[] | undefined>;
   cookies?: Record<string, string>;
   ip?: string;
@@ -40,6 +44,7 @@ export const createRequestContext = async (
   input: RakunRequestContextInput,
 ): Promise<RakunRequestContext> => {
   const ctx: RakunRequestContext = {
+    tenantId: input.tenantId,
     req: {
       headers: input.headers,
       cookies: input.cookies ?? {},

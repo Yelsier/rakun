@@ -5,10 +5,12 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. Delivery 1 is
-implemented: explicit ownership, its permission checks and the legacy backfill
-work without tenants. Deliveries 2–7 remain pending. Tenant isolation and accepted
-transfers are not available yet.
+The functional model below captures the agreed requirements. Deliveries 1 and 2
+are implemented: explicit ownership, migration, the optional tenant domain and
+core manager isolation are available. Deliveries 3–7 remain pending. The built-in
+manager space workflows, public tenant route mappings and accepted transfers are
+not available yet. Keep tenant activation out of production until the remaining
+integration and isolation surfaces have been verified.
 
 Names for new fields other than `owner`, operations, permissions, and events will
 be finalized when designing each delivery's contracts. URL examples illustrate
@@ -408,7 +410,7 @@ production before all isolation surfaces have been verified.
 | Delivery | Outcome | Dependencies | Status |
 | --- | --- | --- | --- |
 | 1 | Explicit ownership, permissions, and migration without tenants. | None. | Implemented. |
-| 2 | Tenant domain, memberships, ceilings, and core isolation. | 1. | Pending. |
+| 2 | Tenant domain, memberships, ceilings, and core isolation. | 1. | Implemented. |
 | 3 | Administration and work by space in the manager. | 2. | Pending. |
 | 4 | Shared routes, mappings, and public context. | 2 and 3. | Pending. |
 | 5 | Ownership requests and acceptance within the same space. | 1 through 4. | Pending. |
@@ -532,6 +534,90 @@ production before all isolation surfaces have been verified.
 - Review policies do not disappear because their editor leaves the tenant.
 - Isolation checks also cover related content and internal operations shared
   by APIs and commands.
+
+**Implemented outcome (2026-12-24)**
+
+- `tenants: { enabled: true }` opts into the capability. `tenantId` is independent
+  of `owner`; its absence means Personal. New hidden `Tenant`, `TenantRole`,
+  `TenantMembership` and `TenantInvitation` types have shared, validated manager
+  operation contracts and a client manifest. Existing installations remain
+  personal and tenant authority is unavailable through generic manager CRUD.
+- `x-rakun-tenant` and `RakunRequestContext.tenantId` establish the operation's
+  active space. Manager dispatch, direct handlers and exported domain commands
+  share an async context. Tenant access reloads the account, membership, local
+  role and ceiling; the global role and other memberships are not combined.
+  Explicit `tenants.accessAny` supports global operators without bypassing the
+  ceiling. Permission helpers remain safe to import from browser entries.
+- Global creation, ceiling configuration and deletion permissions are separate
+  from local member/role administration. Invitations target existing accounts,
+  expire after seven days and require explicit acceptance. The inviter's current
+  authority is checked again. Leaving and revocation immediately deny subsequent
+  access and invalidate older invitations, including delayed acceptance retries.
+  This delivery adds no mail delivery or self-registration flow.
+- Ceiling preview reports removed permissions per role. Applying requires the
+  expected revision and confirmed impact, records the cut and trims roles. A
+  bounded removed-grant ledger keeps cuts effective through concurrent role
+  saves and interrupted trimming. Raising a ceiling cannot revive an old grant;
+  role assignment must grant it explicitly again. Domain phase/outcome events
+  supplement automatic successful-mutation and API-error auditing.
+- ORM predicates enforce space and applicable ownership on reads, ID lookups,
+  searches, counts, projections, bulk writes and dependency queries. Creation,
+  related documents, modules, links, posters, folders and private-media access
+  use the same context. Local unique groups and indexes include the space.
+  Tenant contexts cannot use global credentials/configuration, raw DB access,
+  backups or migrations. Personally owned profile media cannot be replaced with
+  another space's file through the global account endpoint.
+- Variants retain their family's space, owner and original author; independent
+  duplication uses the active destination. Generic, dotted/bulk, collaborative,
+  history and live-backup updates preserve protected scope metadata. History,
+  comments, notifications, favorites, previews, locale assignments and templates
+  are scoped. Upload tokens bind their actor and space; template rooms and
+  realtime topics distinguish spaces. Unscoped public/personal template lookup
+  never selects an organization's template.
+- `_editorialRoleId` records the role used for an edit. Review policies resolve
+  against that identity and the active scope even after departure or account
+  changes; pending blocking requirements remain applicable. Reviewer selection
+  uses current local memberships and effective permissions. Publication and
+  withdrawal tasks carry the space and recheck current authority at execution.
+- Tenant deletion checks drafts, trash, media, folders and templates. Persisted
+  writer/deletion fences prevent a concurrent creation or history restoration
+  from leaving content under a deleted organization, including on standalone
+  MongoDB. Failed writes release their fence or roll back with their transaction.
+  Startup blocks disabling while tenant content remains. Recovery of fences left
+  by a crashed standalone process is documented and requires stopping writers.
+  Transfer entities remain for their later delivery, so no pending-transfer
+  deletion exception or acceptance endpoint is exposed here.
+- Consumer contracts, operational limits and recovery are documented in
+  `core/docs/tenants.md`, the core index/ownership manual and the manager source
+  manual. Manager administration, cache partitioning in built-in screens and
+  creation selectors remain delivery 3; public contextual routes remain delivery
+  4. This is not a production-ready completion of the full tenant feature.
+
+**Verification recorded for this delivery**
+
+- `core/src/tenants/tenants.test.ts` passes 16 tests / 96 assertions on a temporary
+  MongoDB replica set with durable commands. A separate standalone server passes
+  15 tests / 90 assertions; only the durable publication-task case is skipped.
+  Coverage includes distinct Acme/Beta roles, global permission separation,
+  invitation acceptance, own/Any, projected lists/counts/searches, IDs and bulk
+  operations, foreign relations/files/profile avatars, variants, duplication,
+  history, collaborative working state, comments, editorial-role preservation,
+  revocation, ceiling cuts and interrupted trimming, global operator ceilings,
+  deferred publication, deletion fencing, disable guards and template defaults.
+- The 17-test / 82-assertion ownership suite from delivery 1 passes on both the
+  replica set and standalone MongoDB.
+- Twenty-one affected regression suites were run in separate processes to avoid
+  the repository's existing shared-mock contamination. Twenty pass, including
+  transactions, schedules, reviews, preview/templates, realtime, audit tracing,
+  collaboration, locale variants, comments, inline commands and media uploads/
+  replacements/posters. The remaining domain-command suite has its existing
+  deleted-document restore/public-route expectation failure: the exact same
+  failure is reproduced in an isolated copy of the original HEAD (23 passing,
+  one failing test in both versions).
+- The complete monorepo build and core type tests pass. A final core rebuild and
+  targeted template regression check cover the last template-isolation change.
+  No manager screen is added or changed in this delivery; browser validation of
+  tenant workflows belongs to delivery 3.
 
 ### Delivery 3. Manager: administration and work by space
 

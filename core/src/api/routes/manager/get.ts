@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import { throwAppError } from "../../../lib/errors";
 import { Logger } from "../../../lib/Logger";
 import { Media } from "../../../internal-content-types";
@@ -11,7 +12,7 @@ import { sanitizeManagerOutput } from "../../utils/sanitizeManagerOutput";
 import { resolveMediaRecordUrls } from "./media/resolveMediaRecordUrls";
 import { forbidContentTemplateAccess } from "./template";
 
-export const getHandler = async ({
+const getHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -51,3 +52,5 @@ export const getHandler = async ({
     });
   }
 };
+
+export const getHandler = inManagerSpace(getHandlerImpl)

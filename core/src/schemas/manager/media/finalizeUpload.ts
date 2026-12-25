@@ -72,6 +72,7 @@ export const mediaRecordOutput = z.object({
     })
     .optional(),
   owner: OwnerSchema.optional(),
+  tenantId: z.string().optional(),
   createdBy: z.string().optional(),
   updatedBy: z.string().optional(),
   createdAt: z.date().optional(),

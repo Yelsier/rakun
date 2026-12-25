@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import type { z } from 'zod'
 import type {
   listDomainEventsInput,
@@ -9,7 +10,7 @@ import { getMongoService } from '../../../orm'
 import { checkPermissions } from '../../utils/checkPermissions'
 import { readableExecutionResource } from './schedules'
 
-export const listDomainEventsHandler = async ({
+const listDomainEventsHandlerImpl = async ({
   ctx,
   input,
 }: {
@@ -51,3 +52,5 @@ export const listDomainEventsHandler = async ({
       rows.length === 50 ? { at: rows[49].occurredAt.toISOString(), id: rows[49].id } : undefined,
   }
 }
+
+export const listDomainEventsHandler = inManagerSpace(listDomainEventsHandlerImpl)

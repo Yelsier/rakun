@@ -1,3 +1,5 @@
+import { assertSpaceImmutable, getSpaceContext, tenantsEnabled } from '../tenants/context'
+import { prepareSpace } from '../tenants/persistence'
 import type { Db } from 'mongodb'
 import type ContentType from '../lib/ContentType'
 import {
@@ -15,6 +17,7 @@ import { isId } from '../lib/utils/id'
 import { transformObjectIdsToStrings } from './utils/transformObjectIdsToStrings'
 
 export const assertImmutableOwnership = (data: Record<string, unknown>) => {
+  assertSpaceImmutable(data)
   if (Object.keys(data).some((key) => key === 'owner' || key.startsWith('owner.'))) {
     throwAppError('FORBIDDEN', { reason: 'Ownership changes require an accepted transfer' })
   }
@@ -39,11 +42,12 @@ export const prepareOwnership = async (
 ) => {
   if (!supportsOwnership(contentType)) {
     const { owner: _, ...record } = data
-    return record
+    return prepareSpace(db, contentType, record, context, intent !== 'create')
   }
+  data = await prepareSpace(db, contentType, data, context, intent !== 'create')
   let owner = OwnerSchema.parse(
     data.owner ??
-      userOwner(actorId ?? (typeof data.createdBy === 'string' ? data.createdBy : UNKNOWN_USER_ID))
+      (data.tenantId ? { type: 'tenant', id: String(data.tenantId) } : userOwner(actorId ?? (typeof data.createdBy === 'string' ? data.createdBy : UNKNOWN_USER_ID)))
   )
   let createdBy = data.createdBy
   // A variant is part of the same family, even when another editor creates it.
@@ -63,11 +67,13 @@ export const prepareOwnership = async (
     if (primary) {
       const family = transformObjectIdsToStrings(primary)
       owner = OwnerSchema.parse(family.owner)
+      if (String(family.tenantId ?? '') !== String(data.tenantId ?? '')) throwAppError('FORBIDDEN', { reason: 'Variants must share their space' })
       if (intent === 'create') createdBy = family.createdBy
     }
   }
   if (owner.type === 'tenant') {
-    throwAppError('FORBIDDEN', { reason: 'Tenant ownership is not enabled' })
+    if (!tenantsEnabled() || owner.id !== data.tenantId) throwAppError('FORBIDDEN', { reason: 'Tenant owners must match their space' })
+    return { ...data, owner, createdBy }
   }
   if (
     owner.id !== UNKNOWN_USER_ID &&

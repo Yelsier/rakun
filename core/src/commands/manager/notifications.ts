@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { publishCommandTopic } from "../realtime";
 import {
   mapSequential,
@@ -147,7 +148,7 @@ const resolveNotification = async ({
   }
 };
 
-export const listNotificationsHandler = async ({
+const listNotificationsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -254,3 +255,5 @@ const markNotificationsReadHandlerCommand = async ({
 export const markNotificationsReadHandler = defineDomainCommand(
   markNotificationsReadHandlerCommand,
 );
+
+export const listNotificationsHandler = inManagerSpace(listNotificationsHandlerImpl)

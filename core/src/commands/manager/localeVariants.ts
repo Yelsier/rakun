@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { getTitleText } from "../../lib/fields/Title";
 import {
   getCommandScope,
@@ -55,6 +56,8 @@ import { buildTrashUpdate } from "./trash";
 
 const SYSTEM_CLONE_FIELDS = new Set([
   "_id",
+  "tenantId",
+  "_editorialRoleId",
   "_revision",
   "_schemaVersion",
   "_trashed",
@@ -463,7 +466,7 @@ export const assertLocaleVariantRoutesAvailable = async ({
   await assertRouteMapEntriesAvailable(routesMap);
 };
 
-export const listLocaleVariantsHandler = async ({
+const listLocaleVariantsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -881,3 +884,5 @@ export const trashLocaleVariantHandler = defineDomainCommand(
 export const restoreLocaleVariantHandler = defineDomainCommand(
   restoreLocaleVariantHandlerCommand,
 );
+
+export const listLocaleVariantsHandler = inManagerSpace(listLocaleVariantsHandlerImpl)

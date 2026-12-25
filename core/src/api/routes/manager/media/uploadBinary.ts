@@ -1,3 +1,4 @@
+import { resolveTenantUser } from '../../../../tenants/context'
 import z from "zod";
 import {
   getAppErrorStatusCode,
@@ -263,12 +264,18 @@ export async function handleMediaBinaryUpload(
   let requestContext: RakunRequestContext | undefined;
 
   try {
-    const ctx = await createRequestContext({
+    let ctx = await createRequestContext({
       headers: req.headers,
       cookies: parseCookieHeader(getHeader(req, "cookie")),
       res,
     });
     requestContext = ctx;
+    const tenantId = getHeader(req, 'x-rakun-tenant');
+    if (tenantId) {
+      const effective = await resolveTenantUser(ctx.getUser(), tenantId);
+      ctx = { ...ctx, tenantId, user: effective, getUser: () => effective };
+      requestContext = ctx;
+    }
     const user = ctx.getUser();
 
     const rawHeaders = uploadHeadersSchema.parse({
@@ -311,6 +318,7 @@ export async function handleMediaBinaryUpload(
     );
     if (
       tokenPayload.userId !== user._id ||
+      (tokenPayload.tenantId ?? undefined) !== ctx.tenantId ||
       tokenPayload.key !== parsedHeaders.key ||
       tokenPayload.access !== parsedHeaders.access ||
       tokenPayload.mime !== mime ||

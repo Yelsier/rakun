@@ -17,6 +17,7 @@ export type CommandScope = {
 }
 
 export type NotificationRequest = {
+  tenantId?: string
   userId: string
   authorId: string
   eventId: string
@@ -45,6 +46,7 @@ export const commandMetadata = (ctx: RakunRequestContext): EventMetadata => {
   const headers = ctx.req?.headers
   const header = headers?.['x-correlation-id'] ?? headers?.['x-request-id']
   return {
+    ...(ctx.tenantId ? { tenantId: ctx.tenantId } : {}),
     actor: { type: 'manager-user', id: ctx.getUser()._id },
     correlationId: (Array.isArray(header) ? header[0] : header) ?? crypto.randomUUID(),
   }

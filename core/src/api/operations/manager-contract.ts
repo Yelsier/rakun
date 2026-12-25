@@ -1,3 +1,4 @@
+import { tenantOperationContracts } from './tenant-contract'
 import { listDomainEventsInput, listDomainEventsOutput } from "../../schemas/manager/domainEvents";
 import {
   changeJobInput,
@@ -193,6 +194,7 @@ const okOutput = z.object({ ok: z.boolean() });
 
 export const createManagerOperationContracts = () =>
   ({
+    ...tenantOperationContracts(),
     "manager.contentTypes": defineOperationContract({
       access: "auth",
       kind: "query",

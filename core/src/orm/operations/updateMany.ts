@@ -1,3 +1,9 @@
+import { supportsOwnership } from '../../lib/ownership'
+import { spaceFilter } from '../../tenants/context'
+import { assertSpaceWrite } from '../../tenants/context'
+import { getSpaceContext } from '../../tenants/context'
+import { validateSpaceReferences } from '../../tenants/persistence'
+import { scopedFilter } from '../../tenants/context'
 import { assertImmutableOwnership, assertMutableIdentity } from '../ownership'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
@@ -30,6 +36,8 @@ export const updateManyHandler =
     options?: DBMutationOptions,
   ): Promise<{ updatedCount: number }> => {
     checkFailureCase("UpdateError");
+    assertSpaceWrite(contentType);
+    filter = scopedFilter(contentType, filter, 'updateAny') as never;
     assertImmutableOwnership(data)
     if (['ManagerUser', 'ManagerRole'].includes(contentType.name)) {
       const identities = await db.collection(contentType.name).find(transformStringToObjectIds(filter), context).toArray()
@@ -45,6 +53,10 @@ export const updateManyHandler =
     });
 
     assertImmutableOwnership(effectiveData);
+    await validateSpaceReferences(db, contentType, effectiveData, getSpaceContext()?.tenantId, context);
+    if (getSpaceContext() && supportsOwnership(contentType) && Object.keys(effectiveData).some((key) => !['updatedBy', '_visibility', '_trashed', '_visibilityBeforeTrash', 'trashedAt', 'trashedBy'].includes(key))) {
+      (effectiveData as Record<string, unknown>)._editorialRoleId = getSpaceContext()!.user.role._id;
+    }
     try {
       contentType.partialValidate(effectiveData);
     } catch (error) {
@@ -67,7 +79,7 @@ export const updateManyHandler =
             { $nor: [transformStringToObjectIds(filter)] },
             {
               $or: contentType.uniques!.map((fields) => {
-                const subFilter: Record<string, unknown> = {};
+                const subFilter: Record<string, unknown> = getSpaceContext() ? spaceFilter(getSpaceContext()?.tenantId) : {};
                 fields.forEach((field) => {
                   if (field in effectiveData) {
                     const fieldValue = (

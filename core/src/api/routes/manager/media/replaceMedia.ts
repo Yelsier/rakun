@@ -1,3 +1,4 @@
+import { getSpaceContext, inManagerSpace } from '../../../../tenants/context'
 import { getEventService, hasEventService, InlineDeliveryError } from "../../../../events";
 import { runDomainCommand } from "../../../../commands/run";
 import { Media } from "../../../../internal-content-types";
@@ -150,7 +151,7 @@ const mapMediaError = (error: unknown): never => {
   throw error;
 };
 
-export const replaceMediaHandler = async ({
+const replaceMediaHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -165,6 +166,7 @@ export const replaceMediaHandler = async ({
 
   if (
     tokenPayload.userId !== user._id ||
+      (tokenPayload.tenantId ?? undefined) !== getSpaceContext()?.tenantId ||
     !isCompatibleMediaUploadKey(tokenPayload.key, input.key) ||
     (input.access && tokenPayload.access !== input.access) ||
     tokenPayload.purpose
@@ -334,3 +336,5 @@ export const replaceMediaHandler = async ({
 
   return await resolveMediaRecordUrls(outputBase);
 };
+
+export const replaceMediaHandler = inManagerSpace(replaceMediaHandlerImpl)

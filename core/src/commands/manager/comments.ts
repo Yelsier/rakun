@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { publishCommandTopic } from "../realtime";
 import {
   mapSequential,
@@ -219,7 +220,7 @@ const resolveComments = async (
   });
 };
 
-export const listCommentsHandler = async ({
+const listCommentsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -472,7 +473,7 @@ const markCommentsReadHandlerCommand = async ({
   };
 };
 
-export const unreadCommentsCountHandler = async ({
+const unreadCommentsCountHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -534,3 +535,6 @@ export const toggleCommentReactionHandler = defineDomainCommand(
 export const markCommentsReadHandler = defineDomainCommand(
   markCommentsReadHandlerCommand,
 );
+
+export const listCommentsHandler = inManagerSpace(listCommentsHandlerImpl)
+export const unreadCommentsCountHandler = inManagerSpace(unreadCommentsCountHandlerImpl)

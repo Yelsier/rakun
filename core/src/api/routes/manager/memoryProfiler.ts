@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import { getMemoryProfilerService } from '../../../memoryProfiler'
 import {
   MEMORY_PROFILER_MANAGE_PERMISSION,
@@ -73,7 +74,7 @@ const recordProfilerEvent = async ({
   })
 }
 
-export const memoryProfilerStatusHandler = async ({ ctx }: { ctx: RakunRequestContext }) => {
+const memoryProfilerStatusHandlerImpl = async ({ ctx }: { ctx: RakunRequestContext }) => {
   checkPermissions(ctx.getUser(), [MEMORY_PROFILER_READ_PERMISSION])
   const service = getMemoryProfilerService()
   if (!service) return memoryProfilerStatusOutput.parse({ available: false })
@@ -84,13 +85,13 @@ export const memoryProfilerStatusHandler = async ({ ctx }: { ctx: RakunRequestCo
   })
 }
 
-export const listMemoryProfilerSessionsHandler = async ({ ctx }: { ctx: RakunRequestContext }) => {
+const listMemoryProfilerSessionsHandlerImpl = async ({ ctx }: { ctx: RakunRequestContext }) => {
   checkPermissions(ctx.getUser(), [MEMORY_PROFILER_READ_PERMISSION])
   const page = await getService().list()
   return listMemoryProfilerSessionsOutput.parse({ items: page.items.map(toSession) })
 }
 
-export const getMemoryProfilerSessionHandler = async ({
+const getMemoryProfilerSessionHandlerImpl = async ({
   ctx,
   input,
 }: {
@@ -103,14 +104,14 @@ export const getMemoryProfilerSessionHandler = async ({
   return memoryProfilerSessionOutput.parse(toDetail(session))
 }
 
-export const startMemoryProfilerHandler = async ({ ctx }: { ctx: RakunRequestContext }) => {
+const startMemoryProfilerHandlerImpl = async ({ ctx }: { ctx: RakunRequestContext }) => {
   checkPermissions(ctx.getUser(), [MEMORY_PROFILER_MANAGE_PERMISSION])
   const session = await getService().start()
   await recordProfilerEvent({ ctx, session, type: 'memoryProfiler.session.started' })
   return memoryProfilerSessionSummaryOutput.parse(toSession(session))
 }
 
-export const stopMemoryProfilerHandler = async ({
+const stopMemoryProfilerHandlerImpl = async ({
   ctx,
   input,
 }: {
@@ -124,7 +125,7 @@ export const stopMemoryProfilerHandler = async ({
   return memoryProfilerSessionSummaryOutput.parse(toSession(session))
 }
 
-export const deleteMemoryProfilerSessionHandler = async ({
+const deleteMemoryProfilerSessionHandlerImpl = async ({
   ctx,
   input,
 }: {
@@ -139,3 +140,10 @@ export const deleteMemoryProfilerSessionHandler = async ({
   if (deleted) await recordProfilerEvent({ ctx, session, type: 'memoryProfiler.session.deleted' })
   return deleteMemoryProfilerSessionOutput.parse({ deleted })
 }
+
+export const memoryProfilerStatusHandler = inManagerSpace(memoryProfilerStatusHandlerImpl)
+export const listMemoryProfilerSessionsHandler = inManagerSpace(listMemoryProfilerSessionsHandlerImpl)
+export const getMemoryProfilerSessionHandler = inManagerSpace(getMemoryProfilerSessionHandlerImpl)
+export const startMemoryProfilerHandler = inManagerSpace(startMemoryProfilerHandlerImpl)
+export const stopMemoryProfilerHandler = inManagerSpace(stopMemoryProfilerHandlerImpl)
+export const deleteMemoryProfilerSessionHandler = inManagerSpace(deleteMemoryProfilerSessionHandlerImpl)

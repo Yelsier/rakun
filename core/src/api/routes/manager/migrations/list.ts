@@ -1,9 +1,10 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { getMongoService } from "../../../../orm";
 import { RakunRequestContext } from "../../../context";
 import { ListMigrationsOutput } from "../../../../schemas/manager/migrations";
 import { checkPermissions } from "../../../utils/checkPermissions";
 
-export const listMigrationsHandler = async ({
+const listMigrationsHandlerImpl = async ({
   ctx,
 }: {
   ctx: RakunRequestContext;
@@ -13,3 +14,5 @@ export const listMigrationsHandler = async ({
   const db = await getMongoService();
   return db.migrations.list();
 };
+
+export const listMigrationsHandler = inManagerSpace(listMigrationsHandlerImpl)

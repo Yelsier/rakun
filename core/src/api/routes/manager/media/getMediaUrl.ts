@@ -1,4 +1,5 @@
-import { isUserOwner } from '../../../../lib/ownership'
+import { inManagerSpace } from '../../../../tenants/context'
+import { isSpaceOwner } from '../../../../tenants/context'
 import { isAppError, throwAppError } from "../../../../lib/errors";
 import { Media } from "../../../../internal-content-types";
 import { hasPermissions } from "../../../../lib/Permissions";
@@ -31,7 +32,7 @@ const mapMediaError = (error: unknown): never => {
   });
 };
 
-export const getMediaUrlHandler = async ({
+const getMediaUrlHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -62,7 +63,7 @@ export const getMediaUrlHandler = async ({
 
     if (
       !hasPermissions(user, ["content.Media.readAny"]) &&
-      !isUserOwner(mediaRecord, user._id)
+      !isSpaceOwner(mediaRecord, user._id)
     ) {
       throwAppError("FORBIDDEN", {
         reason: "You do not have access to this media",
@@ -84,3 +85,5 @@ export const getMediaUrlHandler = async ({
     return mapMediaError(error);
   }
 };
+
+export const getMediaUrlHandler = inManagerSpace(getMediaUrlHandlerImpl)

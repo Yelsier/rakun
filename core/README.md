@@ -1527,5 +1527,7 @@ Initialization runs a resumable backfill and assigns unrecoverable legacy owners
 to the protected technical Unknown user. User deletion is blocked while content
 is still owned. Generic updates and restores cannot transfer ownership.
 See [the ownership manual](docs/ownership.md) for contracts, duplication and
-variant behavior, upgrade checks and raw-import handling. The contract reserves
-`{ type: 'tenant', id }`, but tenant ownership and transfers are not enabled yet.
+variant behavior, upgrade checks and raw-import handling. Enable the optional tenant domain with `tenants: { enabled: true }`; see the
+[tenant manual](docs/tenants.md) for memberships, ceilings and manager operation
+context. Tenant UI, route mappings and transfers remain pending deliveries; this
+partial capability is not ready for production activation.

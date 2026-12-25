@@ -1,3 +1,5 @@
+import { getSpaceContext } from '../../../tenants/context'
+import { Route } from '../../../internal-content-types/Route'
 import { RouteMap } from '../../../internal-content-types'
 import type ContentType from '../../../lib/ContentType'
 import type { AnyFieldLike } from '../../../lib/fields/Field'
@@ -24,6 +26,11 @@ export const populateFields = async <T extends ContentType>(
       const routeId = value.routeId as string
       const contentTypeId = value.contentTypeId as string
 
+      if (getSpaceContext()) {
+        const route = await db.find(Route, { _id: routeId })
+        const target = route ? getContentTypeByName(route.contentType) : undefined
+        if (!target || !(await db.find(target, { _id: contentTypeId }))) return { href: '', title: '' }
+      }
       const routeMapsByGroup = await db.list(RouteMap, {
         filter: {
           routeId,

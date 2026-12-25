@@ -1,3 +1,6 @@
+import { withManagerSpace } from '../../../tenants/context'
+import { ManagerUser, ManagerRole } from '../../../internal-content-types'
+import { checkOwnership } from '../../utils/checkOwnership'
 import { PreviewSnapshot, Route } from "../../../internal-content-types";
 import { Logger } from "../../../lib/Logger";
 import { getContentTypeByName } from "../../../lib/Registry";
@@ -54,7 +57,7 @@ export const getPreviewPage = async (
       _type: string;
     };
 
-    return await buildPageOutput({
+    const render = () => buildPageOutput({
       path,
       route,
       contentType,
@@ -65,6 +68,15 @@ export const getPreviewPage = async (
       templateModules: snapshot.templatePayload
         ? (parsePreviewData(snapshot.templatePayload) as unknown[])
         : undefined,
+    });
+    if (!snapshot.tenantId) return await render();
+    const user = await db.find(ManagerUser, { _id: snapshot.createdBy });
+    const role = user ? await db.find(ManagerRole, { _id: user.role._id }) : null;
+    if (!user || !role) return NotFoundResponse;
+    const actor = { ...user, role } as unknown as import('../../../internal-content-types/ManagerUser').ManagerUserSchema;
+    return await withManagerSpace({ tenantId: snapshot.tenantId, user: actor, getUser: () => actor }, async (ctx) => {
+      if (snapshot.documentId) await checkOwnership({ ctx, contentType, id: snapshot.documentId, permission: 'updateAny' });
+      return render();
     });
   } catch (error) {
     Logger.addTrace("web.previewPage: handler failed");

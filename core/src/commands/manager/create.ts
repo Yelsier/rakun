@@ -1,3 +1,4 @@
+import { getSpaceContext, assertSpaceImmutable } from '../../tenants/context'
 import { checkOwnership } from "../../api/utils/checkOwnership";
 import { getLocaleVariantGroupId } from "../../lib/localeVariants";
 import { userOwner, supportsOwnership } from '../../lib/ownership'
@@ -32,6 +33,7 @@ const createHandlerCommand = async ({
   const contentType = requireContentType(contentTypeName);
   forbidContentTemplateAccess(contentType);
   const data = { ...(input.data as Record<string, unknown>) };
+  assertSpaceImmutable(data)
   if (familySource) {
     const sourceId = familySource._id;
     if (typeof sourceId !== "string") {
@@ -64,7 +66,7 @@ const createHandlerCommand = async ({
   try {
     const parsedInput = contentType.validate({
       ...data,
-      owner: supportsOwnership(contentType) ? familySource?.owner ?? userOwner(user._id) : undefined,
+      owner: supportsOwnership(contentType) ? familySource?.owner ?? (getSpaceContext()?.tenantId ? { type: 'tenant', id: getSpaceContext()!.tenantId! } : userOwner(user._id)) : undefined,
       createdBy: familySource ? familySource.createdBy : user._id,
       updatedBy: user._id,
     });

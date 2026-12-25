@@ -196,6 +196,8 @@ export type ApiOnlyKeys<F extends ContentType["fields"]> = KeysByVisibility<
 
 export type DBMetadata = {
   owner?: Owner;
+  tenantId?: string;
+  _editorialRoleId?: string;
   _id: string;
   _type: string;
   _schemaVersion?: number;

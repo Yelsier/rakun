@@ -1,10 +1,12 @@
+import { getSpaceContext } from '../../../../tenants/context'
+import { inManagerSpace } from '../../../../tenants/context'
 import { getMongoService } from '../../../../orm'
 import { RakunRequestContext } from '../../../context'
 import { ListVersionsInput, ListVersionsOutput } from '../../../../schemas/manager/versions'
 import { checkPermissions } from '../../../utils/checkPermissions'
 import { Logger } from '../../../../lib/Logger'
 
-export const listVersionsHandler = async ({
+const listVersionsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -12,7 +14,9 @@ export const listVersionsHandler = async ({
   ctx: RakunRequestContext
 }): Promise<ListVersionsOutput> => {
   const user = ctx.getUser()
-  checkPermissions(user, ['content.ContentVersion.readAny'])
+  if (!getSpaceContext()?.tenantId) checkPermissions(user, ['content.ContentVersion.readAny'])
   const db = await getMongoService()
   return db.versions.list(input)
 }
+
+export const listVersionsHandler = inManagerSpace(listVersionsHandlerImpl)

@@ -15,6 +15,7 @@ const route = z.object({
   variantGroupId: z.string().optional(),
 })
 const notification = z.object({
+  tenantId: z.string().optional(),
   userId: z.string(),
   authorId: z.string(),
   eventId: z.string(),

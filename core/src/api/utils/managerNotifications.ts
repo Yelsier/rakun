@@ -1,8 +1,6 @@
+import { getSpaceContext } from '../../tenants/context'
 import { getCommandScope } from '../../commands/context'
-import {
-  ManagerNotification,
-  ManagerUser,
-} from '../../internal-content-types'
+import { ManagerNotification, ManagerUser } from '../../internal-content-types'
 import { getCommandDatabase as getMongoService } from '../../commands/context'
 import { getPlatform, managerNotificationsRealtimeTopic } from '../../platform'
 import { relation } from './reviews'
@@ -38,7 +36,17 @@ export const createManagerNotification = async ({
 
   const scope = getCommandScope()
   if (scope) {
-    scope.notifications.push({ userId, authorId, eventId, kind, ...(reviewId ? { reviewId } : {}), contentType, documentId, text })
+    scope.notifications.push({
+      ...(getSpaceContext()?.tenantId ? { tenantId: getSpaceContext()!.tenantId! } : {}),
+      userId,
+      authorId,
+      eventId,
+      kind,
+      ...(reviewId ? { reviewId } : {}),
+      contentType,
+      documentId,
+      text,
+    })
     return null
   }
   const db = await getMongoService()
@@ -59,7 +67,7 @@ export const createManagerNotification = async ({
       createdBy: authorId,
       updatedBy: authorId,
     },
-    { actorId: authorId },
+    { actorId: authorId }
   )
   getPlatform().realtime.publish(managerNotificationsRealtimeTopic())
   return notification
