@@ -4,7 +4,8 @@ Deliveries 2–5 of the tenant plan provide the core domain, manager operation
 contracts, built-in React manager workflows and contextual public routes. The manager supports active
 spaces, global organization/ceiling administration, local roles/members,
 invitation acceptance and authorized creation destinations. Tenant route mappings
-reuse published pages and propagate a separate public context. Accepted ownership changes within one space are available; moves between spaces remain unavailable. Keep this capability out of production until the complete
+reuse published pages and propagate a separate public context. Accepted ownership changes within a space and dependency-package moves between
+spaces are available. Keep this capability out of production until the complete
 integration and isolation checks in the tenant plan have been completed.
 
 ## Activation and context
@@ -331,8 +332,8 @@ SEO settings, home page or language configuration is provisioned automatically.
 
 Ownership changes work with tenants enabled or disabled. They preserve the space,
 all publication states, original authorship, history, comments, schedules, review
-revisions and `_editorialRoleId`. Moves between spaces and copying dependencies
-belong to the next delivery and are rejected by these operations.
+revisions and `_editorialRoleId`. For moves between spaces, use the explicit destination described below. Omitting
+it retains this same-space behavior.
 
 Every ownership-capable type with a permission resource generates
 `content.<resource>.transfer`, separately from `own`. Resource aliases use the
@@ -349,7 +350,8 @@ The sender may also explicitly accept for the receiving organization when they
 meet those requirements. Authorized administrators can propose transfers from
 content owned by departed members or the technical Unknown user.
 
-Typed operations (all use the immutable active manager space):
+Typed operations use the immutable active manager space. Same-space transfers
+use that space at both ends; moves use the source outbox and destination inbox:
 
 | Operation | Input and behavior |
 | --- | --- |
@@ -398,8 +400,9 @@ Authority records have an internal `_transferFence` counter to serialize permiss
 changes/deletion with acceptance; it is bookkeeping, not a content revision.
 Trusted raw writers/imports must quiesce transfers; raw MongoDB writes bypass ORM
 fences. Realtime notifications after commit are advisory, can be retried by repeating
-acceptance, and do not affect the committed outcome. This delivery performs no
-external file copies, mail delivery or public cache invalidation.
+acceptance, and do not affect the committed outcome. Same-space ownership changes perform no external file copies or public cache
+invalidation. Moves use the preparation and delivery process below. Neither
+workflow sends mail automatically.
 
 
 With an application-supplied `eventLog.adapter`, the local transactional record
@@ -411,3 +414,136 @@ ordinary standalone invalidations also attempt delivery immediately. After an
 adapter outage, call `manager.transfers.capabilities` until pending records have
 drained, or keep the manager transfer screen open. Do not clear pending flags to
 hide a delivery failure. The default MongoDB event log needs no projection.
+
+
+## Accepted moves between spaces
+
+Use `manager.transfers.request` in the source space with an explicit
+`destinationTenantId`: an organization ID or `null` for Personal. Omission
+preserves the source space. Personal → organization, organization → Personal
+and organization → organization all require explicit acceptance in the
+**destination** space. A tenant destination must also be the tenant recipient;
+a Personal destination must have a user recipient. The sender needs no access
+to the destination. The receiving user needs current membership where applicable,
+plus `own` and `transfer` for every included persisted type. The sender needs
+edit and `transfer` for every source family and dependency. Both ends are
+rechecked and serialized against authority changes during acceptance.
+
+```ts
+// Source-bound authenticated client: a personal document moving to Acme.
+const proposal = await sourceClient.request('manager.transfers.request', {
+  id: requestId, // Retain this identity across transport retries.
+  contentType: 'Product',
+  documentId,
+  recipient: { type: 'tenant', id: acmeId },
+  destinationTenantId: acmeId,
+})
+// A separately authenticated, Acme-bound receiving client reviews get({ id })
+// and explicitly accepts { id: proposal.id, version: proposal.version }.
+```
+
+The summary adds `destinationTenantId` and `manifest` for moves. Each manifest
+entry has `contentType`, `sourceId`, `destinationId` and `action` (`move` for the
+root family, `copy` for dependencies). Destination IDs are stable across retries.
+`get.documents` previews the destination values for the **whole** package,
+including new IDs, remapped references, draft state, sanitized embedded values
+and private prepared media URLs. It does not expose source comments, history,
+editorial roles or internal decisions. Incoming proposals appear only in the
+receiving space; the sender's outbox remains in the source space. A sender who
+is also an authorized recipient may switch spaces and explicitly accept.
+
+The graph includes all saved variants of every included family, relation-shaped
+references, schema-declared `ContentReference` IDs, internal route links, module
+references, embedded/translated values, RichText image `mediaId`, video
+`posterMediaId`, media folders and
+folder parents. Source shared-template modules are materialized in copied
+content, retaining page-specific ordering; changing a source template invalidates
+the proposal. Destination shared templates remain independently configured.
+The graph never silently copies system configuration under a content grant.
+Unregistered, missing, foreign-space or unauthorized dependencies fail closed.
+Replace such references in the source before submitting again.
+
+Inbound references outside the moving root family block the move, including
+links from copied dependencies that will remain at source, saved templates,
+route mappings and per-document layout overrides. Remove or replace them first;
+there is no automatic source rewrite or placeholder. Nonempty gallery folders
+therefore require resolving their remaining inbound references before moving the
+folder itself. Copied folder paths use `transfers/<proposalId>/<sourcePath>` to
+preserve relative hierarchy without colliding with existing destination paths.
+
+The bounded package supports at most 100 persisted documents (including all
+variants), 100 distinct file objects, 32 MiB per object and 128 MiB total binary
+content. An oversized package is rejected completely. Media copies include the
+original, preview, responsive sizes and video sources; referenced posters have
+their own media records in the manifest. The storage adapter must support trusted
+reads through `readObject` or an absolute signed storage URL, plus the normal
+`headObject`, `putObject` and `deleteObject` methods. Official local and S3
+adapters already provide these methods. Copies use private, content-addressed
+keys; they remain private after acceptance and normal signed reads resolve them.
+Original shared files and dependency records are retained. RichText image nodes
+receive the copied media ID and a prepared private URL; provider-signed URLs keep
+their normal expiry behavior. Arbitrary external URLs and application text are
+not inferred to be CMS references or rewritten.
+
+Requests prepare private binary copies before exposing a pending proposal.
+Fingerprints cover the complete family/dependency graph, locale assignments,
+source templates and binary hashes. Source/dependency edits and lifecycle changes
+invalidate the proposal; preview/acceptance additionally detect raw changes,
+new inbound references and changed file bytes. Transient storage failures keep
+the request pending so it can be retried. Prepared keys belong exclusively to
+this workflow: applications and raw storage jobs must never overwrite them.
+Acceptance verifies prepared bytes before starting MongoDB work; external object
+storage is not part of MongoDB's snapshot. Trusted raw writers, imports and storage
+maintenance must quiesce transfers as described for ownership fences.
+
+Acceptance requires the existing transaction capability. It atomically inserts
+new destination documents, remaps their references/locale identities, assigns
+the receiver's current editorial role, creates fresh destination history where
+versioning is enabled, cancels source schedules and pending occurrences, removes
+source route maps/locale assignments, and retires the source root family. Every
+received document is a draft, with preserved original authorship; publication
+must go through destination policies and new approvals. All supported reference
+writers are fenced during the commit, preventing a concurrent ORM writer from
+creating a new inbound reference during the source check.
+
+Original history, comments, review decisions and collaboration identities retain
+their original source IDs and space; none is attached to destination IDs. The
+private `RakunMovedContent` collection retains source snapshots with their
+original space, ownership and transfer identifiers. It has no generic manager
+CRUD/preview operation. Retired IDs cannot be recreated through ordinary creation,
+variant creation, history restore or backup restore, preventing old schedules or
+URLs from reviving the moved content. These archives require normal protected
+backup/retention handling; they are not public content or a receiver history API.
+
+### File preparation and external-effect recovery
+
+`RakunTransferPreparation` journals each planned private key **before** its put.
+Preparation failures leave the source unchanged. Repeating the same request ID
+and unchanged package can retry preparation. If the package changes, submit a
+new ID. Concurrent preparation writes can only put the same bytes under a
+content-addressed key. Active-writer tokens prevent cleanup from racing uploads
+or proposal creation. After a process crash, stop all transfer writers, verify
+the interrupted process cannot resume, inspect its journal/proposal and clear
+only that stale `activeWrites` token. Never expire a potentially live token.
+This is the same administrative quiescence rule as ownership-write fences.
+
+Each `manager.transfers.*` operation attempts cleanup of up to 100 orphaned or
+terminal preparations and retries pending post-commit effects. Pending proposals
+and accepted copies are excluded from cleanup. Cleanup deletes only journaled
+private destination keys, checks live Media references, and never deletes source
+keys. Failures retain the journal for a later retry; `cleaned` journals are safe
+identity/recovery records. Drain recovery with repeated
+`manager.transfers.capabilities` calls after an outage. There is no independent
+transfer cleanup worker, automatic expiry or mail delivery in this delivery.
+
+The accepted proposal atomically stores `_moveEffectsPending` and affected source
+paths. After commit, the handoff emits normal `RoutesChanged` and
+`RealtimeInvalidated` events. Durable mode persists subscription jobs with the
+existing executor retries; inline mode attempts reactions immediately and retains
+the marker on failure. A crash between delivery and clearing the marker can
+repeat idempotent invalidations. Neither mode repeats the move or file copies.
+A cache provider outage can temporarily serve an old cached response until this
+handoff succeeds; MongoDB routes and source content have already been retired.
+Inspect the existing executor backlog for failures after a durable handoff.
+Persistent safe file-attempt/outcome, cleanup and effect-outcome events supplement
+the automatic API-error/mutation audit and the accepted transfer record.

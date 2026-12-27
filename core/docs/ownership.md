@@ -58,7 +58,11 @@ a deleted document whose previous owner no longer exists assigns Unknown while
 retaining the original `createdBy` identifier. Administrative backup restores
 also preserve ownership of live documents and reject removing a current owner
 before replacing live collections. These protections do not make a whole backup
-restore atomic.
+restore atomic. Source identities retired by an accepted cross-space move cannot
+be recreated through ordinary creation, history restore or backup restore.
+Their snapshots/history keep source identities; the destination receives a new
+family with fresh history and destination review requirements. Read
+[tenants.md](tenants.md) for the complete package, storage and recovery contracts.
 
 Deleting a user through the ORM or manager is blocked while any owned content,
 including media, folders, drafts or trash, references that user. Historical

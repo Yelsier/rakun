@@ -5,13 +5,23 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 27
+export const MANAGER_CATALOG_VERSION = 28
 
 export const managerMessages = {
   'settings.roles.actionTransfer': { defaultMessage: 'Transfer ownership' },
   'transfers.openFile': { defaultMessage: 'Open proposed file' },
   'transfers.title': { defaultMessage: 'Ownership transfers' },
-  'transfers.description': { defaultMessage: 'Request and explicitly accept a new owner within the active space.' },
+  'transfers.description': { defaultMessage: 'Request ownership changes and moves between spaces, with explicit acceptance.' },
+  'transfers.destination': { defaultMessage: 'Destination' },
+  'transfers.sameSpace': { defaultMessage: 'Change owner in this space' },
+  'transfers.personalDestination': { defaultMessage: 'Personal space' },
+  'transfers.tenantDestination': { defaultMessage: 'Organization space' },
+  'transfers.destinationTenantId': { defaultMessage: 'Destination organization ID' },
+  'transfers.package': { defaultMessage: 'Complete package' },
+  'transfers.move': { defaultMessage: 'Move' },
+  'transfers.copy': { defaultMessage: 'Copy' },
+  'transfers.moveWarning': { defaultMessage: 'Moves include authorized dependencies and files. Source references must be resolved first. The destination receives new draft identities; source history and comments stay at the source. Files are copied privately, and folders use a separate transfer namespace.' },
+  'transfers.acceptMoveWarning': { defaultMessage: 'Accept the complete reviewed package as drafts in this space? Source content will be removed and its previous publication schedules cancelled. Publishing requires destination approvals.' },
   'transfers.request': { defaultMessage: 'Request transfer' },
   'transfers.requestWarning': { defaultMessage: 'The saved family and all its variants are proposed together. Save your changes first. Ownership stays unchanged until acceptance.' },
   'transfers.preview': { defaultMessage: 'Proposal details' },

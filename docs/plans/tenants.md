@@ -5,11 +5,11 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. Deliveries 1–5
+The functional model below captures the agreed requirements. Deliveries 1–6
 are implemented: explicit ownership, migration, the optional tenant domain,
 core manager isolation, built-in manager space workflows and contextual public
-routes and accepted ownership changes within one space are available. Deliveries
-6–7 remain pending. Moves between spaces are not available yet. Keep tenant activation out of production until the remaining
+routes, accepted ownership changes within one space and dependency-package moves
+between Personal and organization spaces are available. Delivery 7 remains pending. Keep tenant activation out of production until the remaining
 integration and isolation surfaces have been verified.
 
 Names for new fields other than `owner`, operations, permissions, and events will
@@ -413,8 +413,8 @@ production before all isolation surfaces have been verified.
 | 2 | Tenant domain, memberships, ceilings, and core isolation. | 1. | Implemented. |
 | 3 | Administration and work by space in the manager. | 2. | Implemented. |
 | 4 | Shared routes, mappings, and public context. | 2 and 3. | Implemented. |
-| 5 | Ownership requests and acceptance within the same space. | 1 through 4. | Pending. |
-| 6 | Moves between spaces with variants and dependencies. | 5. | Pending. |
+| 5 | Ownership requests and acceptance within the same space. | 1 through 4. | Implemented. |
+| 6 | Moves between spaces with variants and dependencies. | 5. | Implemented. |
 | 7 | Full integration, compatibility, and release preparation. | 1 through 6. | Pending. |
 
 ### Delivery 1. Explicit ownership and migration
@@ -950,6 +950,75 @@ production before all isolation surfaces have been verified.
   failures allow recovery without repeating the transfer or deleting files
   still in use.
 
+**Implemented outcome (2026-12-27)**
+
+- `manager.transfers.request` accepts an explicit `destinationTenantId` (a tenant
+  ID or `null` for Personal), preserving same-space behavior when omitted.
+  Personal → tenant, tenant → Personal and tenant → tenant use the source outbox
+  and destination inbox. The sender needs no destination access. Current source
+  edit/transfer grants and receiving membership, own/transfer grants and ceilings
+  are checked for every included persisted type and rechecked at acceptance.
+- Move summaries expose a complete manifest with stable source/destination IDs
+  and `move`/`copy` actions. The bounded graph includes complete variant families,
+  relations, ContentReference IDs, internal links, embedded/translated modules,
+  source shared templates, RichText image media IDs, video posters, files and
+  folder ancestors. The preview shows the entire sanitized destination package;
+  dependency, variant, assignment, template, binary or inbound-reference changes
+  invalidate it. External inbound references must be resolved at source before
+  requesting/accepting, including references from dependencies left behind.
+- Media objects are copied privately before exposing the request, including
+  previews, responsive sizes and video sources. Prepared binary hashes pin the
+  reviewed files. Shared source records/files remain available. Folder copies use
+  a transfer-specific path namespace. Operational limits are 100 documents,
+  100 objects, 32 MiB per object and 128 MiB total; exceeding a limit rejects the
+  whole package. Opaque external URLs/text are not inferred as CMS references.
+- Acceptance keeps the transaction requirement independent of durable events.
+  It creates new destination identities as drafts, remaps family references and
+  locale assignments, preserves authorship, creates fresh destination history
+  and assigns the receiving editorial role. Source root records/routes are
+  retired and previous schedules/pending occurrences cancelled atomically.
+  Source comments, history and internal decisions retain source identities and
+  access controls. Private `RakunMovedContent` snapshots retain the source;
+  ordinary creation, history restore and backup restore cannot reactivate those
+  IDs. Destination policies and new approvals govern later publication.
+- All supported reference writers are fenced during graph validation/commit.
+  Authority records serialize permission revocation and tenant/user deletion
+  against acceptance. Mid-package failures roll back every MongoDB change;
+  stable identities and accepted outcomes make concurrent retries converge.
+  Source resources are never deleted during external file preparation.
+- `RakunTransferPreparation` journals planned keys before storage writes and
+  guards in-flight preparers against cleanup. Transfer operations retry bounded
+  orphan/terminal cleanup and retain accepted objects; crashed writer tokens
+  require the documented quiescence/recovery procedure. A persisted accepted
+  proposal handoff retries post-commit path/realtime events: durable mode uses
+  existing subscription jobs and inline mode retains failed handoffs for retry.
+  Delivery can repeat idempotent invalidations, never the move. Storage/cache
+  outages and provider-signed URL expiry retain their documented external limits.
+- The manager offers destination selection, complete package inspection and
+  explicit destination acceptance, with English and Spanish catalog version 28
+  messages. Core/ownership, manager and locale manuals document contracts,
+  permissions, limits, source retention and recovery. Safe preparation/cleanup/
+  effect outcomes supplement existing transfer and automatic API audit events.
+
+**Verification recorded for this delivery**
+
+- The transfer suite passes 37 cases on isolated real MongoDB replica-set and
+  standalone databases, with durable events disabled and enabled on the replica
+  set. It covers all three move directions, destination-only previews, shared
+  dependencies, RichText/media/poster copies, templates/internal links, inbound
+  references, per-type permissions, graph/file invalidation, preparation failure
+  cleanup/retry, mid-package rollback, concurrent acceptance, source retention,
+  backup guards, source schedules/routes and destination review policies.
+  External invalidation failures are retried in inline mode and through actual
+  durable subscription jobs without repeating the committed transfer.
+- Ownership, MongoDB transactions and review regressions pass 36 tests / 154
+  assertions; tenant administration/isolation with durable events passes 20 / 126;
+  public tenant routes with durable events passes 15 / 65; API audit tracing
+  passes six / 21; manager space clients, realtime and locale regressions pass
+  12 / 49 using source TypeScript path mappings. Core type tests, affected
+  manager ESLint and the complete monorepo build pass. A final core rebuild
+  covers the RichText dependency addition.
+
 ### Delivery 7. Integration, compatibility, and release preparation
 
 **Scope**
@@ -1005,17 +1074,15 @@ delivery and distinguished from settled requirements:
 
 - Names and persisted representations for spaces, memberships, permissions,
   operations, events, and editorial snapshots.
-- Destination document identity and source-history representation, preserving
-  access restrictions.
 - Additional request and invitation states and actions, expiration periods,
   and notification channels.
 - Recipient discovery and how invitations relate to account creation; a new
   self-registration system has not been agreed.
-- Destination folder handling for moves between spaces. Mapping permissions and
-  slug-change redirect behavior are defined by delivery 4.
-- Operational limits for packages, dependency graphs, copies, and external
-  recovery, while preserving the agreed functional guarantees.
 
-Implementation must resolve these details while preserving the distinction
+Delivery 6 defines new destination identities, private source archives, folder
+namespaces, bounded package/file sizes and recovery journals. Mapping permissions
+and slug-change redirect behavior are defined by delivery 4.
+
+Implementation must resolve the remaining details while preserving the distinction
 between organizations and websites, permission boundaries between scopes,
 and acceptance as a prerequisite for transfers.

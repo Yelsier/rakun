@@ -3,11 +3,19 @@ import { defineOperationContract } from '../api/operations/types'
 
 const id = z.string().regex(/^[a-f\d]{24}$/i)
 export const transferOwner = z.object({ type: z.enum(['user', 'tenant']), id })
+export const transferManifestEntry = z.object({
+  contentType: z.string(),
+  sourceId: id,
+  destinationId: id,
+  action: z.enum(['move', 'copy']),
+})
 export const transferSummary = z.object({
   id,
   contentType: z.string(),
   familyId: id,
   tenantId: id.optional(),
+  destinationTenantId: id.nullable().optional(),
+  manifest: z.array(transferManifestEntry).optional(),
   requestedBy: id,
   recipient: transferOwner,
   sourceOwner: transferOwner,
@@ -30,7 +38,14 @@ export const transferOperationContracts = () => ({
     access: 'auth',
     kind: 'mutation',
     method: 'post',
-    input: z.object({ id, contentType: z.string(), documentId: id, recipient: transferOwner }),
+    input: z.object({
+      id,
+      contentType: z.string(),
+      documentId: id,
+      recipient: transferOwner,
+      // Omission preserves the existing same-space ownership workflow.
+      destinationTenantId: id.nullable().optional(),
+    }),
     output: transferSummary,
   }),
   'manager.transfers.list': defineOperationContract({

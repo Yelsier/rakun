@@ -11,6 +11,7 @@ import { parseId } from '../orm/utils/parseId'
 import { transformStringToObjectIds } from '../orm/utils/transformStringToObjectIds'
 import { transformObjectIdsToStrings as decode } from '../orm/utils/transformObjectIdsToStrings'
 import { invalidateTransfers } from './persistence'
+import { currentPackage, isMove } from './package'
 
 export const encode = (value: Document): Document => transformStringToObjectIds(value)
 
@@ -29,6 +30,8 @@ export const summary = (raw: Document) => {
     contentType: p.contentType,
     familyId: String(p.familyId),
     tenantId: p.tenantId ? String(p.tenantId) : undefined,
+    destinationTenantId: p.destinationTenantId,
+    manifest: p.manifest,
     requestedBy: String(p.requestedBy),
     recipient: p.recipient,
     sourceOwner: p.sourceOwner,
@@ -93,6 +96,15 @@ export const versionOf = async (
 }
 export const currentProposal = async (db: Db, p: Document, context?: MongoOperationContext) => {
   if (p.status !== 'pending') return { p, documents: [] as Document[] }
+  if (isMove(p)) {
+    const pack = await currentPackage(db, p, context)
+    if (pack) return { p, documents: pack.entries.map((entry) => entry.document), pack }
+    await invalidateTransfers(db, { _id: p._id }, context)
+    return {
+      p: { ...p, status: 'invalidated', resolvedAt: new Date() },
+      documents: [] as Document[],
+    }
+  }
   const ct = typeFor(p.contentType)
   let documents: Document[] = []
   let version: string | undefined

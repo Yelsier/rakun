@@ -156,7 +156,9 @@ are described in [tenants.md](tenants.md). The React manager includes space sele
 organization administration, invitations and creation destinations. Tenant route mappings reuse published listing pages and propagate a separate public
 context through queries and derived URLs. Accepted within-space ownership changes use `manager.transfers.*` and a separate
 per-type `transfer` grant. Acceptance requires MongoDB transactions independently
-of durable events. Moves between spaces remain pending.
+of durable events. The same operations also move complete dependency packages between
+Personal and tenant spaces, copying files privately and creating destination
+drafts with new identities. Read the tenant manual for limits and recovery.
 
 ## ORM transactions
 

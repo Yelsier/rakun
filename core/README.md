@@ -1532,5 +1532,7 @@ variant behavior, upgrade checks and raw-import handling. Enable the optional te
 context. The manager includes space administration, public route mappings and explicit
 within-space ownership requests/acceptance through `manager.transfers.*`. Acceptance
 requires a MongoDB replica set or compatible cluster, even with durable events
-disabled. Moves between spaces and final integration remain pending; keep the capability out of production
+disabled. Moves between spaces include dependency manifests, private file copies and
+new destination drafts; see the tenant manual for limits and recovery. Final
+integration remains pending; keep the capability out of production
 until the complete tenant plan has been verified.

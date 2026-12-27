@@ -40,6 +40,8 @@ export const prepareBackupOwnership = async (db: Db, plan: Map<string, Document[
       ])
     )
     for (const document of documents) {
+      if (await db.collection('RakunMovedContent').findOne({ _id: `${name}:${String(document._id)}` } as never))
+        throwAppError('CONFLICT', { key: 'TRANSFER_SOURCE_MOVED' })
       const live = current.get(String(document._id))
       if (live) {
         document.owner = live.owner

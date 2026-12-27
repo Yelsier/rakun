@@ -111,6 +111,10 @@ export async function createIndexes(db: Db): Promise<void> {
     db.collection('ContentTransfer').createIndex({ tenantId: 1, requestedBy: 1, _id: -1 }),
     db.collection('ContentTransfer').createIndex({ tenantId: 1, 'recipient.type': 1, 'recipient.id': 1, _id: -1 }),
     db.collection('ContentTransfer').createIndex({ contentType: 1, familyId: 1, status: 1 }),
+    db.collection('ContentTransfer').createIndex({ destinationTenantId: 1, 'recipient.type': 1, 'recipient.id': 1, _id: -1 }),
+    db.collection('ContentTransfer').createIndex({ 'manifest.contentType': 1, 'manifest.sourceId': 1, status: 1 }),
+    db.collection('ContentTransfer').createIndex({ _moveEffectsPending: 1 }, { partialFilterExpression: { _moveEffectsPending: true } }),
+    db.collection('RakunTransferPreparation').createIndex({ state: 1 }),
     db.collection(Backup.name).createIndex({ createdAt: -1 }),
     db
       .collection(BackupDocument.name)

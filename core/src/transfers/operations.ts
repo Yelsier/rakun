@@ -25,7 +25,7 @@ import { getRakunBootstrapOptions } from '../bootstrapState'
 import { connectDatabase } from '../orm/database'
 import { getLocaleVariantGroupId } from '../lib/localeVariants'
 import { OwnerSchema } from '../lib/ownership'
-import { throwAppError } from '../lib/errors'
+import { getAppErrorShape, throwAppError } from '../lib/errors'
 import { parseId } from '../orm/utils/parseId'
 import { transformObjectIdsToStrings as decode } from '../orm/utils/transformObjectIdsToStrings'
 import { getSpaceContext, spaceFilter, withoutSpace } from '../tenants/context'
@@ -36,13 +36,25 @@ import {
   transferAudit,
   invalidateTransfers,
   flushTransferAudits,
+  TRANSFER_FENCES,
 } from './persistence'
+import { buildPackage, destinationSpace, digest, isMove, packageTypes } from './package'
+import { cleanupPreparations, prepareFiles, verifyFiles, remapMedia } from './files'
+import {
+  authorizeSourcePackage,
+  commitMove,
+  destinationDocument,
+  destinationId,
+  flushMoveEffects,
+} from './move'
 
 const connection = async () => {
   const config = getRakunBootstrapOptions()?.mongo
   if (!config) throw new Error('MongoDB is unavailable')
   const connection = await connectDatabase(config)
   await flushTransferAudits(connection.db)
+  await cleanupPreparations(connection.db)
+  await flushMoveEffects(connection.db)
   return connection
 }
 const supportsTransactions = async (db: Db) => {
@@ -50,6 +62,10 @@ const supportsTransactions = async (db: Db) => {
   return Boolean(hello.setName || hello.msg === 'isdbgrid')
 }
 const scopeId = () => getSpaceContext()?.tenantId
+const atSource = (p: Document, tenantId?: string) =>
+  String(p.tenantId ?? '') === String(tenantId ?? '')
+const atDestination = (p: Document, tenantId?: string) =>
+  String(destinationSpace(p) ?? '') === String(tenantId ?? '')
 
 export const transferOperationImplementations = (): RakunOperationImplementationMap<
   ReturnType<typeof transferOperationContracts>
@@ -82,6 +98,10 @@ export const transferOperationImplementations = (): RakunOperationImplementation
       withoutSpace(async () => {
         const { db } = await connection()
         const tenantId = ctx.tenantId
+        const destinationTenantId =
+          input.destinationTenantId === undefined
+            ? tenantId
+            : (input.destinationTenantId ?? undefined)
         const ct = typeFor(input.contentType)
         const sender = await actor(db, ctx.getUser()._id, tenantId)
         requireTransfer(sender, ct)
@@ -92,6 +112,7 @@ export const transferOperationImplementations = (): RakunOperationImplementation
             String(existing.tenantId ?? '') !== String(tenantId ?? '') ||
             existing.contentType !== ct.name ||
             !existing.documentIds.map(String).includes(input.documentId) ||
+            String(destinationSpace(existing) ?? '') !== String(destinationTenantId ?? '') ||
             !sameOwner(decode(existing.recipient), input.recipient)
           )
             throwAppError('CONFLICT', { key: 'TRANSFER_ID_REUSED' })
@@ -105,17 +126,30 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         const documents = await family(db, ct, familyId, tenantId)
         if (documents.some((d) => !canEdit(sender, ct, d, tenantId))) throwAppError('FORBIDDEN')
         const target = OwnerSchema.parse(input.recipient)
-        if (sameOwner(decode(root.owner), target))
+        const moving = String(tenantId ?? '') !== String(destinationTenantId ?? '')
+        if (!moving && sameOwner(decode(root.owner), target))
           throwAppError('CONFLICT', { key: 'TRANSFER_OWNER_UNCHANGED' })
         if (target.type === 'tenant') {
-          if (!tenantId || target.id !== tenantId) throwAppError('FORBIDDEN')
-        } else await actor(db, target.id, tenantId, undefined, Boolean(tenantId))
+          if (!destinationTenantId || target.id !== destinationTenantId) throwAppError('FORBIDDEN')
+          if (
+            !(await db
+              .collection('Tenant')
+              .findOne({ _id: parseId(target.id), deleting: { $ne: true } }))
+          )
+            throwAppError('FORBIDDEN')
+        } else {
+          if (moving && destinationTenantId) throwAppError('FORBIDDEN')
+          await actor(db, target.id, destinationTenantId, undefined, Boolean(destinationTenantId))
+        }
         const proposal: Document = encode({
           _id: input.id,
           _type: TRANSFERS,
           contentType: ct.name,
           familyId,
           tenantId: tenantId ?? null,
+          ...(input.destinationTenantId !== undefined
+            ? { destinationTenantId: destinationTenantId ?? null }
+            : {}),
           requestedBy: sender._id,
           sourceOwner: decode(root.owner),
           recipient: target,
@@ -126,23 +160,49 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         })
         // The fingerprint is verified again at preview/acceptance even when a write
         // overlaps proposal insertion on standalone MongoDB.
-        const saved = await db
-          .collection(TRANSFERS)
-          .findOneAndUpdate(
-            { _id: proposal._id },
-            { $setOnInsert: proposal },
-            { upsert: true, returnDocument: 'after' }
-          )
-        if (JSON.stringify(stable(decode(saved))) !== JSON.stringify(stable(decode(proposal)))) {
-          if (
-            String(saved!.requestedBy) !== sender._id ||
-            saved!.version !== proposal.version ||
-            !sameOwner(saved!.recipient, proposal.recipient)
-          )
-            throwAppError('CONFLICT', { key: 'TRANSFER_ID_REUSED' })
+        const save = async () => {
+          const saved = await db
+            .collection(TRANSFERS)
+            .findOneAndUpdate(
+              { _id: proposal._id },
+              { $setOnInsert: proposal },
+              { upsert: true, returnDocument: 'after' }
+            )
+          if (JSON.stringify(stable(decode(saved))) !== JSON.stringify(stable(decode(proposal)))) {
+            if (
+              String(saved!.requestedBy) !== sender._id ||
+              saved!.version !== proposal.version ||
+              !sameOwner(saved!.recipient, proposal.recipient)
+            )
+              throwAppError('CONFLICT', { key: 'TRANSFER_ID_REUSED' })
+          }
+          await transferAudit(db, 'requested', saved!, sender._id)
+          return saved!
         }
-        await transferAudit(db, 'requested', saved!, sender._id)
-        return summary(saved!)
+        if (moving) {
+          const pack = await buildPackage(db, proposal)
+          await authorizeSourcePackage(db, proposal, pack)
+          proposal.packageVersion = pack.version
+          proposal.manifest = encode(
+            pack.entries.map((entry) => ({
+              contentType: entry.contentType,
+              sourceId: String(entry.document._id),
+              destinationId: destinationId(proposal, entry.contentType, entry.document._id),
+              action: entry.action,
+            }))
+          )
+          const saved = await prepareFiles(db, proposal, pack, async (files) => {
+            proposal.files = files
+            proposal.version = digest({
+              packageVersion: pack.version,
+              manifest: proposal.manifest,
+              files: files.map(({ url: _, destinationUrl: __, ...file }) => file),
+            })
+            return save()
+          })
+          return summary(saved)
+        }
+        return summary(await save())
       }),
   },
   'manager.transfers.list': {
@@ -153,12 +213,29 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         const userId = ctx.getUser()._id
         // Query a bounded page first; never return another account's outbox.
         const filter = encode({
-          ...spaceFilter(tenantId),
           ...(input.before ? { _id: { $lt: input.before } } : {}),
           $or: [
-            { requestedBy: userId },
-            { 'recipient.type': 'user', 'recipient.id': userId },
-            ...(tenantId ? [{ 'recipient.type': 'tenant', 'recipient.id': tenantId }] : []),
+            { ...spaceFilter(tenantId), requestedBy: userId },
+            {
+              $and: [
+                {
+                  $or: [
+                    {
+                      destinationTenantId: tenantId ?? null,
+                      // Exists distinguishes Personal moves from legacy same-space proposals.
+                      $and: [{ destinationTenantId: { $exists: true } }],
+                    },
+                    { ...spaceFilter(tenantId), destinationTenantId: { $exists: false } },
+                  ],
+                },
+                {
+                  $or: [
+                    { 'recipient.type': 'user', 'recipient.id': userId },
+                    ...(tenantId ? [{ 'recipient.type': 'tenant', 'recipient.id': tenantId }] : []),
+                  ],
+                },
+              ],
+            },
           ],
         })
         const records = await db
@@ -170,7 +247,11 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         const page = records.slice(0, input.limit)
         const items = []
         for (const p of page) {
-          if (String(p.requestedBy) !== userId && !(await mayReceive(db, p, userId))) continue
+          if (
+            !(atSource(p, tenantId) && String(p.requestedBy) === userId) &&
+            !(atDestination(p, tenantId) && (await mayReceive(db, p, userId)))
+          )
+            continue
           items.push(summary((await currentProposal(db, p)).p))
         }
         return {
@@ -187,18 +268,28 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         const { db } = await connection()
         // authorizedProposal uses the captured manager space even though raw
         // proposal access intentionally bypasses ordinary content ownership.
-        const raw = await db
-          .collection(TRANSFERS)
-          .findOne({ _id: parseId(input.id), ...encode(spaceFilter(tenantId)) })
+        const raw = await db.collection(TRANSFERS).findOne({ _id: parseId(input.id) })
         if (!raw) throwAppError('NOT_FOUND', { resource: TRANSFERS, id: input.id })
         const id = ctx.getUser()._id
-        const incoming = await mayReceive(db, raw, id)
-        if (String(raw.requestedBy) !== id && !incoming) throwAppError('FORBIDDEN')
+        const incoming = atDestination(raw, tenantId) && (await mayReceive(db, raw, id))
+        if (!(atSource(raw, tenantId) && String(raw.requestedBy) === id) && !incoming)
+          throwAppError('FORBIDDEN')
+        if (isMove(raw) && raw.status === 'pending') {
+          try {
+            await verifyFiles(raw)
+          } catch (error) {
+            if (getAppErrorShape(error)?.key !== 'CONFLICT') throw error
+            await invalidateTransfers(db, { _id: raw._id })
+            raw.status = 'invalidated'
+          }
+        }
         const current = await currentProposal(db, raw)
         if (String(raw.requestedBy) === id && !incoming) {
-          const sender = await actor(db, id, tenantId)
+          if (current.pack) await authorizeSourcePackage(db, raw, current.pack)
+          const sender = await actor(db, id, raw.tenantId?.toString())
           requireTransfer(sender, typeFor(raw.contentType))
           if (
+            !isMove(raw) &&
             current.documents.some((d) => !canEdit(sender, typeFor(raw.contentType), d, tenantId))
           )
             throwAppError('FORBIDDEN')
@@ -208,20 +299,36 @@ export const transferOperationImplementations = (): RakunOperationImplementation
           proposal: summary(current.p),
           documents: pending
             ? await Promise.all(
-                current.documents.map(async (d) => {
-                  const document = decode(d) as unknown as Record<string, unknown>
+                current.documents.map(async (d, index) => {
+                  const document = current.pack
+                    ? await destinationDocument(db, raw, current.pack, current.pack.entries[index]!, undefined, undefined, undefined, true)
+                    : (decode(d) as unknown as Record<string, unknown>)
                   // Referenced posters/files are not part of this proposal. Resolve only
                   // the media record's own objects, never follow guessed dependencies.
-                  const preview =
-                    raw.contentType === 'Media'
+                  let preview =
+                    document._type === 'Media'
                       ? await resolveMediaRecordUrls({ ...document, posterMediaId: undefined })
                       : document
-                  return sanitizeManagerOutput(preview, typeFor(raw.contentType))
+                  if (document._type === 'Media' && current.pack) {
+                    const staged = await resolveMediaRecordUrls({
+                      ...remapMedia(decode(d), raw.files, true), posterMediaId: undefined,
+                    })
+                    preview = { ...document, url: staged.url, previewUrl: staged.previewUrl,
+                      ...Object.fromEntries(['sizes', 'sources'].flatMap((key) =>
+                        Array.isArray(document[key]) ? [[key, document[key].map((item: Document, i: number) => ({
+                          ...item, url: (staged[key] as Document[] | undefined)?.[i]?.url,
+                        }))]] : [])),
+                    }
+                  }
+                  return sanitizeManagerOutput(
+                    preview,
+                    typeFor(String(document._type ?? raw.contentType))
+                  )
                 })
               )
             : [],
           canAccept: pending && incoming && (await supportsTransactions(db)),
-          canCancel: pending && String(raw.requestedBy) === id,
+          canCancel: pending && atSource(raw, tenantId) && String(raw.requestedBy) === id,
           canDecline: pending && incoming,
         }
       })
@@ -234,6 +341,28 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         const { db, client } = await connection()
         if (!(await supportsTransactions(db)))
           throwAppError('FEATURE_UNSUPPORTED', { feature: 'ownership-transfer-transactions' })
+        const proposed = await db.collection(TRANSFERS).findOne({ _id: parseId(input.id) })
+        if (!proposed || !atDestination(proposed, tenantId)) throwAppError('FORBIDDEN')
+        await receiver(db, proposed, ctx.getUser()._id)
+        if (isMove(proposed) && proposed.status === 'pending') {
+          try {
+            await verifyFiles(proposed)
+          } catch (error) {
+            if (getAppErrorShape(error)?.key === 'CONFLICT')
+              await invalidateTransfers(db, { _id: proposed._id })
+            throw error
+          }
+          // Initialize every reference-writer fence before taking the snapshot.
+          // Locking them all prevents phantom inbound references during commit.
+          for (const ct of packageTypes())
+            await db
+              .collection(TRANSFER_FENCES)
+              .updateOne(
+                { _id: ct.name as never },
+                { $setOnInsert: { activeWrites: [], revision: 0 } },
+                { upsert: true }
+              )
+        }
         const session = client.startSession()
         let result: Document
         try {
@@ -242,28 +371,42 @@ export const transferOperationImplementations = (): RakunOperationImplementation
               const context = { session }
               let p: Document | null = await db
                 .collection(TRANSFERS)
-                .findOne({ _id: parseId(input.id), ...encode(spaceFilter(tenantId)) }, context)
+                .findOne({ _id: parseId(input.id) }, context)
               if (!p) throwAppError('NOT_FOUND', { resource: TRANSFERS, id: input.id })
-              await receiver(db, p, ctx.getUser()._id, context)
+              if (!atDestination(p, tenantId)) throwAppError('FORBIDDEN')
+              const receiving = await receiver(db, p, ctx.getUser()._id, context)
               if (p.version !== input.version)
                 throwAppError('CONFLICT', { key: 'TRANSFER_VERSION_CHANGED' })
               if (p.status === 'accepted') return p
               if (p.status !== 'pending') throwAppError('CONFLICT', { key: 'TRANSFER_NOT_PENDING' })
-              await lockOwnershipWrites(db, p.contentType, context)
+              if (isMove(p)) {
+                for (const ct of packageTypes().sort((a, b) => a.name.localeCompare(b.name)))
+                  await lockOwnershipWrites(db, ct.name, context)
+              } else await lockOwnershipWrites(db, p.contentType, context)
               const current = await currentProposal(db, p, context)
               p = current.p
               // Commit invalidation before reporting the conflict to the client.
               if (p.status !== 'pending') return p
               const ct = typeFor(p.contentType)
-              const sender = await actor(db, String(p.requestedBy), tenantId, context)
+              const sender = await actor(db, String(p.requestedBy), p.tenantId?.toString(), context)
               requireTransfer(sender, ct)
-              if (current.documents.some((d) => !canEdit(sender, ct, d, tenantId)))
+              if (!isMove(p) && current.documents.some((d) => !canEdit(sender, ct, d, tenantId)))
                 throwAppError('FORBIDDEN')
-              for (const document of current.documents) {
-                await db
-                  .collection(ct.name)
-                  .updateOne({ _id: document._id }, { $set: { owner: p.recipient } }, context)
-              }
+              if (current.pack) {
+                await commitMove(
+                  db,
+                  p,
+                  current.pack,
+                  ctx.getUser()._id,
+                  receiving.role._id,
+                  context
+                )
+              } else
+                for (const document of current.documents) {
+                  await db
+                    .collection(ct.name)
+                    .updateOne({ _id: document._id }, { $set: { owner: p.recipient } }, context)
+                }
               const resolvedAt = new Date()
               await db.collection(TRANSFERS).updateOne(
                 { _id: p._id, status: 'pending' },
@@ -296,6 +439,7 @@ export const transferOperationImplementations = (): RakunOperationImplementation
         if (result!.status === 'invalidated')
           throwAppError('CONFLICT', { key: 'TRANSFER_VERSION_CHANGED' })
         await flushTransferAudits(db)
+        await flushMoveEffects(db)
         // Realtime delivery is advisory. Retried acceptances republish these
         // identities; publication/routes/history need no reaction to an owner change.
         try {
@@ -328,13 +472,15 @@ const resolveOutcome = async (
   const tenantId = scopeId()
   return withoutSpace(async () => {
     const { db } = await connection()
-    const p = await db
-      .collection(TRANSFERS)
-      .findOne({ _id: parseId(id), ...encode(spaceFilter(tenantId)) })
+    const p = await db.collection(TRANSFERS).findOne({ _id: parseId(id) })
     if (!p) throwAppError('NOT_FOUND', { resource: TRANSFERS, id })
     if (status === 'cancelled') {
-      if (String(p.requestedBy) !== ctx.getUser()._id) throwAppError('FORBIDDEN')
-    } else await receiver(db, p, ctx.getUser()._id)
+      if (!atSource(p, tenantId) || String(p.requestedBy) !== ctx.getUser()._id)
+        throwAppError('FORBIDDEN')
+    } else {
+      if (!atDestination(p, tenantId)) throwAppError('FORBIDDEN')
+      await receiver(db, p, ctx.getUser()._id)
+    }
     if (p.status === status) return summary(p)
     const updated = await db
       .collection(TRANSFERS)

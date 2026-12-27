@@ -56,3 +56,9 @@ Catalog version 27 includes ownership-transfer requests, sanitized proposal
 previews, statuses, acceptance/decline/cancellation confirmations, permission
 labels and the standalone transaction limitation. English and the complete Spanish
 pack include all messages; no additional locale configuration is required.
+
+
+Catalog version 28 adds transfer destinations, complete move/copy manifests and
+confirmations explaining destination drafts, source retention, private file
+copies and source publication-schedule cancellation. English and the complete
+Spanish pack provide all messages.

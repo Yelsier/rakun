@@ -15,6 +15,7 @@ import { tenantsEnabled } from '../tenants/context'
 import { effectiveTenantRolePermissions } from '../tenants/permissions'
 import { TENANT_ACCESS_ANY } from '../tenants/types'
 import { typeFor } from './proposal'
+import { destinationSpace } from './package'
 
 const lockRecord = async (
   db: Db,
@@ -115,16 +116,15 @@ export const receiver = async (
   context?: MongoOperationContext
 ) => {
   if (p.recipient.type === 'user' && String(p.recipient.id) !== userId) throwAppError('FORBIDDEN')
-  const ct = typeFor(p.contentType)
-  const user = await actor(
-    db,
-    userId,
-    p.tenantId ? String(p.tenantId) : undefined,
-    context,
-    Boolean(p.tenantId)
-  )
-  requireTransfer(user, ct)
-  if (!permission(user, getContentPermission(ct, 'own'))) throwAppError('FORBIDDEN')
+  const names: string[] = p.manifest
+    ? [...new Set<string>(p.manifest.map((entry: Document) => entry.contentType))]
+    : [p.contentType]
+  const user = await actor(db, userId, destinationSpace(p), context, Boolean(destinationSpace(p)))
+  for (const name of names) {
+    const ct = typeFor(name)
+    requireTransfer(user, ct)
+    if (!permission(user, getContentPermission(ct, 'own'))) throwAppError('FORBIDDEN')
+  }
   return user
 }
 export const mayReceive = async (db: Db, p: Document, id: string) => {

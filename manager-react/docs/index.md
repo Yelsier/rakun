@@ -78,7 +78,7 @@ The manager switches to the selected space after creation and opens the result.
 Personal content starts owned by the actor; tenant content by the organization;
 the actor remains `createdBy`. Lists, editors and media details distinguish owner
 from author. Ownership requests and explicit acceptance within a space are available in
-`/transfers`; moves between spaces remain unavailable.
+`/transfers`, including accepted moves between Personal and organization spaces.
 
 Use `useSession().hasPermissions(...)`, `hasAnyPermission(...)` and `owns(document)`
 for actions. `tenantId` identifies the active space. The effective role used by
@@ -834,3 +834,32 @@ set or compatible cluster enables atomic acceptance independently of durable
 events and tenant activation. Never implement transfer by including `owner` in a
 generic save. Publication, authorship, history, schedules and editorial requirements
 are preserved. Read core's tenant manual for contracts and fence recovery.
+
+
+### Moving a package between spaces
+
+The transfer form's Destination selector keeps same-space owner changes as the
+default and also offers Personal or an organization ID. Organization moves always
+name that organization as recipient; Personal moves name an existing user ID.
+Knowing a destination ID grants no access to its records or manager space.
+The sender submits from the source; an authorized receiver opens the incoming
+proposal in its destination space. The same person can switch spaces and accept
+explicitly when authorized at both ends.
+
+Details show the complete `manifest` with move/copy actions and stable source and
+destination IDs, followed by sanitized destination values for every included
+variant, related record and prepared private file. The confirmation explains that
+moves create drafts, retire source content and cancel its old schedules. Source
+history/comments are retained separately; new destination editorial approvals
+are required. Shared source dependencies remain available. Unresolved inbound
+references, missing grants or package/file limits reject the request completely.
+
+Custom managers add `destinationTenantId: string | null` to
+`manager.transfers.request`; omission preserves same-space behavior. Use the same
+list/get/accept/cancel/decline operations with the corresponding source or
+destination space binding. The summary adds `destinationTenantId` and `manifest`
+entries (`contentType`, `sourceId`, `destinationId`, `action`). Acceptance still
+requires the exact reviewed `version` and transaction capability. Refresh/retry
+capabilities to drain interrupted file cleanup and post-commit delivery; read
+core's tenant manual for storage guarantees, limits and administrative recovery.
+Catalog version 28 adds the destination, package and move confirmation messages.

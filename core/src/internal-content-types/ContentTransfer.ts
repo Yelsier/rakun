@@ -11,6 +11,8 @@ import {
   type WithFieldState,
 } from '../lib/fields'
 import { OwnerSchema, type Owner } from '../lib/ownership'
+import { z } from 'zod'
+import { transferManifestEntry } from '../transfers/contracts'
 
 const partyMeta = {
   type: 'Relation',
@@ -28,8 +30,25 @@ const partyField = <State extends FieldState>(
   })
 }
 
-// Snapshots are deliberately not stored here. The proposal authorizes only the
-// exact current family fingerprint, never access to historical source records.
+const manifestMeta = { type: 'List', ui: 'List', capabilities: { valueKind: 'array' } } as const
+type Manifest = z.infer<typeof transferManifestEntry>[]
+const manifestField = <State extends FieldState>(
+  state: State
+): FieldWithModifiers<FieldLike<Manifest, Manifest, Manifest, typeof manifestMeta, State>> => {
+  const field = createField({
+    meta: manifestMeta,
+    state,
+    schemas: sameSchemas(() => z.array(transferManifestEntry)),
+  })
+  return withFieldModifiers({
+    field,
+    rebuild: <NextState extends FieldState>(nextState: NextState) =>
+      manifestField(nextState) as WithFieldState<typeof field, NextState>,
+  })
+}
+
+// Proposals contain identities/fingerprints, never source history. File journals
+// and moved-source archives are separate private operational collections.
 export const ContentTransfer = new ContentType({
   name: 'ContentTransfer',
   ownership: false,
@@ -37,6 +56,9 @@ export const ContentTransfer = new ContentType({
   fields: {
     contentType: Fields.string().required(),
     familyId: Fields.string().type('Id').required(),
+    destinationTenantId: Fields.string().type('Id').optional(),
+    manifest: manifestField(defaultFieldState).optional(),
+    packageVersion: Fields.string().optional(),
     sourceOwner: partyField(defaultFieldState),
     recipient: partyField(defaultFieldState),
     documentIds: Fields.array(Fields.string().type('Id')).required(),

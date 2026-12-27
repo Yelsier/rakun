@@ -50,7 +50,11 @@ export const transferAudit = async (
         type: `ownership.transfer.${type}`,
         category: 'content',
         severity: 'info',
-        outcome: 'success',
+        outcome: type.endsWith('.failed')
+          ? 'failure'
+          : type.endsWith('.attempted')
+            ? 'pending'
+            : 'success',
         occurredAt: new Date(),
         tags: [],
         ...(actorId ? { actor: { type: 'manager-user', id: actorId } } : {}),
@@ -59,6 +63,15 @@ export const transferAudit = async (
           contentType: proposal.contentType,
           familyId: String(proposal.familyId),
           ...(proposal.tenantId ? { tenantId: String(proposal.tenantId) } : {}),
+          ...(proposal.destinationTenantId !== undefined
+            ? {
+                destinationTenantId: proposal.destinationTenantId
+                  ? String(proposal.destinationTenantId)
+                  : null,
+                documentCount: proposal.manifest?.length ?? 0,
+                fileCount: proposal.files?.length ?? 0,
+              }
+            : {}),
         },
       },
     },
@@ -96,7 +109,17 @@ export const withOwnershipWrite = async <T>(
   context: MongoOperationContext | undefined,
   run: () => Promise<T>
 ): Promise<T> => {
-  if (!supportsOwnership(ct)) return run()
+  if (
+    !supportsOwnership(ct) &&
+    ![
+      'ContentTemplate',
+      'TemplateContent',
+      'RouteLayoutModule',
+      'RouteLayoutModuleOverride',
+      'TenantRouteMapping',
+    ].includes(ct.name)
+  )
+    return run()
   const token = crypto.randomUUID()
   const fences = db.collection<{ _id: string; activeWrites: string[]; revision: number }>(
     TRANSFER_FENCES
@@ -186,7 +209,19 @@ export const ownershipMutation = async <T>(
       if (familyIds.length)
         await invalidateTransfers(
           db,
-          { contentType: ct.name, familyId: { $in: transformStringToObjectIds(familyIds) } },
+          {
+            $or: [
+              { contentType: ct.name, familyId: { $in: transformStringToObjectIds(familyIds) } },
+              {
+                manifest: {
+                  $elemMatch: {
+                    contentType: ct.name,
+                    sourceId: { $in: documents.map((d) => d._id) },
+                  },
+                },
+              },
+            ],
+          },
           context
         )
     }

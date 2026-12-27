@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { useManagerQuery } from '@/client/react'
 import { useSpaceMutation, SpaceQueryState } from '@/spaces/ui'
 import { useManagerSpace } from '@/spaces/context'
@@ -46,6 +47,19 @@ const ProposalDetails = ({ id }: { id: string }) => {
             {details.proposal.contentType} · {t(statusKeys[details.proposal.status])}
           </p>
           <p className="text-sm text-muted-foreground">{t('transfers.previewWarning')}</p>
+          {details.proposal.manifest && (
+            <div className="space-y-2 text-sm">
+              <p>{t('transfers.moveWarning')}</p>
+              <h3 className="font-medium">{t('transfers.package')}</h3>
+              {details.proposal.manifest.map((entry) => (
+                <p className="break-all text-xs" key={`${entry.contentType}:${entry.sourceId}`}>
+                  {t(entry.action === 'move' ? 'transfers.move' : 'transfers.copy')} ·{' '}
+                  {entry.contentType}: {entry.sourceId}{' '}
+                  <ArrowRight className="inline size-3" aria-hidden /> {entry.destinationId}
+                </p>
+              ))}
+            </div>
+          )}
           <p className="break-all text-xs text-muted-foreground">
             {t('transfers.version')}: {details.proposal.version}
           </p>
@@ -73,7 +87,11 @@ const ProposalDetails = ({ id }: { id: string }) => {
                 onClick={() =>
                   void confirm({
                     title: t('transfers.accept'),
-                    description: t('transfers.acceptWarning'),
+                    description: t(
+                      details.proposal.manifest
+                        ? 'transfers.acceptMoveWarning'
+                        : 'transfers.acceptWarning'
+                    ),
                     confirmLabel: t('transfers.accept'),
                     onConfirm: async () => {
                       await accept.mutateAsync({ id, version: details.proposal.version })
@@ -145,6 +163,8 @@ const RequestForm = ({
   const [documentId, setDocument] = useState(initialDocument ?? '')
   const [recipientId, setRecipient] = useState('')
   const [recipientType, setRecipientType] = useState<'user' | 'tenant'>('user')
+  const [destination, setDestination] = useState<'same' | 'personal' | 'tenant'>('same')
+  const [destinationTenant, setDestinationTenant] = useState('')
   // Retain the identity across network failures; a successful request gets a new identity.
   const [identity, setIdentity] = useState(newId)
   const available = types
@@ -160,9 +180,24 @@ const RequestForm = ({
             id: identity,
             contentType,
             documentId: documentId.trim(),
+            ...(destination === 'same'
+              ? {}
+              : {
+                  destinationTenantId: destination === 'tenant' ? destinationTenant.trim() : null,
+                }),
             recipient: {
-              type: recipientType,
-              id: recipientType === 'tenant' ? space!.tenantId! : recipientId.trim(),
+              type:
+                destination === 'same'
+                  ? recipientType
+                  : destination === 'tenant'
+                    ? 'tenant'
+                    : 'user',
+              id:
+                destination === 'tenant'
+                  ? destinationTenant.trim()
+                  : destination === 'same' && recipientType === 'tenant'
+                    ? space!.tenantId!
+                    : recipientId.trim(),
             },
           })
           .then((proposal) => {
@@ -174,7 +209,47 @@ const RequestForm = ({
     >
       <h2 className="manager-section-title">{t('transfers.request')}</h2>
       <p className="text-sm text-muted-foreground">{t('transfers.requestWarning')}</p>
+      {destination !== 'same' && (
+        <p className="text-sm text-muted-foreground">{t('transfers.moveWarning')}</p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="transfer-destination">{t('transfers.destination')}</Label>
+          <select
+            id="transfer-destination"
+            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            value={destination}
+            onChange={(e) => {
+              setDestination(e.target.value as typeof destination)
+              setDestinationTenant('')
+              setRecipient('')
+              resetIdentity()
+            }}
+          >
+            <option value="same">{t('transfers.sameSpace')}</option>
+            <option value="personal">{t('transfers.personalDestination')}</option>
+            {space?.data.enabled && (
+              <option value="tenant">{t('transfers.tenantDestination')}</option>
+            )}
+          </select>
+        </div>
+        {destination === 'tenant' && (
+          <div className="space-y-2">
+            <Label htmlFor="transfer-destination-tenant">
+              {t('transfers.destinationTenantId')}
+            </Label>
+            <Input
+              id="transfer-destination-tenant"
+              value={destinationTenant}
+              pattern="[a-fA-F0-9]{24}"
+              required
+              onChange={(e) => {
+                setDestinationTenant(e.target.value)
+                resetIdentity()
+              }}
+            />
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="transfer-type">{t('transfers.contentType')}</Label>
           <select
@@ -209,22 +284,24 @@ const RequestForm = ({
             }}
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="transfer-recipient-type">{t('transfers.recipient')}</Label>
-          <select
-            id="transfer-recipient-type"
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            value={recipientType}
-            onChange={(e) => {
-              setRecipientType(e.target.value as 'user' | 'tenant')
-              resetIdentity()
-            }}
-          >
-            <option value="user">{t('transfers.user')}</option>
-            {space?.tenantId && <option value="tenant">{t('transfers.currentTenant')}</option>}
-          </select>
-        </div>
-        {recipientType === 'user' && (
+        {destination === 'same' && (
+          <div className="space-y-2">
+            <Label htmlFor="transfer-recipient-type">{t('transfers.recipient')}</Label>
+            <select
+              id="transfer-recipient-type"
+              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              value={recipientType}
+              onChange={(e) => {
+                setRecipientType(e.target.value as 'user' | 'tenant')
+                resetIdentity()
+              }}
+            >
+              <option value="user">{t('transfers.user')}</option>
+              {space?.tenantId && <option value="tenant">{t('transfers.currentTenant')}</option>}
+            </select>
+          </div>
+        )}
+        {(destination === 'personal' || (destination === 'same' && recipientType === 'user')) && (
           <div className="space-y-2">
             <Label htmlFor="transfer-recipient">{t('transfers.recipientId')}</Label>
             <Input

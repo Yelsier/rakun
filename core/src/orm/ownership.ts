@@ -44,6 +44,10 @@ export const prepareOwnership = async (
     const { owner: _, ...record } = data
     return prepareSpace(db, contentType, record, context, intent !== 'create')
   }
+  for (const id of [data._id, data._localeVariantGroupId].filter((id) => typeof id === 'string')) {
+    if (await db.collection('RakunMovedContent').findOne({ _id: `${contentType.name}:${id}` } as never, context))
+      throwAppError('CONFLICT', { key: 'TRANSFER_SOURCE_MOVED' })
+  }
   data = await prepareSpace(db, contentType, data, context, intent !== 'create')
   let owner = OwnerSchema.parse(
     data.owner ??
