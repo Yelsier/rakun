@@ -24,6 +24,7 @@ export type ManagerResolvedRoute =
   | { kind: 'api-routes' }
   | { kind: 'users' }
   | { kind: 'spaces' }
+  | { kind: 'transfers'; contentType?: string; documentId?: string }
   | { kind: 'debugging-home' }
   | { kind: 'debugging-memory-profiler' }
   | { kind: 'debugging-logs'; correlationId?: string }

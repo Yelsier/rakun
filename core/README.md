@@ -1529,6 +1529,8 @@ is still owned. Generic updates and restores cannot transfer ownership.
 See [the ownership manual](docs/ownership.md) for contracts, duplication and
 variant behavior, upgrade checks and raw-import handling. Enable the optional tenant domain with `tenants: { enabled: true }`; see the
 [tenant manual](docs/tenants.md) for memberships, ceilings and manager operation
-context. The manager includes space administration and public route mappings. Accepted
-transfers and final integration remain pending; keep the capability out of production
+context. The manager includes space administration, public route mappings and explicit
+within-space ownership requests/acceptance through `manager.transfers.*`. Acceptance
+requires a MongoDB replica set or compatible cluster, even with durable events
+disabled. Moves between spaces and final integration remain pending; keep the capability out of production
 until the complete tenant plan has been verified.

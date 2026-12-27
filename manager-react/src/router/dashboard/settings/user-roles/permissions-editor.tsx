@@ -29,6 +29,7 @@ const sectionKeys = new Map<string, ManagerMessageKey>([
 ])
 
 const actionKeys = new Map<string, ManagerMessageKey>([
+  ['transfer', 'settings.roles.actionTransfer'],
   ['own', 'settings.roles.actionOwn'],
   ['readAny', 'settings.roles.actionReadAny'],
   ['updateAny', 'settings.roles.actionUpdateAny'],

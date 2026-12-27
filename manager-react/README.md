@@ -459,3 +459,12 @@ conflicts report both plugin owners. Node replacements use Lexical's standard
 ```sh
 bun run build --workspace @rakun-kit/manager-react
 ```
+
+
+Ownership transfers within the active space are available through the sidebar's
+**Ownership transfers** screen and the editor's ownership row. Requests include
+all saved variants and require explicit acceptance. Assign the per-type
+`content.<resource>.transfer` grant alongside the applicable editing/own grants.
+Acceptance requires MongoDB transactions even when durable events are disabled;
+standalone shows the limitation and supports requests/previews. See the
+[manager manual](docs/index.md) for typed operations and current limits.

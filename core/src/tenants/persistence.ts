@@ -117,6 +117,8 @@ export const guardTenantDeletion = async (
   tenantId: string,
   context?: MongoOperationContext
 ) => {
+  if (await db.collection('ContentTransfer').findOne({ tenantId: parseId(tenantId), status: 'pending' }, context))
+    throwAppError('CONFLICT', { key: 'TENANT_HAS_PENDING_TRANSFERS' })
   for (const ct of getContentTypes().filter(
     (ct) => supportsOwnership(ct) || ['ContentTemplate', 'TemplateContent'].includes(ct.name)
   )) {
@@ -128,6 +130,8 @@ export const guardTenantDeletion = async (
 
 export const assertTenantsCanDisable = async (db: Db) => {
   if (tenantsEnabled()) return
+  if (await db.collection('ContentTransfer').findOne({ tenantId: { $ne: null }, status: 'pending' }))
+    throwAppError('CONFLICT', { key: 'TENANT_TRANSFERS_PREVENT_DISABLE' })
   for (const ct of getContentTypes().filter(
     (ct) => supportsOwnership(ct) || ['ContentTemplate', 'TemplateContent'].includes(ct.name)
   )) {

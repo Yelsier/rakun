@@ -44,6 +44,7 @@ export * from './types'
 import { TENANT_CREATE, TENANT_CEILING, TENANT_ACCESS_ANY } from './types'
 
 export const scopedInternalTypes = new Set([
+  'ContentTransfer',
   'TenantRouteMapping',
   'TenantRole',
   'TenantMembership',

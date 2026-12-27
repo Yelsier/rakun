@@ -2,7 +2,7 @@ import { beginTenantDeletion } from "../../tenants/writeGuard";
 import { assertSpaceWrite } from "../../tenants/context";
 import { guardTenantDeletion } from "../../tenants/persistence";
 import { scopedFilter } from "../../tenants/context";
-import { guardIdentityDeletion } from "../ownership";
+import { guardIdentityDeletion, beginOwnerDeletion } from "../ownership";
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 
@@ -42,10 +42,11 @@ export const deleteHandler =
       : [];
     const documents = transformObjectIdsToStrings(before) as unknown as DBOutput<T>[];
 
-    await guardIdentityDeletion(db, contentType, before, context);
+    const releaseOwners = await beginOwnerDeletion(db, contentType, before, context);
     const releaseTenants: Array<() => Promise<void>> = [];
     let tenantDeletionSucceeded = false;
     try {
+      await guardIdentityDeletion(db, contentType, before, context);
       if (contentType.name === "Tenant") {
         for (const tenant of before) {
           releaseTenants.push(await beginTenantDeletion(db, String(tenant._id), context));
@@ -94,7 +95,9 @@ export const deleteHandler =
       });
       tenantDeletionSucceeded = true;
     } finally {
-      if (tenantDeletionSucceeded || !context?.session)
+      if (tenantDeletionSucceeded || !context?.session) {
         for (const release of releaseTenants) await release();
+        await releaseOwners();
+      }
     }
   };

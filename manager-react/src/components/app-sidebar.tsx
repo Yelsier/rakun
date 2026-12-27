@@ -3,6 +3,7 @@ import { useManagerSpace } from '@/spaces/context'
 import {
   Bug,
   Building2,
+  ArrowRightLeft,
   CalendarClock,
   ExternalLink,
   HelpCircle,
@@ -240,6 +241,7 @@ export function AppSidebar({
   const pluginRegistry = useManagerPlugins()
   const { hasPermissions, hasAnyPermission } = useSession()
   const resolvedSecondaryItems = secondaryItems ?? [
+    { title: t('transfers.title'), url: getManagerPathHref('/transfers', { basePath }), icon: ArrowRightLeft },
     ...(space?.data.enabled ? [{
       title: t('spaces.title'), url: getManagerPathHref('/spaces', { basePath }), icon: Building2,
     }] : []),

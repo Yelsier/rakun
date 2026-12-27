@@ -47,7 +47,11 @@ export const prepareOwnership = async (
   data = await prepareSpace(db, contentType, data, context, intent !== 'create')
   let owner = OwnerSchema.parse(
     data.owner ??
-      (data.tenantId ? { type: 'tenant', id: String(data.tenantId) } : userOwner(actorId ?? (typeof data.createdBy === 'string' ? data.createdBy : UNKNOWN_USER_ID)))
+      (data.tenantId
+        ? { type: 'tenant', id: String(data.tenantId) }
+        : userOwner(
+            actorId ?? (typeof data.createdBy === 'string' ? data.createdBy : UNKNOWN_USER_ID)
+          ))
   )
   let createdBy = data.createdBy
   // A variant is part of the same family, even when another editor creates it.
@@ -67,12 +71,14 @@ export const prepareOwnership = async (
     if (primary) {
       const family = transformObjectIdsToStrings(primary)
       owner = OwnerSchema.parse(family.owner)
-      if (String(family.tenantId ?? '') !== String(data.tenantId ?? '')) throwAppError('FORBIDDEN', { reason: 'Variants must share their space' })
+      if (String(family.tenantId ?? '') !== String(data.tenantId ?? ''))
+        throwAppError('FORBIDDEN', { reason: 'Variants must share their space' })
       if (intent === 'create') createdBy = family.createdBy
     }
   }
   if (owner.type === 'tenant') {
-    if (!tenantsEnabled() || owner.id !== data.tenantId) throwAppError('FORBIDDEN', { reason: 'Tenant owners must match their space' })
+    if (!tenantsEnabled() || owner.id !== data.tenantId)
+      throwAppError('FORBIDDEN', { reason: 'Tenant owners must match their space' })
     return { ...data, owner, createdBy }
   }
   if (
@@ -114,5 +120,47 @@ export const guardIdentityDeletion = async (
         })
       }
     }
+  }
+}
+
+// Acceptance locks the same user record in its transaction. Claim deletion
+// before checking owned content, so an ordinary standalone delete cannot use a
+// pre-transfer ownership check after waiting for an acceptance to commit.
+export const beginOwnerDeletion = async (
+  db: Db,
+  contentType: ContentType,
+  documents: Array<{ _id: unknown }>,
+  context?: MongoOperationContext
+) => {
+  const tokens: Array<{ id: unknown; token: string }> = []
+  const release = async () => {
+    for (const { id, token } of tokens)
+      await db
+        .collection('ManagerUser')
+        .updateOne(
+          { _id: id, _ownershipDeleting: token } as never,
+          { $unset: { _ownershipDeleting: '' } },
+          context
+        )
+  }
+  if (contentType.name !== 'ManagerUser') return release
+  try {
+    for (const document of documents) {
+      assertMutableIdentity(contentType, String(document._id))
+      const token = crypto.randomUUID()
+      const claimed = await db
+        .collection('ManagerUser')
+        .updateOne(
+          { _id: document._id, _ownershipDeleting: { $exists: false } } as never,
+          { $set: { _ownershipDeleting: token } },
+          context
+        )
+      if (!claimed.matchedCount) throwAppError('CONFLICT', { key: 'OWNER_DELETION_BUSY' })
+      tokens.push({ id: document._id, token })
+    }
+    return release
+  } catch (error) {
+    if (!context?.session) await release()
+    throw error
   }
 }

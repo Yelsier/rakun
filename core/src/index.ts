@@ -617,6 +617,7 @@ export { parseCookieHeader } from "./lib/utils/parseCookieHeader";
 export {
   AUTH_IP_BLOCK_MANAGE_PERMISSION,
   getPermissionList,
+  getOwnershipTransferPermission,
   hasPermissions,
   mapPermissions,
   type Permission,

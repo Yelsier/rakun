@@ -107,6 +107,10 @@ export async function createIndexes(db: Db): Promise<void> {
     db
       .collection(MEMORY_PROFILER_SAMPLES_COLLECTION)
       .createIndex({ sessionId: 1, capturedAt: -1, _id: -1 }),
+    db.collection(EVENT_LOG_COLLECTION).createIndex({ _transferAuditPending: 1, occurredAt: 1 }, { partialFilterExpression: { _transferAuditPending: true } }),
+    db.collection('ContentTransfer').createIndex({ tenantId: 1, requestedBy: 1, _id: -1 }),
+    db.collection('ContentTransfer').createIndex({ tenantId: 1, 'recipient.type': 1, 'recipient.id': 1, _id: -1 }),
+    db.collection('ContentTransfer').createIndex({ contentType: 1, familyId: 1, status: 1 }),
     db.collection(Backup.name).createIndex({ createdAt: -1 }),
     db
       .collection(BackupDocument.name)

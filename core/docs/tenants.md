@@ -1,10 +1,10 @@
 # Optional tenants: core domain and isolation
 
-Deliveries 2–4 of the tenant plan provide the core domain, manager operation
+Deliveries 2–5 of the tenant plan provide the core domain, manager operation
 contracts, built-in React manager workflows and contextual public routes. The manager supports active
 spaces, global organization/ceiling administration, local roles/members,
 invitation acceptance and authorized creation destinations. Tenant route mappings
-reuse published pages and propagate a separate public context. Transfers and moves are unavailable. Keep this capability out of production until the complete
+reuse published pages and propagate a separate public context. Accepted ownership changes within one space are available; moves between spaces remain unavailable. Keep this capability out of production until the complete
 integration and isolation checks in the tenant plan have been completed.
 
 ## Activation and context
@@ -43,7 +43,7 @@ query context described below; trusted ORM calls outside either context retain
 application-controlled access.
 
 `tenantId?: string` is persistence metadata, separate from
-`owner: { type: 'user' | 'tenant', id: string }`. Absence means Personal.
+`owner: { type: 'user' or 'tenant', id: string }`. Absence means Personal.
 `tenantId`, `owner` and `_editorialRoleId` are reserved metadata, not content
 fields. Generic saves, dotted/bulk updates, collaboration, history and live
 backup restores cannot move a document or change its owner. Tenant creation
@@ -197,9 +197,9 @@ own explicit manager context when they act for a manager user.
 ## Standalone MongoDB and recovery
 
 Tenant administration and ordinary content work on standalone MongoDB.
-`eventSystem.enabled` retains its existing replica-set requirement. Accepted
-ownership transfers are not available in this delivery; their future transaction
-requirement is independent of tenant activation.
+`eventSystem.enabled` retains its existing replica-set requirement. Ownership acceptance requires transactions independently of tenant activation and
+`eventSystem.enabled`. Requests, tracking and limited previews work on standalone,
+which reports `acceptance: false` and rejects acceptance before changing content.
 
 Deletion and new content writes share a persisted fence on `Tenant`. An active
 creation or deleted-document restore blocks deletion; a deletion fence blocks
@@ -325,3 +325,89 @@ redirects keep their existing precedence. Configure normal path revalidation for
 Bun/Next and external frontends; durable delivery retains retries after commit.
 A separate frontend still owns its rendering and metadata. No tenant website,
 SEO settings, home page or language configuration is provisioned automatically.
+
+
+## Accepted ownership changes within a space
+
+Ownership changes work with tenants enabled or disabled. They preserve the space,
+all publication states, original authorship, history, comments, schedules, review
+revisions and `_editorialRoleId`. Moves between spaces and copying dependencies
+belong to the next delivery and are rejected by these operations.
+
+Every ownership-capable type with a permission resource generates
+`content.<resource>.transfer`, separately from `own`. Resource aliases use the
+same `permissions.resource` as its other grants; server code can call
+`getOwnershipTransferPermission(contentType)` from core. Types with
+`permissions: false` cannot be transferred through the manager. The sender needs
+this grant and current edit permission (`own` for its owner or `updateAny`) for
+every variant in the family. The recipient needs `transfer` and `own` at
+acceptance. Within organizations these grants must be in the local role and
+ceiling. A user recipient must be an active, accepted member of that organization;
+a tenant recipient must be the current organization, accepted by an authorized
+member. Global cross-tenant access does not make somebody a receiving member.
+The sender may also explicitly accept for the receiving organization when they
+meet those requirements. Authorized administrators can propose transfers from
+content owned by departed members or the technical Unknown user.
+
+Typed operations (all use the immutable active manager space):
+
+| Operation | Input and behavior |
+| --- | --- |
+| `manager.transfers.capabilities` | Returns `{ acceptance, types }`; `types` lists source-transferable type names under current authority, including hidden media/folder types. `acceptance` comes from MongoDB topology. A replica set or compatible cluster is required, even with durable events disabled. |
+| `manager.transfers.request` | `{ id, contentType, documentId, recipient: { type: 'user' or 'tenant', id } }`. `id` is a client-generated 24-character hexadecimal identity retained across retries. Proposes the complete saved family; does not change content. |
+| `manager.transfers.list` | `{ before?, limit? }`, default 30 and maximum 100. Returns `{ items, nextCursor? }` for sent/authorized incoming proposals in this space. Continue with `before: nextCursor`; authorization can produce an empty page that still has a cursor. |
+| `manager.transfers.get` | `{ id }`. Returns `{ proposal, documents, canAccept, canCancel, canDecline }`. The bounded authorization covers this proposal only, without ordinary source reads or history access. |
+| `manager.transfers.accept` | `{ id, version }` using the exact reviewed proposal token. Rechecks source and destination accounts, roles, membership, invitations, ceiling and all saved variants. Retries of the same accepted identity return that outcome. |
+| `manager.transfers.cancel` | `{ id }`, requester only. Leaves content unchanged. |
+| `manager.transfers.decline` | `{ id }`, authorized recipient only. Leaves content unchanged. |
+
+A proposal summary contains `id`, `contentType`, `familyId`, optional `tenantId`,
+`requestedBy`, `sourceOwner`, `recipient`, `documentIds`, `version`, `status`,
+`createdAt` and optional `acceptedBy`/`resolvedAt`. Statuses are `pending`,
+`accepted`, `invalidated`, `cancelled` and `declined`. Reusing an identity for a
+different package/recipient is rejected. Submit a new identity after invalidation.
+No automatic expiry, account registration or email notification is introduced.
+Recipient selection uses an existing user ID; no global user directory is exposed.
+
+The preview returns sanitized saved values and embedded modules without invoking
+hooks or populating references to additional source records. Password/secret fields
+are removed. A proposed media record can resolve its own file/variants; referenced
+posters and other records are not expanded. Provider-signed private URLs retain
+their existing expiration behavior. Pending proposals store identifiers and a
+fingerprint rather than copies of source content/history. Stale/resolved proposals
+return no content, preventing access to a later, unreviewed version.
+
+ORM edits, creates, deletes, bulk writes and history restoration invalidate affected
+pending families, including changes to locale assignments. Preview and acceptance
+also fingerprint the whole current family and assignments, detecting trusted raw
+imports. Acceptance changes all live variants and its outcome/audit record in one
+MongoDB transaction. Competing proposals are invalidated in the same commit;
+concurrent retries converge on the committed outcome. All outcomes retain safe
+persistent domain events alongside automatic API failure and mutation events.
+Audit data contains resource identifiers, never content snapshots or private causes.
+
+Ownership writers use `RakunOwnershipWriteFence` records keyed by content type.
+Acceptance requires an empty `activeWrites` set and writes that fence transactionally,
+so newly inserted variants cannot race acceptance. Ordinary edits still work on
+standalone. A crashed standalone writer may leave a token: stop all writers/workers,
+verify the process is gone and inspect the interrupted write before clearing only
+its stale token. Never expire a token while a writer might still commit. Account
+deletion similarly uses `ManagerUser._ownershipDeleting`; after quiescing writers,
+verify the account/content state before clearing an interrupted deletion flag.
+Authority records have an internal `_transferFence` counter to serialize permission
+changes/deletion with acceptance; it is bookkeeping, not a content revision.
+Trusted raw writers/imports must quiesce transfers; raw MongoDB writes bypass ORM
+fences. Realtime notifications after commit are advisory, can be retried by repeating
+acceptance, and do not affect the committed outcome. This delivery performs no
+external file copies, mail delivery or public cache invalidation.
+
+
+With an application-supplied `eventLog.adapter`, the local transactional record
+also acts as a retryable projection source. Delivery to that adapter happens after
+commit using the required deduplication key. Failures leave
+`RakunEventLog._transferAuditPending` set and do not repeat or undo ownership.
+Each subsequent `manager.transfers.*` operation retries up to 100 pending records;
+ordinary standalone invalidations also attempt delivery immediately. After an
+adapter outage, call `manager.transfers.capabilities` until pending records have
+drained, or keep the manager transfer screen open. Do not clear pending flags to
+hide a delivery failure. The default MongoDB event log needs no projection.

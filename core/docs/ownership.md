@@ -12,7 +12,11 @@ type Owner =
 
 User ownership works without tenants. `tenants: { enabled: true }` additionally
 enables tenant ownership and the core space model described in
-[tenants.md](tenants.md). Transfers remain unavailable. In Personal, global
+[tenants.md](tenants.md). Accepted ownership changes within one space use
+`manager.transfers.*` and a separate per-type `transfer` permission. Acceptance
+requires a MongoDB replica set or compatible cluster independently of durable
+events; standalone supports requests and previews. Moves between spaces remain
+unavailable. In Personal, global
 `readAny`, `updateAny` and `deleteAny` retain their existing behavior; inside an
 organization, local effective permissions and the active space limit them.
 

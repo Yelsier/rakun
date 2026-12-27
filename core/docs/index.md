@@ -154,7 +154,9 @@ Read [ownership.md](ownership.md) before upgrading, importing legacy content or
 implementing a custom manager. Optional tenant domain contracts and core isolation
 are described in [tenants.md](tenants.md). The React manager includes space selection,
 organization administration, invitations and creation destinations. Tenant route mappings reuse published listing pages and propagate a separate public
-context through queries and derived URLs. Accepted transfers remain pending.
+context through queries and derived URLs. Accepted within-space ownership changes use `manager.transfers.*` and a separate
+per-type `transfer` grant. Acceptance requires MongoDB transactions independently
+of durable events. Moves between spaces remain pending.
 
 ## ORM transactions
 

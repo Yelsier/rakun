@@ -6,6 +6,13 @@ type ManagerOperationManifest = RakunOperationManifestFromContracts<
 >;
 
 export const managerOperationManifest = {
+  "manager.transfers.capabilities": { kind: "query", method: "get", path: "/manager/transfers/capabilities" },
+  "manager.transfers.request": { kind: "mutation", method: "post", path: "/manager/transfers/request" },
+  "manager.transfers.list": { kind: "query", method: "post", path: "/manager/transfers/list" },
+  "manager.transfers.get": { kind: "query", method: "post", path: "/manager/transfers/get" },
+  "manager.transfers.accept": { kind: "mutation", method: "post", path: "/manager/transfers/accept" },
+  "manager.transfers.cancel": { kind: "mutation", method: "post", path: "/manager/transfers/cancel" },
+  "manager.transfers.decline": { kind: "mutation", method: "post", path: "/manager/transfers/decline" },
   "manager.tenant.routes.list": {
     kind: "query",
     method: "get",

@@ -1,3 +1,7 @@
+import { ownershipMutation } from '../transfers/persistence'
+import { getContentTypeByName } from '../lib/Registry'
+import { transformStringToObjectIds } from './utils/transformStringToObjectIds'
+import { scopedFilter } from '../tenants/context'
 import { assertGlobalAdministration } from '../tenants/context'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Db, MongoClient } from 'mongodb'
@@ -37,21 +41,58 @@ const operations = (
   db: Db,
   getService: () => DBService,
   context?: MongoOperationContext
-): DBTransaction => ({
-  versions: createMongoVersionAdapter(db, context),
-  events: createMongoEventRepository(db, context),
-  get: getHandler(db, context),
-  list: listhandler(db, context),
-  create: createHandler(db, getService, context),
-  update: updateHandler(db, getService, context),
-  delete: deleteHandler(db, getService, context),
-  find: findHandler(db, context),
-  clear: clearHandler(db, getService, context),
-  updateMany: updateManyHandler(db, getService, context),
-  findDependencies: findDependenciesHandler(db, context),
-  upsert: upsertHandler(db, getService, context),
-  getAll: getAllHandler(db, context),
-})
+): DBTransaction => {
+  const service: DBTransaction = {
+    versions: createMongoVersionAdapter(db, context),
+    events: createMongoEventRepository(db, context),
+    get: getHandler(db, context),
+    list: listhandler(db, context),
+    create: createHandler(db, getService, context),
+    update: updateHandler(db, getService, context),
+    delete: deleteHandler(db, getService, context),
+    find: findHandler(db, context),
+    clear: clearHandler(db, getService, context),
+    updateMany: updateManyHandler(db, getService, context),
+    findDependencies: findDependenciesHandler(db, context),
+    upsert: upsertHandler(db, getService, context),
+    getAll: getAllHandler(db, context),
+  }
+  const mutations = ['create', 'update', 'updateMany', 'delete', 'clear', 'upsert'] as const
+  for (const method of mutations) {
+    const original = service[method] as (...args: any[]) => Promise<any>
+    service[method] = ((ct: import('../lib/ContentType').default, ...args: any[]) => {
+      const filter =
+        method === 'create'
+          ? undefined
+          : transformStringToObjectIds(
+              scopedFilter(
+                ct,
+                method === 'update' ? { _id: args[0] } : method === 'clear' ? {} : args[0],
+                method === 'delete' || method === 'clear' ? 'deleteAny' : 'updateAny'
+              )
+            )
+      return ownershipMutation(
+        db,
+        ct,
+        context,
+        () => original(ct, ...args),
+        filter,
+        method === 'create' ? args[0] : args[1]
+      )
+    }) as never
+  }
+  const restore = service.versions.restore
+  service.versions.restore = async (input) => {
+    const version = await service.versions.get(input.versionId)
+    const ct = version && getContentTypeByName(version.contentType)
+    return ct && version
+      ? ownershipMutation(db, ct, context, () => restore(input), {
+          _id: transformStringToObjectIds(version.documentId),
+        })
+      : restore(input)
+  }
+  return service
+}
 
 /** Assemble a service around an already connected client. */
 export const createMongoDBService = (db: Db, client: MongoClient): DBService => {
@@ -232,8 +273,14 @@ export const createMongoDBService = (db: Db, client: MongoClient): DBService => 
     ...guard(crud, assertRoot),
     versions: guard(versions, assertRoot),
     events: guard(events, assertRoot),
-    backups: guard(createMongoBackupAdapter(db), () => { assertRoot(); assertGlobalAdministration() }),
-    migrations: guard(createMongoMigrationAdapter(db), () => { assertRoot(); assertGlobalAdministration() }),
+    backups: guard(createMongoBackupAdapter(db), () => {
+      assertRoot()
+      assertGlobalAdministration()
+    }),
+    migrations: guard(createMongoMigrationAdapter(db), () => {
+      assertRoot()
+      assertGlobalAdministration()
+    }),
     get rawDB() {
       assertRoot()
       assertGlobalAdministration()

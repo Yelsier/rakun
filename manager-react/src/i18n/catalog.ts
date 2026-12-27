@@ -5,9 +5,40 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 26
+export const MANAGER_CATALOG_VERSION = 27
 
 export const managerMessages = {
+  'settings.roles.actionTransfer': { defaultMessage: 'Transfer ownership' },
+  'transfers.openFile': { defaultMessage: 'Open proposed file' },
+  'transfers.title': { defaultMessage: 'Ownership transfers' },
+  'transfers.description': { defaultMessage: 'Request and explicitly accept a new owner within the active space.' },
+  'transfers.request': { defaultMessage: 'Request transfer' },
+  'transfers.requestWarning': { defaultMessage: 'The saved family and all its variants are proposed together. Save your changes first. Ownership stays unchanged until acceptance.' },
+  'transfers.preview': { defaultMessage: 'Proposal details' },
+  'transfers.previewWarning': { defaultMessage: 'Review every included variant. This preview gives access only to the proposed content. Changes invalidate the proposal.' },
+  'transfers.version': { defaultMessage: 'Reviewed version' },
+  'transfers.accept': { defaultMessage: 'Accept transfer' },
+  'transfers.acceptWarning': { defaultMessage: 'Accept ownership of the complete reviewed family? Publication, authorship, history and editorial requirements are preserved.' },
+  'transfers.decline': { defaultMessage: 'Decline transfer' },
+  'transfers.declineWarning': { defaultMessage: 'Decline this proposal? Its owner will remain unchanged.' },
+  'transfers.cancel': { defaultMessage: 'Cancel request' },
+  'transfers.cancelWarning': { defaultMessage: 'Cancel this pending proposal? Its owner will remain unchanged.' },
+  'transfers.contentType': { defaultMessage: 'Content type' },
+  'transfers.documentId': { defaultMessage: 'Document ID' },
+  'transfers.chooseType': { defaultMessage: 'Choose content type' },
+  'transfers.recipient': { defaultMessage: 'Recipient' },
+  'transfers.recipientId': { defaultMessage: 'Recipient user ID' },
+  'transfers.user': { defaultMessage: 'User' },
+  'transfers.currentTenant': { defaultMessage: 'Current organization' },
+  'transfers.tracking': { defaultMessage: 'Sent and incoming proposals' },
+  'transfers.transactionsRequired': { defaultMessage: 'Acceptance requires a MongoDB replica set or compatible cluster. Requests and previews are available; acceptance is disabled.' },
+  'transfers.pending': { defaultMessage: 'Pending' },
+  'transfers.accepted': { defaultMessage: 'Accepted' },
+  'transfers.invalidated': { defaultMessage: 'Invalidated: submit a new request' },
+  'transfers.cancelled': { defaultMessage: 'Cancelled' },
+  'transfers.declined': { defaultMessage: 'Declined' },
+  'transfers.firstPage': { defaultMessage: 'Most recent' },
+  'transfers.nextPage': { defaultMessage: 'Older proposals' },
   'spaces.active': { defaultMessage: 'Active space' },
   'spaces.personal': { defaultMessage: 'Personal' },
   'spaces.loadError': {

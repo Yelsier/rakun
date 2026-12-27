@@ -23,6 +23,7 @@ import type { DBService } from '../orm/dbService'
 import { getContentTypes } from '../lib/Registry'
 import {
   getContentPermission,
+  getOwnershipTransferPermission,
   getPermissionList,
   hasPermissions,
   REVIEW_POLICY_CONFIGURE_PERMISSION,
@@ -65,9 +66,9 @@ const allowedCeiling = () =>
     ...getContentTypes()
       .filter(supportsOwnership)
       .flatMap((ct) =>
-        ['own', 'readAny', 'updateAny', 'deleteAny'].map((action) =>
+        [...['own', 'readAny', 'updateAny', 'deleteAny'].map((action) =>
           getContentPermission(ct, action as 'own')
-        )
+        ), getOwnershipTransferPermission(ct)]
       )
       .filter((p): p is string => Boolean(p)),
   ])

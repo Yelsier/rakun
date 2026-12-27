@@ -5,6 +5,7 @@ import { throwAppError } from "../../lib/errors";
 import { getContentTypeByName } from "../../lib/Registry";
 
 const managerPrivateContentTypes = new Set([
+  'ContentTransfer',
   'RouteLayoutModuleOverride', 'TenantRouteMapping', 'Tenant', 'TenantRole', 'TenantMembership', 'TenantInvitation',
   'MfaChallenge',
   'PasswordResetToken',

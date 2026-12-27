@@ -5,11 +5,11 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. Deliveries 1–4
+The functional model below captures the agreed requirements. Deliveries 1–5
 are implemented: explicit ownership, migration, the optional tenant domain,
 core manager isolation, built-in manager space workflows and contextual public
-routes are available. Deliveries 5–7 remain pending. Accepted transfers are not
-available yet. Keep tenant activation out of production until the remaining
+routes and accepted ownership changes within one space are available. Deliveries
+6–7 remain pending. Moves between spaces are not available yet. Keep tenant activation out of production until the remaining
 integration and isolation surfaces have been verified.
 
 Names for new fields other than `owner`, operations, permissions, and events will
@@ -842,6 +842,79 @@ production before all isolation surfaces have been verified.
   through failures, retries, and simultaneous acceptances.
 - Standalone MongoDB communicates the limitation and does not perform partial
   acceptance.
+
+**Implemented outcome (2026-12-27)**
+
+- Ownership-capable permission resources expose a separate
+  `content.<resource>.transfer` grant. Source editing, destination `own`, current
+  global/local authority, accepted memberships and ceilings are rechecked.
+  User recipients in organizations require active membership; tenant recipients
+  are the current organization and require explicit acceptance by an authorized
+  member. A sender authorized at both ends can accept explicitly. Personal
+  transfers work with tenants disabled; global editors can recover Unknown-owned
+  content. Cross-space recipients remain rejected.
+- Hidden `ContentTransfer` records carry a retry identity, source owner, recipient,
+  complete family identities, a proposed fingerprint and pending/accepted/invalidated/
+  cancelled/declined outcomes. The typed `manager.transfers.*` contracts expose
+  capabilities, request, bounded cursor tracking, limited preview, acceptance,
+  cancellation and decline. Generic manager CRUD cannot read or change proposals;
+  ordinary owner updates remain protected.
+- Sanitized previews cover the saved family and embedded values without granting
+  general source reads, following related records or exposing history/secrets.
+  Media proposals can resolve their own file outputs without expanding referenced
+  posters. Edits, variant lifecycle, bulk writes, restores and locale assignments
+  invalidate affected proposals. Fingerprints also reject stale raw-import state.
+- Acceptance uses a snapshot/majority MongoDB transaction independently of durable
+  events. All family owners, the accepted outcome, competing-proposal invalidation
+  and safe domain audit events commit together. Content-type write fences cover
+  newly inserted variants and standalone-style writers; authority-record writes
+  serialize concurrent permission changes. User deletion claims its guard before
+  checking ownership so it cannot delete a newly accepted recipient. Retries and
+  simultaneous acceptance converge on one outcome. Failed transactions retain
+  the source family and pending request.
+- Publication, original authorship, history, comments, revision tokens, schedules
+  and editorial-role requirements are preserved by updating only ownership.
+  Advisory realtime invalidation follows commit. No file copying, external mail
+  or public-route change is introduced. Persistent request/invalidation/outcome
+  events contain safe identifiers alongside the automatic API failure/mutation log.
+  Custom event-log adapters receive deduplicated projections after commit; persisted
+  pending records retry after outages without repeating ownership changes.
+- The built-in `/transfers` manager screen offers creation, sent/incoming tracking,
+  complete saved-variant preview and confirmed acceptance/decline/cancellation.
+  Capabilities also expose authorized media/folder types independently of generic
+  manager visibility. Authorized editor ownership rows link to prefilled requests. Standalone reports
+  its limitation and never exposes executable acceptance. English and complete
+  Spanish catalog version 27 messages and the core/manager/locale source manuals
+  document the contracts, limits and recovery of interrupted writer/deletion fences.
+
+**Verification recorded for this delivery**
+
+- The ownership-transfer suite passes on a real isolated replica set with durable
+  events disabled and enabled, and on standalone. It covers authorization,
+  recipient-only previews, secrets, variants, invalidation, retries, concurrency,
+  injected mid-family rollback, revocation racing acceptance, deletion guards,
+  tenant-disabled personal content and Unknown-owner recovery. Transaction-only
+  assertions run on the replica set; standalone verifies the capability and
+  rejection without partial ownership changes.
+- The combined transfer, ownership, MongoDB-transaction and API-audit regressions
+  pass 59 tests / 242 assertions; the final media/folder
+  transfer regression also passes in the 24-case transfer suite (87 assertions on
+  the replica set, with durable events disabled and enabled; 49 on standalone).
+  Tenant administration/isolation with durable
+  commands passes 20 tests / 126 assertions. Permission/review regressions pass
+  14 tests / 53 assertions, and manager client/realtime/locale/permission-editor
+  regressions pass 20 tests / 70 assertions. Core type tests, affected manager
+  ESLint checks and the complete monorepo build pass.
+
+- Dedicated agent-browser checks against isolated Express/Vite fixtures cover a
+  sender's request, both saved variants, recipient-only preview, explicit confirmed
+  acceptance and the resulting ownership/authorship in the editor. The recipient's
+  ordinary source read returns 404 before acceptance and 200 afterwards. Editor
+  links prefill the family request, and the complete preview/action flow remains
+  within the document width at 390px. Empty states and server failure feedback are
+  visible through the shared manager components. The final standalone browser
+  check confirms the transaction requirement is displayed and no acceptance
+  action is offered.
 
 ### Delivery 6. Moves between spaces and dependency packages
 

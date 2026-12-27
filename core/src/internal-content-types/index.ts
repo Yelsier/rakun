@@ -50,3 +50,5 @@ export { TenantMembership } from './TenantMembership'
 export { TenantInvitation } from './TenantInvitation'
 
 export { TenantRouteMapping } from './TenantRouteMapping'
+
+export { ContentTransfer } from './ContentTransfer'

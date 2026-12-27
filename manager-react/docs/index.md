@@ -77,7 +77,8 @@ clears the form and uses destination-scoped fields, relations, media and templat
 The manager switches to the selected space after creation and opens the result.
 Personal content starts owned by the actor; tenant content by the organization;
 the actor remains `createdBy`. Lists, editors and media details distinguish owner
-from author. Ownership transfers and moves remain unavailable.
+from author. Ownership requests and explicit acceptance within a space are available in
+`/transfers`; moves between spaces remain unavailable.
 
 Use `useSession().hasPermissions(...)`, `hasAnyPermission(...)` and `owns(document)`
 for actions. `tenantId` identifies the active space. The effective role used by
@@ -799,3 +800,37 @@ Custom managers use `manager.tenant.routes.list/save/delete` through the usual
 space-bound typed client. Public render requests use a separate context and must
 never reuse manager permissions or manager query caches. See core's tenant manual
 for the operation inputs, publication/locale behavior and host cache rules.
+
+
+## Ownership transfer proposals
+
+The sidebar's `/transfers` screen tracks sent and incoming proposals in the active
+space, including Personal when tenants are disabled. Editors with the type's
+`content.<resource>.transfer` permission can open it from the owner/author row.
+The form proposes saved content by type/document ID to an existing user ID or the
+current organization. Save unsaved work before requesting: the complete saved
+family and all variants are proposed together. The sender also needs edit authority;
+receivers need the type's `own` and `transfer` grants. Organization recipients must
+have current membership and grants within the ceiling.
+
+Details show the exact saved values for all variants, sanitized and read-only,
+without following relations or exposing source history. Proposed media can open
+its own file. Changes invalidate the proposal; submitting a new request is required.
+Accept, decline and cancel use explicit confirmation. The same account can request
+and explicitly accept for a receiving organization when authorized. Statuses and
+proposal lists refresh every ten seconds and after mutations. Space switches reset
+forms, selection and query caches.
+
+The capabilities response supplies `types`, the source-transferable names allowed
+by current authority, including Media and MediaFolder independently of the generic
+content-type list. Custom managers use the typed
+`manager.transfers.capabilities/request/list/get/accept/cancel/decline`
+operations. Retain the request's 24-character hexadecimal `id` across transport
+retries and send the reviewed `version` on acceptance. `list` uses `before` and
+`limit` pagination and returns `nextCursor`. An empty authorized page can still
+have a cursor. Use `get`'s server-supplied action booleans and check capabilities:
+standalone MongoDB supports requests/previews but disables acceptance. A replica
+set or compatible cluster enables atomic acceptance independently of durable
+events and tenant activation. Never implement transfer by including `owner` in a
+generic save. Publication, authorship, history, schedules and editorial requirements
+are preserved. Read core's tenant manual for contracts and fence recovery.

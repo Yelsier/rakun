@@ -1,6 +1,6 @@
 import { getPermissionContextUser } from './permissionContext'
 import { tenantPermissions } from '../tenants/types'
-import { isTechnicalUser } from './ownership'
+import { isTechnicalUser, supportsOwnership } from './ownership'
 import type { ManagerUserSchema } from "../internal-content-types/ManagerUser";
 import { isAdminRole } from "./ManagerRolePolicy";
 import type ContentType from "./ContentType";
@@ -88,14 +88,20 @@ export const getContentPermission = (
   return `content.${config.resource}.${action}`;
 };
 
+export const getOwnershipTransferPermission = (contentType: ContentType): string | null => {
+  const resource = getContentPermissionResource(contentType)
+  return supportsOwnership(contentType) && resource ? `${resource}.transfer` : null
+}
+
 const getDynamicContentPermissions = () =>
   getContentTypes().flatMap((contentType) => {
     const config = getContentPermissionConfig(contentType);
     if (!config) return [];
 
-    return config.actions.map(
-      (action) => `content.${config.resource}.${action}`,
-    );
+    return [
+      ...config.actions.map((action) => `content.${config.resource}.${action}`),
+      ...(getOwnershipTransferPermission(contentType) ? [getOwnershipTransferPermission(contentType)!] : []),
+    ];
   });
 
 export const getPermissionList = () =>
