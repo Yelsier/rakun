@@ -1,5 +1,6 @@
 import {
   isAdminRole,
+  isUserOwner,
   mapPermissions,
   type EncodedContentType,
   type ManagerUserSchema,
@@ -186,4 +187,15 @@ export const hasManagerPermissionsIfDefined = (
   const granted = getGrantedPermissions(user, contentTypes)
 
   return resolved.every((permission) => hasGrantedPermission(permission, granted))
+}
+
+export const isManagerOwner = (
+  document: { owner?: unknown; tenantId?: unknown },
+  userId: string,
+  tenantId?: string,
+) => {
+  if ((document.tenantId ?? undefined) !== tenantId) return false
+  if (isUserOwner(document, userId)) return true
+  const owner = document.owner as { type?: string; id?: string } | undefined
+  return Boolean(tenantId && owner?.type === 'tenant' && owner.id === tenantId)
 }

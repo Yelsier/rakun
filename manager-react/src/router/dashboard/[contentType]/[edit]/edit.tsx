@@ -1,5 +1,7 @@
 'use client'
 
+import { OwnershipDetails } from '@/spaces/ownership'
+
 import { ListTree, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -169,6 +171,7 @@ const EditPageContent = () => {
   const content = (
     <>
       <h1 className="sr-only">{contentTypeName}</h1>
+      {contentTypeId && <OwnershipDetails document={form.draft.current as Record<string, unknown> | undefined} />}
       <Tabs
         value={activeTab}
         onValueChange={handleTabChange}

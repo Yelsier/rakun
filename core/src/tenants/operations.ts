@@ -113,6 +113,22 @@ const invitationSummary = (invite: Record<string, unknown> & { _id: string }) =>
   status: invite.status as 'pending' | 'accepted' | 'revoked',
   expiresAt: new Date(invite.expiresAt as string).toISOString(),
 })
+const describeInvitation = async (
+  db: DBService,
+  invite: Record<string, unknown> & { _id: string }
+) => {
+  const [tenant, role, user] = await Promise.all([
+    db.find(Tenant, { _id: String(invite.tenantId) }),
+    db.find(TenantRole, { _id: String(invite.roleId), tenantId: String(invite.tenantId) } as never),
+    db.find(ManagerUser, { _id: String(invite.userId) }),
+  ])
+  return {
+    ...invitationSummary(invite),
+    tenantName: tenant?.name,
+    roleName: role?.name,
+    userName: user?.name || user?.user,
+  }
+}
 const audit = (
   ctx: RakunRequestContext,
   type: string,
@@ -141,6 +157,7 @@ const impact = async (db: DBService, input: z.infer<typeof s.changeCeilingInput>
   const affectedRoles = roles
     .map((role) => ({
       id: role._id,
+      name: role.name,
       removedPermissions: normalize(role.permissions.filter((p) => !ceiling.includes(p))),
     }))
     .filter((role) => role.removedPermissions.length)
@@ -162,8 +179,13 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
     resolve: async ({ ctx }) =>
       withoutSpace(async () => {
         const user = await globalUser(ctx)
-        const permissions = getPermissionList().filter((p) => hasPermissions(ctx.getUser(), [p]))
-        if (!tenantsEnabled()) return { enabled: false, permissions, spaces: [] }
+        const globalPermissions = getPermissionList().filter((p) => hasPermissions(user, [p]))
+        const permissions = ctx.tenantId
+          ? getPermissionList().filter((p) => hasPermissions(ctx.getUser(), [p]))
+          : globalPermissions
+        if (!tenantsEnabled()) return {
+          enabled: false, permissions, globalPermissions, availablePermissions: [], spaces: [],
+        }
         const db = await getMongoService()
         const memberships = (
           await db.list(TenantMembership, {
@@ -183,14 +205,22 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
           enabled: true,
           tenantId: ctx.tenantId,
           permissions,
-          spaces: tenants.map((t) => ({ id: t._id, name: t.name })),
+          globalPermissions,
+          availablePermissions: [...allowedCeiling()].sort(),
+          spaces: await Promise.all(tenants.map(async (tenant) => {
+            const effective = await resolveTenantUser(user, tenant._id)
+            return { ...tenantSummary(tenant), permissions: effective.role.permissions }
+          })),
         }
       }),
   },
   'manager.tenants.list': {
     resolve: async ({ ctx }) =>
       withoutSpace(async () => {
-        await globalAccess(ctx, [TENANT_CREATE])
+        await globalAccess(ctx, [])
+        const user = await globalUser(ctx)
+        if (![TENANT_CREATE, TENANT_CEILING, 'tenants.delete'].some((p) => hasPermissions(user, [p])))
+          throwAppError('FORBIDDEN')
         return (await (await getMongoService()).getAll(Tenant)).map(tenantSummary)
       }),
   },
@@ -254,7 +284,8 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
         const confirmed = input.affectedRoles
           .map((r) => ({ id: r.id, removedPermissions: normalize(r.removedPermissions) }))
           .sort((a, b) => a.id.localeCompare(b.id))
-        if (JSON.stringify(confirmed) !== JSON.stringify(result.affectedRoles))
+        const expected = result.affectedRoles.map(({ id, removedPermissions }) => ({ id, removedPermissions }))
+        if (JSON.stringify(confirmed) !== JSON.stringify(expected))
           throwAppError('CONFLICT', { key: 'TENANT_CEILING_IMPACT_CHANGED' })
         const current = await db.get(Tenant, input.tenantId)
         if (current.revision !== input.expectedRevision)
@@ -277,7 +308,7 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
         await audit(ctx, 'tenant.ceiling.changed', current._id, {
           revision,
           removedPermissions: removed,
-          affectedRoles: result.affectedRoles,
+          affectedRoles: expected,
         })
         const roles = (
           await db.list(TenantRole, {
@@ -310,7 +341,9 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
   },
   'manager.tenant.roles.list': {
     resolve: async ({ ctx }) => {
-      const tenantId = localAccess(ctx, TENANT_ROLES)
+      const tenantId = localAccess(ctx)
+      if (![TENANT_ROLES, TENANT_MEMBERS].some((p) => hasPermissions(ctx.getUser(), [p])))
+        throwAppError('FORBIDDEN')
       return withoutSpace(async () => {
         const db = await getMongoService()
         const tenant = await db.get(Tenant, tenantId)
@@ -407,6 +440,31 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
   'manager.tenant.leave': {
     resolve: async ({ ctx }) => revokeMembership(ctx, localAccess(ctx), ctx.getUser()._id, 'left'),
   },
+  'manager.tenant.invitations.list': {
+    resolve: async ({ ctx }) => {
+      const tenantId = localAccess(ctx, TENANT_MEMBERS)
+      return withoutSpace(async () => {
+        const db = await getMongoService()
+        const invites = (await db.list(TenantInvitation, {
+          filter: { tenantId } as never, options: { limit: 'all' },
+        })).items
+        return Promise.all(invites.map((invite) => describeInvitation(db, invite)))
+      })
+    },
+  },
+  'manager.tenant.invitations.inviteAccount': {
+    resolve: async ({ ctx, input }) => {
+      localAccess(ctx, TENANT_MEMBERS)
+      const user = await withoutSpace(async () => {
+        const user = await (await getMongoService()).find(ManagerUser, { email: input.email })
+        if (!user || isTechnicalUser(user)) throwAppError('NOT_FOUND', { resource: 'ManagerUser' })
+        return user
+      })
+      return tenantOperationImplementations()['manager.tenant.invitations.create'].resolve({
+        ctx, input: { userId: user._id, roleId: input.roleId },
+      } as never)
+    },
+  },
   'manager.tenant.invitations.create': {
     resolve: async ({ ctx, input }) => {
       const tenantId = localAccess(ctx, TENANT_MEMBERS)
@@ -429,7 +487,7 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
           invitationId: invite._id,
           userId: input.userId,
         })
-        return invitationSummary(invite)
+        return describeInvitation(db, invite)
       })
     },
   },
@@ -451,18 +509,16 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
     resolve: async ({ ctx }) =>
       withoutSpace(async () => {
         requireEnabled()
-        return (
-          await (
-            await getMongoService()
-          ).list(TenantInvitation, {
+        const db = await getMongoService()
+        const invites = (await db.list(TenantInvitation, {
             filter: {
               userId: ctx.getUser()._id,
               status: 'pending',
               expiresAt: { $gt: new Date() },
             } as never,
             options: { limit: 'all' },
-          })
-        ).items.map(invitationSummary)
+          })).items
+        return Promise.all(invites.map((invite) => describeInvitation(db, invite)))
       }),
   },
   'manager.invitations.accept': {

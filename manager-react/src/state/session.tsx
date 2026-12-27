@@ -11,6 +11,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 
 import {
+  isManagerOwner,
   hasAnyManagerPermissionIfDefined,
   hasManagerPermissions,
   hasManagerPermissionsIfDefined,
@@ -18,6 +19,8 @@ import {
 
 type SessionState = {
   user: ManagerUserSchema;
+  tenantId?: string;
+  owns: (document: { owner?: unknown; tenantId?: unknown }) => boolean;
   setUser: (user: ManagerUserSchema) => void;
   hasPermissions: (permissions: Permission[]) => boolean;
   hasAnyPermission: (permissions: Permission[]) => boolean;
@@ -34,10 +37,13 @@ export function createSessionStore(initialUser: ManagerUserSchema) {
 export function createSessionStoreWithContentTypes(
   initialUser: ManagerUserSchema,
   contentTypes: EncodedContentType[],
+  tenantId?: string,
 ) {
   return createStore<SessionState>((set, get) => ({
     user: initialUser,
-    setUser: (user) => set({ user }),
+    tenantId,
+    owns: (document) => isManagerOwner(document, get().user._id, tenantId),
+    setUser: (user) => set({ user: tenantId ? { ...user, role: get().user.role } : user }),
     hasPermissions: (permissions) => {
       const { user } = get();
       return hasManagerPermissions(user, permissions, contentTypes);
@@ -62,17 +68,19 @@ export function createSessionStoreWithContentTypes(
 export type SessionProviderProps = {
   initialUser: ManagerUserSchema;
   contentTypes?: EncodedContentType[];
+  tenantId?: string;
   children: ReactNode;
 };
 
 export function SessionProvider({
   initialUser,
   contentTypes = [],
+  tenantId,
   children,
 }: SessionProviderProps) {
   const store = useMemo(
-    () => createSessionStoreWithContentTypes(initialUser, contentTypes),
-    [contentTypes, initialUser],
+    () => createSessionStoreWithContentTypes(initialUser, contentTypes, tenantId),
+    [contentTypes, initialUser, tenantId],
   );
 
   return (

@@ -1,6 +1,5 @@
 'use client'
 
-import { isUserOwner } from '@rakun-kit/core/client'
 
 import { useEffect, useRef, useState } from 'react'
 import type { EncodedContentType } from '@rakun-kit/core/client'
@@ -159,7 +158,7 @@ export const SharedLayoutEditor = ({
   const contentType = (types.data as EncodedContentType[] | undefined)?.find(
     (type) => type.name === contentTypeName
   )
-  const { hasAnyPermission, user } = useSession()
+  const { hasAnyPermission, owns } = useSession()
   const readPermissions = contentType
     ? getEncodedContentPermissions(contentType, ['own', 'readAny', 'updateAny'])
     : []
@@ -178,7 +177,7 @@ export const SharedLayoutEditor = ({
   if (!data) return <Loading compact />
   const updatePermissions = getEncodedContentPermissions(
     contentType,
-    isUserOwner(data, user?._id ?? '') ? ['own', 'updateAny'] : ['updateAny']
+    owns(data) ? ['own', 'updateAny'] : ['updateAny']
   )
   if (updatePermissions.length && !hasAnyPermission(updatePermissions))
     return <UnauthorizedMessage neededPermission={updatePermissions} anyPermission />

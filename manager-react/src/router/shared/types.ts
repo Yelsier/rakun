@@ -23,6 +23,7 @@ export type ManagerResolvedRoute =
   | { kind: 'schedules'; jobId?: string; resourceType?: string; resourceId?: string }
   | { kind: 'api-routes' }
   | { kind: 'users' }
+  | { kind: 'spaces' }
   | { kind: 'debugging-home' }
   | { kind: 'debugging-memory-profiler' }
   | { kind: 'debugging-logs'; correlationId?: string }

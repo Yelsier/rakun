@@ -1,5 +1,7 @@
 'use client'
 
+import { useManagerSpace } from '@/spaces/context'
+
 import { AvatarGroup, AvatarGroupCount } from './ui/avatar'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { UserAvatar } from './user-avatar'
@@ -34,6 +36,7 @@ export const CollaborationPresence = ({
     'content',
     contentType,
     documentId,
+    useManagerSpace()?.tenantId,
   )
   const { clientId, participants } = useCollaborationPresenceSnapshot(roomKey)
 

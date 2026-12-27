@@ -1,3 +1,5 @@
+import { createMediaService, resetMediaService } from '../media'
+import { prepareUploadHandler } from '../api/routes/manager/media/prepareUpload'
 import { getContentTemplate } from '../api/utils/contentTemplate'
 import { serializePreviewData } from '../api/utils/previewData'
 import { getMediaUrlHandler } from '../api/routes/manager/media/getMediaUrl'
@@ -216,6 +218,72 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
     } finally {
       await shutdownRakun()
     }
+  })
+
+  it('exposes authorized destinations with separate global and effective local permissions', async () => {
+    const acmeRole = await role(acme, [articleOwn])
+    const betaRole = await role(beta, [articleAny])
+    await join(ana, acme, acmeRole.id)
+    await join(ana, beta, betaRole.id)
+    const spaces = await call('manager.spaces', context(ana))
+    expect(spaces.globalPermissions).toContain(articleUpdate)
+    expect(spaces.permissions).toEqual(spaces.globalPermissions)
+    expect(spaces.spaces.find((space: any) => space.id === acme)).toMatchObject({
+      name: 'Acme', permissions: [articleOwn], ceiling: [...ceiling].sort(), revision: 1,
+    })
+    expect(spaces.spaces.find((space: any) => space.id === beta).permissions).toEqual([articleAny])
+    expect(spaces.availablePermissions).toContain('tenant.members.manage')
+    expect(spaces.availablePermissions).not.toContain('tenants.create')
+    const local = await call('manager.spaces', context(ana, beta))
+    expect(local.permissions).toEqual([articleAny])
+    expect(local.globalPermissions).toEqual(spaces.globalPermissions)
+    await call('manager.tenant.members.revoke', context(admin, acme), { userId: ana._id })
+    const revoked = await call('manager.spaces', context(ana))
+    expect(revoked.spaces.map((space: any) => space.id)).toEqual([beta])
+  })
+
+  it('supports member administrators inviting existing accounts by email with explicit acceptance', async () => {
+    const memberRole = await role(acme, ['tenant.members.manage'])
+    await join(ana, acme, memberRole.id)
+    const roles = await call('manager.tenant.roles.list', context(ana, acme))
+    expect(roles.some((item: any) => item.id === memberRole.id)).toBe(true)
+    await expect(call('manager.tenant.roles.save', context(ana, acme), {
+      name: 'Unavailable', permissions: [],
+    })).rejects.toBeDefined()
+    const existingEmail = 'Luis.Existing@example.test'
+    await db.update(ManagerUser, luis._id, { email: existingEmail })
+    const invitation = await call('manager.tenant.invitations.inviteAccount', context(ana, acme), {
+      email: ` ${existingEmail} `, roleId: memberRole.id,
+    })
+    expect(invitation).toMatchObject({ tenantName: 'Acme', userName: luis.user, roleName: memberRole.name })
+    expect((await call('manager.spaces', context(luis))).spaces).toEqual([])
+    const inbox = await call('manager.invitations.list', context(luis))
+    expect(inbox.map((item: any) => item.id)).toEqual([invitation.id])
+    const sent = await call('manager.tenant.invitations.list', context(ana, acme))
+    expect(sent.some((item: any) => item.id === invitation.id)).toBe(true)
+    const other = await call('manager.tenant.invitations.list', context(admin, beta))
+    expect(other).toEqual([])
+    await expect(call('manager.tenant.invitations.list', context(luis, acme))).rejects.toBeDefined()
+    await expect(call('manager.invitations.accept', context(admin), { id: invitation.id })).rejects.toBeDefined()
+    await call('manager.invitations.accept', context(luis), { id: invitation.id })
+    expect((await call('manager.spaces', context(luis))).spaces[0].id).toBe(acme)
+    expect(await call('manager.invitations.list', context(luis))).toEqual([])
+    const events = await queryEvents({ types: ['tenant.invitation.created'] })
+    expect(JSON.stringify(events)).not.toContain(luis.email)
+    await expect(call('manager.tenant.invitations.inviteAccount', context(ana, acme), {
+      email: 'absent@example.test', roleId: memberRole.id,
+    })).rejects.toBeDefined()
+  })
+
+  it('allows ceiling-only global operators to list organizations without granting tenant access', async () => {
+    const roleId = (ana.role as any)._id
+    await db.update(ManagerRole, roleId, { permissions: ['tenants.ceiling.configure'] })
+    expect((await call('manager.tenants.list', context(ana))).length).toBe(2)
+    expect((await call('manager.spaces', context(ana))).spaces).toEqual([])
+    await expect(call('manager.tenant.roles.list', context(ana, acme))).rejects.toBeDefined()
+    await expect(call('manager.tenants.create', context(ana), {
+      name: 'Forbidden', initialRoleName: 'Administrator', ceiling: [],
+    })).rejects.toBeDefined()
   })
 
   it('requires explicit invitation acceptance and resolves a different local role per tenant', async () => {
@@ -668,6 +736,26 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
         _localeVariantRole: 'variant',
       } as never)
     ).rejects.toBeDefined()
+  })
+
+  it('carries the authorized space into binary upload headers without changing personal uploads', async () => {
+    createMediaService({ adapter: {
+      createPresignedPut: async ({ key }) => ({ key, url: '/upload' }),
+      createPresignedGet: async () => ({ url: '/media', expiresAt: new Date() }),
+      publicUrl: () => null,
+      headObject: async () => ({ size: 2, mime: 'text/plain' }),
+      putObject: async () => {},
+      deleteObject: async () => {},
+    } })
+    try {
+      const input = { fileName: 'fixture.txt', mime: 'text/plain', size: 2 }
+      const local = await prepareUploadHandler({ ctx: context(admin, acme), input })
+      expect(local.headers?.['x-rakun-tenant']).toBe(acme)
+      expect(verifyMediaUploadToken(local.uploadToken)?.tenantId).toBe(acme)
+      const personal = await prepareUploadHandler({ ctx: context(admin), input })
+      expect(personal.headers?.['x-rakun-tenant']).toBeUndefined()
+      expect(verifyMediaUploadToken(personal.uploadToken)?.tenantId).toBeUndefined()
+    } finally { resetMediaService() }
   })
 
   it('binds media tokens to a space and rejects private media from another tenant', async () => {

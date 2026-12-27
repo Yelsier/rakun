@@ -24,6 +24,7 @@ const sectionKeys = new Map<string, ManagerMessageKey>([
   ['system', 'settings.roles.sectionSystem'],
   ['review', 'settings.roles.sectionReview'],
   ['auth', 'settings.roles.sectionAuth'],
+  ['tenant', 'spaces.organization'],
   ['', 'settings.roles.sectionOther'],
 ])
 
@@ -59,6 +60,10 @@ export function PermissionsEditor({
     const key = sectionKeys.get(section)
     return key ? t(key) : decodeCamelCase(section)
   }
+  const resourceLabel = (resource: string, section: string) =>
+    section === 'tenant' && resource === 'members' ? t('spaces.members')
+      : section === 'tenant' && resource === 'roles' ? t('spaces.roles')
+      : decodeCamelCase(resource)
   const permissionLabel = (permission: string) => {
     const action = permission.split('.').pop()!
     const key = actionKeys.get(action)
@@ -70,7 +75,7 @@ export function PermissionsEditor({
       groups: section.groups.filter((group) =>
         matchesPermissionSearch(search, [
           sectionLabel(section.id),
-          decodeCamelCase(group.resource),
+          resourceLabel(group.resource, section.id),
           ...group.permissions,
           ...group.permissions.map(decodeCamelCase),
           ...group.permissions.map(permissionLabel),
@@ -239,7 +244,7 @@ export function PermissionsEditor({
                                   : false
                             }
                             aria-label={t('settings.roles.selectResource', {
-                              resource: decodeCamelCase(group.resource),
+                              resource: resourceLabel(group.resource, section.id),
                             })}
                             onCheckedChange={(checked) =>
                               onChange(
@@ -251,7 +256,7 @@ export function PermissionsEditor({
                             htmlFor={groupId}
                             className="flex min-w-0 flex-col items-start gap-1 break-words text-sm leading-5"
                           >
-                            <span className="font-semibold">{decodeCamelCase(group.resource)}</span>
+                            <span className="font-semibold">{resourceLabel(group.resource, section.id)}</span>
                             <span className="text-muted-foreground text-xs font-normal">
                               {t('settings.roles.allResourcePermissions')}
                             </span>
@@ -259,7 +264,7 @@ export function PermissionsEditor({
                         </div>
                         <div
                           role="group"
-                          aria-label={decodeCamelCase(group.resource)}
+                          aria-label={resourceLabel(group.resource, section.id)}
                           className="border-border ms-2 min-w-0 space-y-1 border-s-2 ps-4 lg:ms-0"
                         >
                           <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">

@@ -16,7 +16,13 @@ export const tenantRole = z.object({
 export const ceilingImpact = z.object({
   tenant: tenantSummary,
   ceiling: tenantPermissionsSchema,
-  affectedRoles: z.array(z.object({ id: tenantId, removedPermissions: tenantPermissionsSchema })),
+  affectedRoles: z.array(
+    z.object({
+      id: tenantId,
+      name: z.string().optional(),
+      removedPermissions: tenantPermissionsSchema,
+    })
+  ),
 })
 export const createTenantInput = z.object({
   name: z.string().trim().min(1),
@@ -49,6 +55,13 @@ export const tenantInvitation = z.object({
   roleId: tenantId,
   status: z.enum(['pending', 'accepted', 'revoked']),
   expiresAt: z.string(),
+  tenantName: z.string().optional(),
+  userName: z.string().optional(),
+  roleName: z.string().optional(),
+})
+export const inviteTenantAccountInput = z.object({
+  email: z.string().trim().pipe(z.email()),
+  roleId: tenantId,
 })
 export const inviteTenantMemberInput = z.object({ userId: tenantId, roleId: tenantId })
 export const tenantRecordIdInput = z.object({ id: tenantId })
@@ -57,5 +70,7 @@ export const spacesOutput = z.object({
   enabled: z.boolean(),
   tenantId: tenantId.optional(),
   permissions: tenantPermissionsSchema,
-  spaces: z.array(z.object({ id: tenantId, name: z.string() })),
+  globalPermissions: tenantPermissionsSchema,
+  availablePermissions: tenantPermissionsSchema,
+  spaces: z.array(tenantSummary.extend({ permissions: tenantPermissionsSchema })),
 })

@@ -1,0 +1,1 @@
+export { ManagerSpacesScreen } from './screen'

@@ -1,6 +1,5 @@
 'use client'
 
-import { getUserOwnerId } from '@rakun-kit/core/client'
 
 import { ManagerPage, PageHeader, ListToolbar } from '@/components/manager-page'
 import { keepPreviousData } from '@tanstack/react-query'
@@ -64,7 +63,6 @@ const getContentRowId = (row: object, index: number) => {
   return typeof id === 'string' ? id : String(index)
 }
 
-const getContentOwnerId = (row: object) => getUserOwnerId(row)
 
 const ContentListSearch = memo(function ContentListSearch({
   resetKey,
@@ -228,7 +226,7 @@ const ListContents: React.FC<{
     languageList.filter((item) => item.code !== language.code).map((item) => item.code)
   )
   const [bulkTranslationOverwrite, setBulkTranslationOverwrite] = useState(false)
-  const { user, hasAnyPermission, hasPermissions } = useSession()
+  const { owns, hasAnyPermission, hasPermissions } = useSession()
   const trimmedSearch = debouncedSearch.trim()
   const searchableFields = useMemo(() => {
     const searchFields = fields ?? []
@@ -326,7 +324,7 @@ const ListContents: React.FC<{
   const ownsEverySelectedItem =
     selectedCount > 0 &&
     selectedItems.length === selectedCount &&
-    selectedItems.every((item) => getContentOwnerId(item) === user._id)
+    selectedItems.every((item) => owns(item))
   const canBulkDelete = hasDeleteAnyPermission || (hasOwnPermission && ownsEverySelectedItem)
   const canSelectForBulkDelete = hasDeleteAnyPermission || hasOwnPermission
   const showVariantCount = Boolean(displayHasPageRoutes)
@@ -606,7 +604,7 @@ const ListContents: React.FC<{
               creatorsById,
               creatorFilterIds,
               onCreatorFilterChange: setCreatorFilterIds,
-              currentUserId: user._id,
+              owns,
               isTrash,
               hasPermissions,
             })}

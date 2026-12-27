@@ -89,6 +89,19 @@ export const tenantOperationContracts = () => ({
     method: 'post',
     output: s.tenantOk,
   }),
+  'manager.tenant.invitations.list': defineOperationContract({
+    access: 'auth',
+    kind: 'query',
+    method: 'get',
+    output: z.array(s.tenantInvitation),
+  }),
+  'manager.tenant.invitations.inviteAccount': defineOperationContract({
+    access: 'auth',
+    kind: 'mutation',
+    method: 'post',
+    input: s.inviteTenantAccountInput,
+    output: s.tenantInvitation,
+  }),
   'manager.tenant.invitations.create': defineOperationContract({
     access: 'auth',
     kind: 'mutation',

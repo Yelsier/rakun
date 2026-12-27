@@ -1,5 +1,7 @@
 'use client'
 
+import { useManagerSpace } from '@/spaces/context'
+
 import { equalFlat } from 'lib0/array'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -67,10 +69,11 @@ const getLocalRoomName = (
   contentType: string,
   documentId?: string,
   userId?: string,
+  tenantId?: string,
 ) =>
   resource === 'template'
-    ? `rakun:${encodeURIComponent(userId ?? 'anonymous')}:template:${encodeURIComponent(contentType)}`
-    : `rakun:${encodeURIComponent(userId ?? 'anonymous')}:content:${encodeURIComponent(contentType)}:${encodeURIComponent(documentId ?? '')}`
+    ? `rakun:${encodeURIComponent(userId ?? 'anonymous')}${tenantId ? `:tenant:${tenantId}` : ''}:template:${encodeURIComponent(contentType)}`
+    : `rakun:${encodeURIComponent(userId ?? 'anonymous')}${tenantId ? `:tenant:${tenantId}` : ''}:content:${encodeURIComponent(contentType)}:${encodeURIComponent(documentId ?? '')}`
 
 type LocalRoomMetadata = {
   dirty: boolean
@@ -190,16 +193,17 @@ const CollaborationProvider = ({
   sourceRevision,
 }: CollaborationProviderProps) => {
   const client = useManagerClient()
+  const tenantId = useManagerSpace()?.tenantId
   const { user } = useSession()
   const doc = useMemo(() => new Y.Doc(), [contentType, documentId, resource])
   const [clientId] = useState(() => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
   const presenceRoomKey = useMemo(
-    () => getCollaborationPresenceRoomKey(resource, contentType, documentId),
-    [contentType, documentId, resource],
+    () => getCollaborationPresenceRoomKey(resource, contentType, documentId, tenantId),
+    [contentType, documentId, resource, tenantId],
   )
   const localRoomName = useMemo(
-    () => getLocalRoomName(resource, contentType, documentId, user?._id),
-    [contentType, documentId, resource, user?._id],
+    () => getLocalRoomName(resource, contentType, documentId, user?._id, tenantId),
+    [contentType, documentId, resource, user?._id, tenantId],
   )
   const metadataRef = useRef<Record<string, unknown>>({})
   metadataRef.current =

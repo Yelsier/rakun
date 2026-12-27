@@ -1,5 +1,8 @@
 'use client'
 
+import { useMediaPermissions } from '../../useMediaPermissions'
+import { OwnershipDetails } from '@/spaces/ownership'
+
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Image as RakunImage } from '@rakun-kit/react'
@@ -51,6 +54,8 @@ export default function ExpandedPreviewDialog({
   isGeneratingPoster = false,
 }: ExpandedPreviewDialogProps) {
   const t = useTranslations()
+  const { canUpdate, canCreate } = useMediaPermissions()
+  const readOnly = !preview || !canUpdate(preview)
   const [name, setName] = useState('')
   const [title, setTitle] = useState('')
   const [alt, setAlt] = useState('')
@@ -153,7 +158,8 @@ export default function ExpandedPreviewDialog({
           <ScrollArea className="min-h-0 rounded-md border">
             {preview ? (
               <div className="space-y-4 p-3 text-sm">
-                <div className="space-y-3">
+                <OwnershipDetails document={preview as unknown as Record<string, unknown>} />
+                <fieldset disabled={readOnly} className="space-y-3">
                   <div className="space-y-2">
                     <Label htmlFor="media-name">{t('fields.name')}</Label>
                     <Input
@@ -181,7 +187,7 @@ export default function ExpandedPreviewDialog({
                   <Button
                     type="button"
                     className="w-full"
-                    disabled={!hasChanges || isSaving}
+                    disabled={readOnly || !hasChanges || isSaving}
                     onClick={() => {
                       void onSaveDetails({
                         name: name.trim(),
@@ -192,7 +198,7 @@ export default function ExpandedPreviewDialog({
                   >
                     {t('common.save')}
                   </Button>
-                </div>
+                </fieldset>
 
                 {isVideo(preview.mime) ? (
                   <div className="space-y-3 rounded-md border p-3">
@@ -210,7 +216,7 @@ export default function ExpandedPreviewDialog({
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={isSaving || isGeneratingPoster}
+                        disabled={readOnly || isSaving || isGeneratingPoster}
                         onClick={() => void onSelectPoster()}
                       >
                         {t('media.posterChoose')}
@@ -219,7 +225,7 @@ export default function ExpandedPreviewDialog({
                         <Button
                           type="button"
                           variant="ghost"
-                          disabled={isSaving || isGeneratingPoster}
+                          disabled={readOnly || isSaving || isGeneratingPoster}
                           onClick={() => void onRemovePoster()}
                         >
                           {t('media.posterRemove')}
@@ -242,6 +248,7 @@ export default function ExpandedPreviewDialog({
                           disabled={
                             isSaving ||
                             isGeneratingPoster ||
+                            readOnly || !canCreate ||
                             !Number.isFinite(Number(posterSecond)) ||
                             Number(posterSecond) < 0 ||
                             !posterSecond.trim()

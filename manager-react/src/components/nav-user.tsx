@@ -1,5 +1,7 @@
 "use client";
 
+import { useManagerRuntimeAuth } from '@/app/runtime-auth'
+
 import { BadgeCheck, ChevronsUpDown, LogOut } from "lucide-react";
 
 import { Label } from "./ui/label";
@@ -33,6 +35,7 @@ export function NavUser() {
   const { isMobile } = useSidebar();
   const { setTheme, resolvedTheme } = useManagerTheme();
   const navigation = useManagerNavigation();
+  const { refreshAuth } = useManagerRuntimeAuth();
   const logoutMutation = useManagerMutation("manager.auth.logout");
   const { user } = useSession();
   const t = useTranslations();
@@ -43,7 +46,8 @@ export function NavUser() {
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined as never, {
-      onSuccess: () => {
+      onSuccess: async () => {
+        await refreshAuth();
         navigation.replacePath?.("/login");
       },
     });

@@ -1,6 +1,6 @@
 'use client'
 
-import { isUserOwner } from '@rakun-kit/core/client'
+import { OwnershipLabel } from '@/spaces/ownership'
 
 import { ContentOptionLabel } from '@/components/content-option-label'
 import type { FileFieldOutput } from '@rakun-kit/core/client'
@@ -50,7 +50,7 @@ export const columns = ({
   creatorsById,
   creatorFilterIds,
   onCreatorFilterChange,
-  currentUserId,
+  owns,
   isTrash,
   hasPermissions,
 }: {
@@ -71,7 +71,7 @@ export const columns = ({
   creatorsById: ReadonlyMap<string, MentionUser>
   creatorFilterIds: string[]
   onCreatorFilterChange: (creatorIds: string[]) => void
-  currentUserId: string
+  owns: (document: { owner?: unknown; tenantId?: unknown }) => boolean
   isTrash: boolean
   hasPermissions: (permissions: Permission[]) => boolean
 }): ColumnDef<object>[] => {
@@ -298,6 +298,11 @@ export const columns = ({
         )
       },
     },
+    {
+      id: 'owner',
+      header: () => <span className="ml-2">{t('spaces.owner')}</span>,
+      cell: ({ row }) => <OwnershipLabel document={row.original} />,
+    },
     ...(showVariantCount
       ? [
           {
@@ -315,7 +320,7 @@ export const columns = ({
         const id = row.getValue('_id') as string
         const isDuplicating = duplicatingItemId === id
         const item = row.original as Record<string, unknown>
-        const ownsItem = isUserOwner(item, currentUserId)
+        const ownsItem = owns(item)
         const hasOwnPermission = hasPermissions([`content.${contentType}.own` as Permission])
         const canReadAny = hasPermissions([`content.${contentType}.readAny` as Permission])
         const canUpdate =

@@ -28,6 +28,8 @@ test('only treats missing storage objects as available upload keys', () => {
   expect(
     isMissingStorageObjectError({ name: 'UnknownError', $metadata: { httpStatusCode: 503 } })
   ).toBe(false)
+  expect(isMissingStorageObjectError({ code: 'ENOENT' })).toBe(true)
+  expect(isMissingStorageObjectError({ code: 'EACCES' })).toBe(false)
   expect(isMissingStorageObjectError(new Error('Network unavailable'))).toBe(false)
 })
 
@@ -242,6 +244,17 @@ describe('binary upload authorization and bounded consumption', () => {
       expect(events.map((event) => event.type)).toEqual(['manager.media.uploadBinary.succeeded'])
     })
   }
+
+  test('reads Express Node streams even when middleware added an undefined body property', async () => {
+    const req = Object.assign(Readable.from([Buffer.from([1, 2])]), {
+      headers: headers(), body: undefined,
+    })
+    const result = await upload(req)
+    expect(result.status).toBe(200)
+    expect(stored).toHaveLength(1)
+    expect([...stored[0]!]).toEqual([1, 2])
+    expect(events.filter((event) => event.type === 'manager.media.uploadBinary.succeeded')).toHaveLength(1)
+  })
 
   test('pauses oversized Node uploads, removes listeners and preserves the response socket', async () => {
     const req = Object.assign(

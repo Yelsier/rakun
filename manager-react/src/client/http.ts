@@ -12,6 +12,7 @@ import {
   type ManagerGenericOperationMeta,
   type ManagerGenericRequestFn,
   type ManagerRequestFn,
+  type ManagerRequestOptions,
 } from "./request";
 import {
   instanceofAppErrorShape,
@@ -53,6 +54,7 @@ export type CreateHttpManagerRequestOptions = {
   fetch?: typeof globalThis.fetch;
   headers?: HeadersInit;
   credentials?: RequestCredentials;
+  tenantId?: string;
 };
 
 const joinUrl = (baseUrl: string, path: string) => {
@@ -113,11 +115,29 @@ const readResponseBody = async (response: Response) => {
   return text || null;
 };
 
+const managerRequestHeaders = (
+  method: string,
+  defaults?: HeadersInit,
+  options?: ManagerRequestOptions,
+  tenantId?: string,
+) => {
+  const result = new Headers(defaults)
+  if (method === 'post') result.set('Content-Type', 'application/json; charset=utf-8')
+  new Headers(options?.headers).forEach((value, key) => result.set(key, value))
+  const selected = options?.tenantId !== undefined ? options.tenantId : tenantId
+  if (selected !== undefined) {
+    result.delete('x-rakun-tenant')
+    if (selected) result.set('x-rakun-tenant', selected)
+  }
+  return result
+}
+
 export const createHttpManagerRequest = ({
   baseUrl,
   fetch: fetchImpl = globalThis.fetch,
   headers,
   credentials = "include",
+  tenantId,
 }: CreateHttpManagerRequestOptions): ManagerRequestFn => {
   if (!fetchImpl) {
     throw new Error(
@@ -140,13 +160,7 @@ export const createHttpManagerRequest = ({
       method: meta.method.toUpperCase(),
       credentials,
       signal: options?.signal,
-      headers: {
-        ...(meta.method === "post"
-          ? { "Content-Type": "application/json; charset=utf-8" }
-          : {}),
-        ...headers,
-        ...options?.headers,
-      },
+      headers: managerRequestHeaders(meta.method, headers, options, tenantId),
       body:
         meta.method === "post" && input !== undefined
           ? JSON.stringify(input)
@@ -184,6 +198,7 @@ export const createHttpManagerOperationRequest = ({
   fetch: fetchImpl = globalThis.fetch,
   headers,
   credentials = "include",
+  tenantId,
 }: CreateHttpManagerRequestOptions): ManagerGenericRequestFn => {
   if (!fetchImpl) {
     throw new Error(
@@ -207,13 +222,7 @@ export const createHttpManagerOperationRequest = ({
       method: meta.method.toUpperCase(),
       credentials,
       signal: options?.signal,
-      headers: {
-        ...(meta.method === "post"
-          ? { "Content-Type": "application/json; charset=utf-8" }
-          : {}),
-        ...headers,
-        ...options?.headers,
-      },
+      headers: managerRequestHeaders(meta.method, headers, options, tenantId),
       body:
         meta.method === "post" && input !== undefined
           ? JSON.stringify(input)
@@ -246,11 +255,13 @@ export const createHttpManagerOperationRequest = ({
 
 export const createHttpManagerClient = (
   options: CreateHttpManagerRequestOptions,
-): ManagerClient =>
-  createManagerClient(
+): ManagerClient => ({
+  ...createManagerClient(
     createHttpManagerRequest(options),
     createHttpManagerOperationRequest(options),
-  );
+  ),
+  scope: options.tenantId,
+});
 
 export type {
   ManagerClient,

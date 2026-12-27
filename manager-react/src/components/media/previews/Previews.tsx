@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaPermissions } from '../useMediaPermissions'
+
 import { PageState } from '@/components/page-state'
 
 import { Folder, FolderPlus, Upload, X } from 'lucide-react'
@@ -85,6 +87,7 @@ const isMediaRecord = (item: MediaRecord | FolderItem): item is MediaRecord =>
 
 export default function Previews() {
   const t = useTranslations()
+  const { canCreate, canUpdate, canDelete } = useMediaPermissions()
   const managerClient = useManagerClient()
   const queryClient = useQueryClient()
   const { uploadMedia, replaceMedia, openMediaLibrary } = useMedia()
@@ -221,6 +224,9 @@ export default function Previews() {
   const canBulkSelect = !selectable
   const bulkSelectedIdsList = useMemo(() => Array.from(bulkSelectedIds), [bulkSelectedIds])
   const bulkSelectedCount = bulkSelectedIdsList.length
+  const selectedItems = media.filter((item) => bulkSelectedIds.has(item._id))
+  const canUpdateSelection = selectedItems.length === bulkSelectedCount && selectedItems.every(canUpdate)
+  const canDeleteSelection = selectedItems.length === bulkSelectedCount && selectedItems.every(canDelete)
   const folderOptions = useMemo(
     (): { _id: string | null; name: string; path: string }[] => [
       { _id: null, name: 'Base folder', path: '/' },
@@ -558,6 +564,7 @@ export default function Previews() {
   }
 
   const onRequestDelete = (item: MediaRecord | FolderItem) => {
+    if (!canDelete(item)) return
     if (isMediaRecord(item)) {
       setDeleteTarget({
         contentType: 'Media',
@@ -577,6 +584,7 @@ export default function Previews() {
   }
 
   const onRequestEdit = (item: MediaRecord | FolderItem) => {
+    if (!isMediaRecord(item) && !canUpdate(item)) return
     if (isMediaRecord(item)) {
       onMediaClick(item)
       return
@@ -590,6 +598,7 @@ export default function Previews() {
   }
 
   const onRequestImageEdit = async (item: MediaRecord) => {
+    if (!canUpdate(item)) return
     if (!item.mime.startsWith('image/')) return
 
     try {
@@ -609,6 +618,7 @@ export default function Previews() {
   }
 
   const onRequestReplace = (item: MediaRecord) => {
+    if (!canUpdate(item)) return
     if (!item.mime.startsWith('image/') || replacingId) return
 
     replaceTargetRef.current = item
@@ -792,6 +802,7 @@ export default function Previews() {
   }
 
   const onRequestMove = (item: MediaRecord) => {
+    if (!canUpdate(item)) return
     setMoveTarget({
       id: item._id,
       name: item.name,
@@ -801,6 +812,7 @@ export default function Previews() {
   }
 
   const onRequestReimport = (item: MediaRecord) => {
+    if (!canUpdate(item) || (bulkSelectedIds.has(item._id) && !canUpdateSelection)) return
     if (!optimizeEnabled || (!item.mime.startsWith('image/') && !item.mime.startsWith('video/')))
       return
 
@@ -825,6 +837,7 @@ export default function Previews() {
   }
 
   const onRequestBulkMove = () => {
+    if (!canUpdateSelection) return
     if (bulkSelectedIdsList.length === 0) return
 
     setMoveTarget({
@@ -836,6 +849,7 @@ export default function Previews() {
   }
 
   const onRequestBulkReimport = () => {
+    if (!canUpdateSelection) return
     if (!optimizeEnabled) return
 
     const selectedMedia = media.filter(
@@ -923,6 +937,7 @@ export default function Previews() {
   }
 
   const handleConfirmBulkDelete = async () => {
+    if (!canDeleteSelection) return
     if (bulkSelectedIdsList.length === 0) return
 
     await confirm({
@@ -1010,6 +1025,8 @@ export default function Previews() {
       bulkSelectedIds,
       bulkSelectedCount,
       canBulkSelect,
+      canUpdateSelection,
+      canDeleteSelection,
       areAllVisibleSelected,
       onMediaClick: handleMediaClick,
       onToggleBulkSelection: toggleBulkSelection,
@@ -1047,6 +1064,8 @@ export default function Previews() {
       bulkSelectedIds,
       bulkSelectedCount,
       canBulkSelect,
+      canUpdateSelection,
+      canDeleteSelection,
       areAllVisibleSelected,
       selectedMediaIds,
       handleMediaClick,
@@ -1097,14 +1116,14 @@ export default function Previews() {
             isModal ? 'overflow-hidden' : 'max-lg:h-auto max-lg:overflow-visible lg:overflow-hidden'
           )}
           multiple
-          disabled={isUploading}
+          disabled={isUploading || !canCreate}
         >
           <div className="shrink-0 space-y-3">
             <PreviewsToolbar>
               <div className="flex w-full flex-wrap gap-2 p-1" data-tour="media-folders">
                 <Button
                   variant="outline"
-                  disabled={isCreatingFolder}
+                  disabled={isCreatingFolder || !canCreate}
                   size="lg"
                   className="justify-start"
                   onClick={() => {

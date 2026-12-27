@@ -60,6 +60,7 @@ export type MediaFolderRecord = {
   path: string
   parent?: SelfRelation<'MediaFolder'>
   description?: string
+  tenantId?: string
   owner?: Owner
   createdBy?: string
   updatedBy?: string
@@ -96,6 +97,7 @@ export type MediaRecord = {
   folder?: ExistingRelation<'MediaFolder'>
   uploadedAt: Date
   status: MediaStatus
+  tenantId?: string
   owner?: Owner
   createdBy?: string
   updatedBy?: string

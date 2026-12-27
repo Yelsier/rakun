@@ -71,6 +71,16 @@ export const managerOperationManifest = {
     method: "post",
     path: "/manager/tenant/leave",
   },
+  "manager.tenant.invitations.list": {
+    kind: "query",
+    path: "/manager/tenant/invitations/list",
+    method: "get",
+  },
+  "manager.tenant.invitations.inviteAccount": {
+    kind: "mutation",
+    path: "/manager/tenant/invitations/inviteAccount",
+    method: "post",
+  },
   "manager.tenant.invitations.create": {
     kind: "mutation",
     method: "post",

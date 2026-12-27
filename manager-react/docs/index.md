@@ -50,19 +50,76 @@ The Created by column remains an authorship filter. Missing/deleted authors keep
 their identifier and render the translated `common.unknownUser` label, including
 comments, reviews and notifications. Mention-user contracts mark unresolved
 accounts with `missing: true`; they do not supply a localized display name.
-There is no ownership transfer action or tenant selector in this delivery. Core
-now includes opt-in tenant domain contracts; the manager space UI is delivery 3.
-A custom client can send `x-rakun-tenant` through request `headers` and call
-`manager.spaces`, `manager.tenants.*`, `manager.tenant.*` and
-`manager.invitations.*` through the typed generic client. Omit the header for
-Personal. Read `@rakun-kit/core/dist/docs/tenants.md` before integrating them.
-Use `manager.spaces.permissions` for effective authority; the global session role
-is not a tenant role. Retain `tenantId` on fetched content, omit protected
-`tenantId`/`owner`/`_editorialRoleId` from saves, and partition custom query caches,
-forms, collaboration rooms and realtime topics by space. Built-in screens do not
-yet implement those tenant workflows, so do not activate them for production.
-See the `@rakun-kit/core/dist/docs/ownership.md` manual for upgrade and
-migration requirements.
+## Working by space
+
+Enable the optional capability with `tenants: { enabled: true }` in core bootstrap.
+Read `@rakun-kit/core/dist/docs/tenants.md` for migration, authority and current
+feature limits. The built-in manager exposes an Active space selector and a
+`/spaces` screen. Personal shows incoming invitations and authorized global
+organization/ceiling administration. Organization spaces show local roles,
+members, invitations and leaving. Joining always requires explicit acceptance;
+inviting an existing account by email does not register it or send mail.
+
+The selector remembers the space per account, manager base path and browser tab,
+validates it against current server authority and confirms discarding unsaved
+forms/selections. Switching opens the destination dashboard. Each space gets its
+own query cache and fresh forms, media selection, galleries and pickers.
+IndexedDB collaboration rooms, presence and realtime topics include the space.
+The manager refreshes authority on focus, every ten seconds and after authority
+mutations. Server operations check permissions immediately; a UI refresh interval
+never extends revoked access. A transport outage preserves a previously authorized
+local editing session, while API mutations still require server authorization.
+Session expiry and logout clear the authenticated space boundary.
+
+New content has a visible Create in selector, with the active space preselected.
+Destinations require the content type's effective `own` grant. Changing destination
+clears the form and uses destination-scoped fields, relations, media and templates.
+The manager switches to the selected space after creation and opens the result.
+Personal content starts owned by the actor; tenant content by the organization;
+the actor remains `createdBy`. Lists, editors and media details distinguish owner
+from author. Ownership transfers and moves remain unavailable.
+
+Use `useSession().hasPermissions(...)`, `hasAnyPermission(...)` and `owns(document)`
+for actions. `tenantId` identifies the active space. The effective role used by
+built-in screens does not retain the global administrator shortcut. The original
+global session role must never authorize tenant actions. Custom clients must keep
+`tenantId`/`owner` on fetched records and omit protected
+`tenantId`/`owner`/`_editorialRoleId` from saves.
+
+Typed transport options support `tenantId: string | null`; `null` explicitly
+selects Personal, including when default HTTP headers contain a tenant. HTTP
+factory options also accept a default `tenantId`. Header merging accepts records,
+`Headers` and tuple lists. For an immutable destination client:
+
+```ts
+import { createSpaceManagerClient } from '@rakun-kit/manager-react/client/request'
+
+const acme = createSpaceManagerClient(client, acmeId)
+const personal = createSpaceManagerClient(client)
+await acme.request('manager.list', { contentType: 'Article' })
+```
+
+Bind an unscoped client. The wrapper fixes both `tenantId` and `x-rakun-tenant`
+for built-in and custom/plugin operations, and optionally accepts an AbortSignal
+as its third argument. Custom transports must honor these options. Clients expose
+`scope`; `createManagerQueryOptions` includes it in query keys. A three-part
+`createManagerQueryKey(name, input)` remains useful as a prefix for invalidation;
+pass `client.scope` as the third argument for a specific space's key. Custom hosts
+must also reset non-query state on a switch. When tenants are disabled, the manager
+preserves the supplied query client and existing personal permission behavior.
+
+The typed clients expose `manager.spaces`, `manager.tenants.*`, `manager.tenant.*`
+and `manager.invitations.*`. Space summaries include separate global grants and
+per-organization grants/ceilings. Local invitation listing and `inviteAccount`
+provide member administration without a global account directory. Ceiling previews
+show affected roles and permission removals; applying requires the matching revision
+and confirmed impact. English and the complete Spanish pack include these flows.
+See `@rakun-kit/core/dist/docs/ownership.md` for ownership upgrade requirements.
+
+Media preparation includes `x-rakun-tenant` in its returned upload `headers`
+when a tenant is active. Binary upload clients must forward the prepared headers,
+in addition to the signed upload token; both context and actor are checked before
+consuming or storing the file. The built-in upload/replacement helpers do this.
 
 ## Built-in screen presentation
 

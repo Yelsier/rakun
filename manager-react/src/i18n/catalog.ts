@@ -5,9 +5,108 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 24
+export const MANAGER_CATALOG_VERSION = 25
 
 export const managerMessages = {
+  'spaces.active': { defaultMessage: 'Active space' },
+  'spaces.personal': { defaultMessage: 'Personal' },
+  'spaces.loadError': {
+    defaultMessage: 'Could not load this space. Retry to check your current access.',
+  },
+  'spaces.switchTitle': { defaultMessage: 'Switch space?' },
+  'spaces.switchDescription': {
+    defaultMessage: 'Unsaved form values and selections will be cleared.',
+  },
+  'spaces.switch': { defaultMessage: 'Switch' },
+  'spaces.saved': { defaultMessage: 'Changes saved' },
+  'spaces.actionError': {
+    defaultMessage:
+      'The action could not be completed. Refresh and check your permissions or the current resource state.',
+  },
+  'spaces.empty': { defaultMessage: 'No records in this space.' },
+  'spaces.ceilingImpact': { defaultMessage: 'Confirm permission ceiling' },
+  'spaces.ceilingWarning': {
+    defaultMessage:
+      'These permissions will be removed from the affected roles immediately. Raising the ceiling later will not restore them.',
+  },
+  'spaces.noImpact': { defaultMessage: 'No role permissions will be removed.' },
+  'spaces.previewImpact': { defaultMessage: 'Preview impact' },
+  'spaces.organizations': { defaultMessage: 'Organizations' },
+  'spaces.createOrganization': { defaultMessage: 'Create organization' },
+  'spaces.organizationName': { defaultMessage: 'Organization name' },
+  'spaces.initialRole': { defaultMessage: 'Initial administrator role name' },
+  'spaces.ceiling': { defaultMessage: 'Permission ceiling' },
+  'spaces.open': { defaultMessage: 'Open space' },
+  'spaces.editCeiling': { defaultMessage: 'Edit ceiling' },
+  'spaces.deleteOrganization': { defaultMessage: 'Delete organization?' },
+  'spaces.deleteWarning': {
+    defaultMessage:
+      'Only organizations with no content can be deleted. Memberships, roles and invitations will also be removed.',
+  },
+  'spaces.roleName': { defaultMessage: 'Role name' },
+  'spaces.roleCeilingHint': {
+    defaultMessage: 'Only permissions within this organization’s ceiling can be granted.',
+  },
+  'spaces.roles': { defaultMessage: 'Local roles' },
+  'spaces.createRole': { defaultMessage: 'Create role' },
+  'spaces.deleteRole': { defaultMessage: 'Delete role?' },
+  'spaces.deleteRoleWarning': {
+    defaultMessage: 'Roles assigned to members or pending invitations cannot be deleted.',
+  },
+  'spaces.members': { defaultMessage: 'Members' },
+  'spaces.role': { defaultMessage: 'Local role' },
+  'spaces.changeRole': { defaultMessage: 'Change local role?' },
+  'spaces.authorityWarning': {
+    defaultMessage: 'Access changes take effect immediately, including for open sessions.',
+  },
+  'spaces.revokeMember': { defaultMessage: 'Revoke membership?' },
+  'spaces.revoke': { defaultMessage: 'Revoke' },
+  'spaces.inviteAccount': { defaultMessage: 'Invite an existing account' },
+  'spaces.inviteHint': {
+    defaultMessage:
+      'Enter the email of an existing manager account. Joining requires explicit acceptance in Personal → Spaces. Invitations expire after seven days.',
+  },
+  'spaces.email': { defaultMessage: 'Account email' },
+  'spaces.invite': { defaultMessage: 'Invite' },
+  'spaces.sentInvitations': { defaultMessage: 'Sent invitations' },
+  'spaces.accepted': { defaultMessage: 'Accepted' },
+  'spaces.revoked': { defaultMessage: 'Revoked' },
+  'spaces.expired': { defaultMessage: 'Expired' },
+  'spaces.pending': { defaultMessage: 'Pending acceptance' },
+  'spaces.revokeInvitation': { defaultMessage: 'Revoke invitation?' },
+  'spaces.leave': { defaultMessage: 'Leave organization' },
+  'spaces.leaveWarning': {
+    defaultMessage: 'You will lose membership access immediately. Content ownership is preserved.',
+  },
+  'spaces.invitations': { defaultMessage: 'Invitations to join' },
+  'spaces.acceptInvitation': { defaultMessage: 'Accept invitation?' },
+  'spaces.acceptWarning': {
+    defaultMessage: 'Join this organization with the indicated local role.',
+  },
+  'spaces.accept': { defaultMessage: 'Accept' },
+  'spaces.disabled': { defaultMessage: 'Organizations are disabled for this installation.' },
+  'spaces.title': { defaultMessage: 'Spaces' },
+  'spaces.localDescription': {
+    defaultMessage: 'Manage roles and membership within this organization’s permission ceiling.',
+  },
+  'spaces.description': {
+    defaultMessage: 'Accept invitations and administer authorized organizations.',
+  },
+  'spaces.refresh': { defaultMessage: 'Refresh access' },
+  'spaces.owner': { defaultMessage: 'Owner' },
+  'spaces.author': { defaultMessage: 'Created by' },
+  'spaces.organization': { defaultMessage: 'Organization' },
+  'spaces.createIn': { defaultMessage: 'Create in' },
+  'spaces.chooseDestination': { defaultMessage: 'Choose a destination' },
+  'spaces.noDestinations': {
+    defaultMessage: 'You have no authorized creation destinations for this type.',
+  },
+  'spaces.destinationTitle': { defaultMessage: 'Change creation destination?' },
+  'spaces.notOwner': {
+    defaultMessage:
+      'Editing this content requires ownership or permission to edit any content of this type.',
+  },
+
   'contentEdit.editorOptions': { defaultMessage: 'Editor options' },
   'contentEdit.publishAction': { defaultMessage: 'Publish' },
   'schedules.editorTitle': { defaultMessage: 'Publication schedule' },

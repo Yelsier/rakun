@@ -5,11 +5,11 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. Deliveries 1 and 2
-are implemented: explicit ownership, migration, the optional tenant domain and
-core manager isolation are available. Deliveries 3–7 remain pending. The built-in
-manager space workflows, public tenant route mappings and accepted transfers are
-not available yet. Keep tenant activation out of production until the remaining
+The functional model below captures the agreed requirements. Deliveries 1–3
+are implemented: explicit ownership, migration, the optional tenant domain,
+core manager isolation and built-in manager space workflows are available.
+Deliveries 4–7 remain pending. Public tenant route mappings and accepted transfers
+are not available yet. Keep tenant activation out of production until the remaining
 integration and isolation surfaces have been verified.
 
 Names for new fields other than `owner`, operations, permissions, and events will
@@ -644,6 +644,75 @@ production before all isolation surfaces have been verified.
   actions.
 - Browser checks cover permissions, empty states, errors, mobile layouts, and
   the full administration and creation flow.
+
+**Implemented outcome (2026-12-27)**
+
+- The manager's `/spaces` screen supports organization creation and deletion,
+  ceiling configuration, local role editing, member role assignment/revocation,
+  invitations to existing accounts and leaving. Incoming invitations appear in
+  Personal and require explicit acceptance. All destructive actions use the
+  shared confirmation dialogs; ceiling changes first display affected roles and
+  permission removals, then apply the confirmed impact with its expected revision.
+- Active-space selection uses the typed client context and keeps global and local
+  authority separate. `manager.spaces` supplies global grants, per-organization
+  effective grants/ceilings and the available ceiling catalog. Member administrators
+  can list assignable roles without receiving role-editing authority. Local
+  invitation listing and exact-email invitations avoid exposing a global account
+  directory. Existing API error, mutation and safe domain auditing is preserved.
+- Each space has its own query client, media provider and fresh form/selection
+  state. Space-bound HTTP/custom clients propagate the immutable tenant context
+  to built-in and plugin operations; query identities include their space.
+  Collaboration persistence, presence and realtime subscriptions are partitioned
+  too. The selected space is validated and remembered per account, manager base
+  path and browser tab. Authority refreshes on focus, every ten seconds and after
+  authority mutations; the server still checks every operation immediately.
+- “Create in” offers only destinations with effective creation permission and
+  defaults to the active space. Changing destination clears the previous form and
+  scopes fields, relations, templates, previews and media to that destination.
+  Successful creation switches the manager to the destination and opens the result;
+  creation in the same space also refreshes its previous list cache.
+- Content actions, bulk selection and module/media controls recognize tenant
+  ownership within the active space. Lists, editors and media details distinguish
+  owner from original author. Account refreshes cannot replace local authority
+  with the global role; logout and session expiry clear authenticated space state.
+- Prepared binary uploads now carry the tenant header alongside the actor/space
+  bound token. Browser validation also exposed and fixed Express's undefined
+  middleware `body` being mistaken for a Fetch body, and local storage's `ENOENT`
+  needing the existing missing-object classification. Other storage failures still
+  reject uploads. These fixes retain bounded reads and persistent upload auditing.
+- Static English and complete Spanish messages cover the workflows in catalog
+  version 25. Core, manager and locale source manuals document the supported
+  behavior and custom-client requirements. Public routes and transfers remain
+  outside this delivery.
+
+**Verification recorded for this delivery**
+
+- Final tenant integration suite: 20 tests / 126 assertions pass on an isolated
+  MongoDB replica set with durable commands. Standalone MongoDB passes 19 tests /
+  120 assertions, with only the durable publication-task case skipped. Coverage
+  includes destination permissions, exact-email invitations and explicit acceptance,
+  local member/role authority, ceiling impact/revisions, revocation, isolation and
+  prepared binary upload context.
+- Ownership regression: 17 tests / 82 assertions pass on the replica set. Binary
+  uploads pass 13 tests / 77 assertions, including Express middleware bodies,
+  missing local objects, rejection of other storage errors, bounded reads and audit.
+  API tracing/audit passes six tests / 21 assertions.
+- Seven targeted manager suites pass 21 tests / 75 assertions, covering HTTP and
+  custom transports, plugin requests, Personal overrides, cache identities,
+  account-refresh authority, ownership, realtime, IndexedDB, media, permission
+  editing and module pickers. The new manager screens/helpers pass ESLint.
+- The complete monorepo build and core type tests pass. A final core rebuild and
+  upload regression run cover the last local-storage compatibility fix.
+- A dedicated agent-browser session on isolated Express/Vite fixtures verifies
+  organization/role creation, invitations and explicit acceptance, Personal/Acme
+  creation and ownership/authorship, Acme own access, Beta read-only actions and
+  its exclusion from unauthorized creation destinations, form resets, cache
+  refresh after same-space creation, space persistence after reload and logout.
+  Mobile checks at 390px verify the space selector and document-width containment.
+  Final browser checks verify the ceiling reduction preview names the affected
+  role and removed grants, explicit confirmation changes its revision/ceiling,
+  and a real private binary upload succeeds with the correct tenant owner, space
+  and original actor.
 
 ### Delivery 4. Routes, mappings, and public context
 

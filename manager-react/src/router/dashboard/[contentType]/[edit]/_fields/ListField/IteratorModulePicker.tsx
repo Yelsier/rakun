@@ -1,6 +1,6 @@
 'use client'
 
-import { isUserOwner } from '@rakun-kit/core/client'
+import { isManagerOwner } from '@/state/permissions'
 
 import { useTranslations } from '@/i18n'
 
@@ -266,12 +266,14 @@ const canPerformModuleAction = ({
   action,
   contentType,
   owner,
+  tenantId,
   currentUserId,
   hasAnyPermission,
 }: {
   action: 'updateAny' | 'deleteAny'
   contentType: IteratorModuleContentType
   owner?: unknown
+  tenantId?: string
   currentUserId: string
   hasAnyPermission: ReturnType<typeof useSession>['hasAnyPermission']
 }) => {
@@ -283,7 +285,7 @@ const canPerformModuleAction = ({
 
   const ownPermissions = getEncodedContentPermissions(contentType, ['own'])
 
-  return isUserOwner({ owner }, currentUserId) && hasAnyPermission(ownPermissions)
+  return isManagerOwner({ owner, tenantId }, currentUserId, tenantId) && hasAnyPermission(ownPermissions)
 }
 
 export const IteratorModulePickerDialog = ({
@@ -301,7 +303,7 @@ export const IteratorModulePickerDialog = ({
   const t = useTranslations()
   const managerClient = useManagerClient()
   const { getTranslation } = useLanguage()
-  const { hasAnyPermission, user } = useSession()
+  const { hasAnyPermission, user, tenantId } = useSession()
   const deleteModule = useManagerMutation('manager.delete')
   const preventCloseAutoFocus = useRef(false)
   const [open, setOpen] = useState(false)
@@ -372,6 +374,7 @@ export const IteratorModulePickerDialog = ({
               action: 'deleteAny',
               contentType: option.contentType,
               owner: item.owner,
+              tenantId,
               currentUserId: user._id,
               hasAnyPermission,
             }),
@@ -379,6 +382,7 @@ export const IteratorModulePickerDialog = ({
               action: 'updateAny',
               contentType: option.contentType,
               owner: item.owner,
+              tenantId,
               currentUserId: user._id,
               hasAnyPermission,
             }),

@@ -152,8 +152,9 @@ protects a reserved technical Unknown user. Generic saves and restores cannot
 transfer ownership, and user deletion is blocked while content is still owned.
 Read [ownership.md](ownership.md) before upgrading, importing legacy content or
 implementing a custom manager. Optional tenant domain contracts and core isolation
-are described in [tenants.md](tenants.md). Manager space screens, contextual public
-routes and accepted transfers remain separate, pending deliveries.
+are described in [tenants.md](tenants.md). The React manager includes space selection,
+organization administration, invitations and creation destinations. Contextual
+public routes and accepted transfers remain separate, pending deliveries.
 
 ## ORM transactions
 

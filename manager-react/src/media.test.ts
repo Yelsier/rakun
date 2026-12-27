@@ -26,11 +26,13 @@ describe('media upload file names', () => {
         key: 'public/uploads/file.png',
         access: 'public',
         uploadToken: 'upload-token',
+        headers: { 'x-rakun-tenant': '111111111111111111111111' },
       },
       apiBase: 'http://localhost',
       fetchImpl,
     })
 
+    expect(requestHeaders?.get('x-rakun-tenant')).toBe('111111111111111111111111')
     expect(requestHeaders?.get('x-cms-upload-file-name')).toBe(
       encodeURIComponent(fileName),
     )

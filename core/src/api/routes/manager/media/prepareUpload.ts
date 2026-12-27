@@ -66,6 +66,12 @@ const prepareUploadHandlerImpl = async ({
     });
     return {
       ...prepared,
+      headers: {
+        ...prepared.headers,
+        ...(getSpaceContext()?.tenantId
+          ? { 'x-rakun-tenant': getSpaceContext()!.tenantId! }
+          : {}),
+      },
       uploadToken: createMediaUploadToken({
         key: prepared.key,
         access: prepared.access,

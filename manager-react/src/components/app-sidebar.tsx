@@ -1,5 +1,8 @@
+import { SpaceSelector } from '@/spaces/selector'
+import { useManagerSpace } from '@/spaces/context'
 import {
   Bug,
+  Building2,
   CalendarClock,
   ExternalLink,
   HelpCircle,
@@ -232,10 +235,16 @@ export function AppSidebar({
   secondaryItems?: ManagerSidebarItem[]
 }) {
   const t = useTranslations()
+  const space = useManagerSpace()
   const { hasCurrentTour, startCurrentTour } = useManagerHelp()
   const pluginRegistry = useManagerPlugins()
   const { hasPermissions, hasAnyPermission } = useSession()
-  const resolvedSecondaryItems = secondaryItems ?? getDefaultSecondaryNavItems(basePath, t)
+  const resolvedSecondaryItems = secondaryItems ?? [
+    ...(space?.data.enabled ? [{
+      title: t('spaces.title'), url: getManagerPathHref('/spaces', { basePath }), icon: Building2,
+    }] : []),
+    ...getDefaultSecondaryNavItems(basePath, t),
+  ]
   const contentTypeItems = getContentTypeNavItems(
     contentTypes,
     basePath,
@@ -333,6 +342,7 @@ export function AppSidebar({
             </SidebarMenuAction>
           </SidebarMenuItem>
         </SidebarMenu>
+        <SpaceSelector />
       </SidebarHeader>
 
       <SidebarContent>

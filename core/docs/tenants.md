@@ -1,10 +1,10 @@
 # Optional tenants: core domain and isolation
 
-This is delivery 2 of the tenant plan. The core domain and manager operation
-contracts are available for integration. The built-in manager space selector,
-administration screens and creation destinations belong to delivery 3. Tenant
-route mappings and contextual public URLs belong to delivery 4. Transfers and
-moves are unavailable. Keep this capability out of production until the complete
+Deliveries 2 and 3 of the tenant plan provide the core domain, manager operation
+contracts and the built-in React manager workflows. The manager supports active
+spaces, global organization/ceiling administration, local roles/members,
+invitation acceptance and authorized creation destinations. Tenant route mappings
+and contextual public URLs belong to delivery 4. Transfers and moves are unavailable. Keep this capability out of production until the complete
 integration and isolation checks in the tenant plan have been completed.
 
 ## Activation and context
@@ -62,7 +62,9 @@ must resolve inside the same space and be readable by the actor.
 The hidden built-in entities are `Tenant`, `TenantRole`, `TenantMembership` and
 `TenantInvitation`, exported through `/internal-content-types`. Manage authority
 through the operations below; generic manager CRUD cannot access these entities.
-Global user and role records remain separate from local roles.
+Global user and role records remain separate from local roles. Local role listing
+is available to role administrators and member administrators so the latter can
+assign an existing role without gaining permission to create or change roles.
 
 | Permission                  | Scope and purpose                                                                  |
 | --------------------------- | ---------------------------------------------------------------------------------- |
@@ -89,20 +91,23 @@ The generic manager client can call them without adapter-specific routes:
 
 | Operation                                    | Input / outcome                                                                                                                       |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `manager.spaces`                             | Enabled state, available organizations and effective permission identifiers.                                                          |
-| `manager.tenants.list`                       | Global administration summaries.                                                                                                      |
+| `manager.spaces`                             | Enabled state, active `permissions`, separate `globalPermissions`, tenant `availablePermissions`, and authorized organizations with `id`, `name`, `ceiling`, `revision`, and effective `permissions`.                                                          |
+| `manager.tenants.list`                       | Global administration summaries; requires any of create, ceiling configure or delete authority.                                                                                                      |
 | `manager.tenants.create`                     | `name`, `ceiling`, `initialRoleName`; provisions the creator's initial membership.                                                    |
 | `manager.tenants.delete`                     | `tenantId`; requires no content, media, folders or templates in the space.                                                            |
-| `manager.tenants.ceiling.preview`            | `tenantId`, `ceiling`, `expectedRevision`; returns affected role IDs and removed permissions.                                         |
+| `manager.tenants.ceiling.preview`            | `tenantId`, `ceiling`, `expectedRevision`; returns affected role IDs, optional display names and removed permissions.                                         |
 | `manager.tenants.ceiling.apply`              | Same input plus the preview's `affectedRoles`; rejects stale revisions or impact.                                                     |
 | `manager.tenant.roles.list/save/delete`      | Active tenant; save accepts optional `id`, `name`, `permissions`. Delete rejects roles used by active members or pending invitations. |
 | `manager.tenant.members.list/setRole/revoke` | Active tenant; role changes require an existing active member.                                                                        |
 | `manager.tenant.leave`                       | Revokes the caller's membership without requiring a management permission.                                                            |
+| `manager.tenant.invitations.list`            | Local member administrators can inspect invitations in the active tenant, including safe account/role/organization display names and status. |
+| `manager.tenant.invitations.inviteAccount`   | Local member administrators invite an existing account by exact `email` and local `roleId`; does not expose a global user directory. |
 | `manager.tenant.invitations.create/revoke`   | Active tenant; creation accepts existing `userId` and local `roleId`.                                                                 |
 | `manager.invitations.list/accept`            | The current account's invitations; acceptance takes an invitation `id`.                                                               |
 
 Invitations expire after seven days. They target existing accounts, are visible
-through the API, and do not send mail or implement registration. Acceptance is
+in the manager's Personal → Spaces inbox and through the API. They do not send
+mail or implement registration. Acceptance is
 explicit and rechecks the inviter's current membership/authority, target role,
 organization and expiry. Revocation and leaving invalidate prior invitations,
 including those backing accepted memberships, so a delayed write or retry cannot
@@ -116,6 +121,45 @@ restricted. Preview/apply again with the current revision to finish trimming.
 Administration, invitations, membership outcomes and ceiling phases emit safe
 persistent events alongside automatic API error and mutation auditing. Names,
 content, credentials and invitation payloads are not copied into those events.
+
+## Built-in manager workflows
+
+`ManagerBrowserApp`, `ManagerRuntimeApp` and `ManagerAppProvider` resolve the
+current spaces and effective grants before rendering authenticated content.
+Spaces are remembered per account, manager base path and browser tab; stored IDs
+are validated against fresh server authority. Selecting another active space
+confirms discarding unsaved forms and selections and opens its dashboard.
+
+Personal → Spaces shows incoming invitations and authorized global organization
+administration. Within an organization, Spaces manages local roles, members and
+sent invitations. Ceiling changes always preview removed permissions by role,
+then apply the confirmed impact with its expected revision. Deleting roles,
+revoking membership, leaving and deleting organizations use explicit confirmation.
+Server guards remain authoritative for stale revisions, roles in use and nonempty
+organizations.
+
+“Create in” defaults to the active space and offers only destinations with the
+content type's effective `own` grant. Changing destination resets the creation
+form and its media/relation/template context. The active manager space switches
+after successful creation to open the result. Personal ownership starts with the
+actor; organization ownership starts with that organization. `createdBy` remains
+the actor. Existing content cannot be moved or reassigned through this selector.
+
+The manager refreshes authority on focus, every ten seconds and after authority
+mutations. Permission changes replace the affected UI state; loss of membership
+returns to Personal. API requests recheck authority immediately, independently of
+that UI refresh interval. A transport outage preserves a previously authorized
+local editing session; it does not permit server mutations without authorization.
+Space changes use separate query caches, media picker
+providers and form state; collaboration persistence, presence and realtime topics
+also include the space. Content lists and editors distinguish owner and author.
+Custom transports must honor the request's `tenantId` and `headers`; see the
+manager manual for `createSpaceManagerClient` and cache integration.
+
+Media preparation includes `x-rakun-tenant` in its returned upload `headers`
+when a tenant is active. Binary upload clients must forward the prepared headers,
+in addition to the signed upload token; both context and actor are checked before
+consuming or storing the file. The built-in upload/replacement helpers do this.
 
 ## Editorial state, files and deferred work
 

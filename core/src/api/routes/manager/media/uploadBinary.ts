@@ -103,7 +103,9 @@ const readBodyBuffer = async (
     chunks.push(buffer);
   };
 
-  if ("body" in req) {
+  // Express may add an undefined `body` property to an IncomingMessage.
+  // Node streams are identified by their event API, not by that property.
+  if (!("on" in req)) {
     if (req.signal?.aborted)
       throw new UploadBodyError("Upload body was aborted", 400);
     if (!req.body) return Buffer.alloc(0);
@@ -198,7 +200,8 @@ export const isMissingStorageObjectError = (error: unknown): boolean => {
     value.name === "NotFound" ||
     value.name === "NoSuchKey" ||
     value.code === "NotFound" ||
-    value.code === "NoSuchKey"
+    value.code === "NoSuchKey" ||
+    value.code === "ENOENT"
   );
 };
 
@@ -551,7 +554,7 @@ export async function handleMediaBinaryUpload(
       message: "Unknown upload error",
     });
   } finally {
-    if ("body" in req) {
+    if (!("on" in req)) {
       if (req.body && !req.body.locked)
         void req.body.cancel().catch(() => undefined);
     } else {
