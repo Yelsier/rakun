@@ -411,8 +411,8 @@ production before all isolation surfaces have been verified.
 | --- | --- | --- | --- |
 | 1 | Explicit ownership, permissions, and migration without tenants. | None. | Implemented. |
 | 2 | Tenant domain, memberships, ceilings, and core isolation. | 1. | Implemented. |
-| 3 | Administration and work by space in the manager. | 2. | Pending. |
-| 4 | Shared routes, mappings, and public context. | 2 and 3. | Pending. |
+| 3 | Administration and work by space in the manager. | 2. | Implemented. |
+| 4 | Shared routes, mappings, and public context. | 2 and 3. | Implemented. |
 | 5 | Ownership requests and acceptance within the same space. | 1 through 4. | Pending. |
 | 6 | Moves between spaces with variants and dependencies. | 5. | Pending. |
 | 7 | Full integration, compatibility, and release preparation. | 1 through 6. | Pending. |
