@@ -26,7 +26,7 @@ Currently the public locale entrypoint is `@rakun-kit/manager-locales/es`.
 The complete Spanish pack includes the scheduling calendar/agenda, contextual
 content and backup scheduling forms, cancellation/deletion/reactivation controls and scheduled-content
 save confirmation, plus Debug → Events and execution diagnostics.
-It matches manager catalog version 25, including spaces, organizations and ceilings,
+It matches manager catalog version 26, including public tenant route mappings, spaces, organizations and ceilings,
 local roles and members, invitation acceptance, creation destinations and separate
 ownership/authorship labels, plus the grouped permission editor and its search and
 selection controls. English remains built into manager-react.

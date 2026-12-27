@@ -1,3 +1,4 @@
+import { getRakunBootstrapOptions } from '../../../bootstrapState'
 import { Route, RouteMap } from '../../../internal-content-types'
 import { DEFAULT_STATIC_PAGE_TTL } from '../../../schemas/web/page'
 import type { StaticPathsOutput } from '../../../schemas/web/staticPaths'
@@ -27,6 +28,7 @@ export const buildStaticPathsOutput = (
 }
 
 export const getStaticPaths = async (): Promise<StaticPathsOutput> => {
+  if (getRakunBootstrapOptions()?.tenants?.publicContext) return { items: [] }
   const db = await getMongoService()
   const [routes, routeMap] = await Promise.all([
     db.list(Route, {

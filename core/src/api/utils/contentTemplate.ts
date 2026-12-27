@@ -1,3 +1,4 @@
+import { getPublicContext } from '../../tenants/publicContext'
 import { getSpaceContext } from '../../tenants/context'
 import { validateManagerReferences } from '../../tenants/persistence'
 import { getCommandScope } from "../../commands/context";
@@ -60,7 +61,7 @@ export const getContentTemplate = async (
 
   const template = await db.find(ContentTemplate, {
     contentType: contentType.name,
-    tenantId: getSpaceContext()?.tenantId ?? null,
+    tenantId: getSpaceContext()?.tenantId ?? getPublicContext()?.contentTenantId ?? null,
   } as never);
   if (!template) return { configured: false };
 
@@ -106,7 +107,7 @@ export const saveContentTemplate = async ({
   await validateManagerReferences(contentType, { modules: value }, db);
   const current = await db.find(ContentTemplate, {
     contentType: contentType.name,
-    tenantId: getSpaceContext()?.tenantId ?? null,
+    tenantId: getSpaceContext()?.tenantId ?? getPublicContext()?.contentTenantId ?? null,
   } as never);
 
   if (!current) {

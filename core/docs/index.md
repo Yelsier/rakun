@@ -153,8 +153,8 @@ transfer ownership, and user deletion is blocked while content is still owned.
 Read [ownership.md](ownership.md) before upgrading, importing legacy content or
 implementing a custom manager. Optional tenant domain contracts and core isolation
 are described in [tenants.md](tenants.md). The React manager includes space selection,
-organization administration, invitations and creation destinations. Contextual
-public routes and accepted transfers remain separate, pending deliveries.
+organization administration, invitations and creation destinations. Tenant route mappings reuse published listing pages and propagate a separate public
+context through queries and derived URLs. Accepted transfers remain pending.
 
 ## ORM transactions
 

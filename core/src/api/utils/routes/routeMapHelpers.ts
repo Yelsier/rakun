@@ -1,3 +1,7 @@
+import { throwAppError } from "../../../lib/errors";
+import { applyTenantRouteMappings } from "../../../tenants/routeMappings";
+import { withoutPublicContext } from "../../../tenants/publicContext";
+import { tenantsEnabled, withoutSpace } from "../../../tenants/context";
 import {
   getCommandScope,
   mapSequential,
@@ -19,7 +23,11 @@ import {
   LOCALE_VARIANT_GROUP_FIELD,
   LOCALE_VARIANT_ROLE_FIELD,
 } from "../../../lib/localeVariants";
-import { DataInput, DBOutput, TranslatableValue } from "../../../lib/types";
+import type {
+  DataInput,
+  DBOutput,
+  TranslatableValue,
+} from "../../../lib/types";
 import { DbErrorConflict, type DBService } from "../../../orm/dbService";
 
 export type UnknownItem = {
@@ -69,13 +77,15 @@ export const filterVisibleRouteMapEntries = async <T extends RouteMapTarget>(
       const ids = Array.from(
         new Set(contentTypeEntries.map((entry) => entry.contentTypeId)),
       );
-      const { items } = await db.list(contentType, {
-        filter: { _id: { $in: ids } },
-        options: {
-          limit: "all",
-          fields: ["_visibility", "_trashed"],
-        },
-      });
+      const { items } = await withoutPublicContext(() =>
+        db.list(contentType, {
+          filter: { _id: { $in: ids } },
+          options: {
+            limit: "all",
+            fields: ["_visibility", "_trashed"],
+          },
+        }),
+      );
 
       for (const item of items) {
         if (
@@ -101,13 +111,15 @@ export async function loadRouteData(): Promise<{
   routeSettings: DBOutput<RouteSettings> | null;
   db: DBService;
 }> {
-  const db = await getMongoService();
-  const routes = await syncConfiguredRoutes();
-  const languages = await getLanguages();
-  const routeSettings = await db.find(RouteSettings, {
-    key: "default",
+  return withoutSpace(async () => {
+    const db = await getMongoService();
+    const routes = await syncConfiguredRoutes();
+    const languages = await getLanguages();
+    const routeSettings = await db.find(RouteSettings, {
+      key: "default",
+    });
+    return { routes, languages, routeSettings, db };
   });
-  return { routes, languages, routeSettings, db };
 }
 
 export const isHomePageRouteItem = ({
@@ -140,6 +152,7 @@ export const getParentPath = (
   routes: readonly DBOutput<Route>[],
   languages: readonly DBOutput<Language>[],
   translationLanguages: readonly DBOutput<Language>[] = languages,
+  mapTenants = true,
 ): Promise<string> =>
   (async () => {
     const parentRelation = route.parent as DBOutput<Route> | undefined;
@@ -150,24 +163,35 @@ export const getParentPath = (
     if (!parent) return "";
 
     const db = await getMongoService();
-    const parentItem = await db.get(
+    let parentItem = await db.get(
       getContentTypeByName(parent.contentType as string)!,
       (item[parentRelationField] as { _id: string })._id,
     );
+    const assignment = await db.find(RouteLocaleVariant, {
+      routeId: parent._id,
+      groupId: getLocaleVariantGroupId(parentItem),
+      languageId: language._id,
+    });
+    if (assignment)
+      parentItem = await db.get(
+        getContentTypeByName(parent.contentType)!,
+        assignment.documentId,
+      );
     const parentSlug = parentItem[
       parent.field as string
     ] as TranslatableValue<string>;
 
     const parentPath = await getParentPath(
-      item,
+      parentItem as UnknownItem,
       parent,
       language,
       routes,
       languages,
       translationLanguages,
+      mapTenants,
     );
 
-    return `/${parentPath}/${translate(
+    const path = `/${parentPath}/${translate(
       parent.basePath as TranslatableValue<string>,
       language,
       [...translationLanguages],
@@ -175,6 +199,29 @@ export const getParentPath = (
       /\/\/+/g,
       "/",
     );
+    if (!mapTenants || typeof parentItem.tenantId !== "string") return path;
+    const prefix = getLanguagePathPrefix(language);
+    const mapped = await applyTenantRouteMappings(
+      [
+        {
+          _type: "RouteMap",
+          routeId: parent._id,
+          contentType: parent.contentType,
+          contentTypeId: parentItem._id,
+          languageId: language._id,
+          publicTenantId: parentItem.tenantId,
+          path: `/${prefix}/${path}/`.replace(/\/\/+/g, "/"),
+        },
+      ],
+      undefined,
+      false,
+    );
+    if (!mapped.length)
+      throwAppError("CONFLICT", { key: "TENANT_MAPPING_PAGE_UNAVAILABLE" });
+    const mappedPath = mapped[0].path;
+    return prefix && mappedPath.startsWith(`/${prefix}/`)
+      ? mappedPath.slice(prefix.length + 1)
+      : mappedPath;
   })();
 
 export const getLanguagePathPrefix = (language: DBOutput<Language>): string =>
@@ -219,6 +266,7 @@ export const getRouteFields = (route: DBOutput<Route>) => {
     LOCALE_VARIANT_GROUP_FIELD,
     LOCALE_VARIANT_ROLE_FIELD,
     "_visibility",
+    ...(tenantsEnabled() ? ["tenantId"] : []),
     "_trashed",
     "createdAt",
     "updatedAt",
@@ -312,6 +360,7 @@ export const generateRouteMapItems = (
   routeSettings: DBOutput<RouteSettings> | null,
   translationLanguages: readonly DBOutput<Language>[] = languages,
   localeVariants: readonly RouteLocaleVariantRecord[] = [],
+  mapTenants = true,
 ) =>
   (async () => {
     const result: RouteMapItemInput[] = [];
@@ -347,8 +396,12 @@ export const generateRouteMapItems = (
           routes,
           languages,
           translationLanguages,
+          mapTenants,
         );
         result.push({
+          ...(typeof item.tenantId === "string"
+            ? { publicTenantId: item.tenantId }
+            : {}),
           contentTypeId: item._id,
           contentType: route.contentType as string,
           variantGroupId: group.groupId,
@@ -368,7 +421,9 @@ export const generateRouteMapItems = (
         });
       }
     }
-    return result;
+    return mapTenants
+      ? applyTenantRouteMappings(result, undefined, false)
+      : result;
   })();
 
 export async function updateRouteMapEntries(
@@ -395,15 +450,17 @@ export async function updateRouteMapEntries(
 export async function assertRouteMapEntriesAvailable(
   routesMap: RouteMapItemInput[],
 ): Promise<void> {
-  const db = await getMongoService();
+  return withoutSpace(async () => {
+    const db = await getMongoService();
 
-  for (const route of routesMap) {
-    const resolution = await resolveRouteMapEntry(db, route);
+    for (const route of routesMap) {
+      const resolution = await resolveRouteMapEntry(db, route);
 
-    if (resolution.action === "conflict") {
-      throwRoutePathConflict(route, resolution.existing);
+      if (resolution.action === "conflict") {
+        throwRoutePathConflict(route, resolution.existing);
+      }
     }
-  }
+  });
 }
 
 const getRouteMapIdentity = (
@@ -414,12 +471,14 @@ const getRouteMapIdentity = (
     | "languageId"
     | "routeId"
     | "variantGroupId"
+    | "tenantMappingId"
   >,
 ) => ({
   contentType: route.contentType,
   routeId: route.routeId,
   languageId: route.languageId,
   variantGroupId: route.variantGroupId ?? route.contentTypeId,
+  tenantMappingId: route.tenantMappingId ?? null,
 });
 
 const routeMapIdentityKey = (
@@ -430,6 +489,7 @@ const routeMapIdentityKey = (
     | "languageId"
     | "routeId"
     | "variantGroupId"
+    | "tenantMappingId"
   >,
 ) => {
   const identity = getRouteMapIdentity(route);
@@ -438,6 +498,7 @@ const routeMapIdentityKey = (
     identity.routeId,
     identity.languageId,
     identity.variantGroupId,
+    identity.tenantMappingId ?? "",
   ].join(":");
 };
 
@@ -458,6 +519,7 @@ const isSameRouteMapOwner = (
   existing: DBOutput<RouteMap>,
   next: RouteMapItemInput,
 ) =>
+  (existing.tenantMappingId ?? null) === (next.tenantMappingId ?? null) &&
   existing.contentType === next.contentType &&
   String(existing.routeId) === String(next.routeId) &&
   String(existing.variantGroupId ?? existing.contentTypeId) ===
@@ -483,9 +545,18 @@ const resolveRouteMapEntry = async (
       routeId: route.routeId,
       languageId: route.languageId,
       contentTypeId: route.variantGroupId ?? route.contentTypeId,
+      tenantMappingId: route.tenantMappingId ?? null,
     }));
 
   if (existingByIdentity) {
+    const destination = await db.find(RouteMap, { path: route.path });
+    if (
+      destination &&
+      destination._id !== existingByIdentity._id &&
+      !isSameRouteMapOwner(destination, route) &&
+      !(await isStaleRouteMapEntry(db, destination))
+    )
+      return { action: "conflict", existing: destination };
     return { action: "update", existing: existingByIdentity };
   }
 

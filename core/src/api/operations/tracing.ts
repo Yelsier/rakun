@@ -1,3 +1,4 @@
+import { resolvePublicContext, withPublicContext } from '../../tenants/publicContext'
 import { withManagerSpace } from '../../tenants/context'
 import type { RakunRequestContext } from '../context'
 import { Logger } from '../../lib/Logger'
@@ -78,9 +79,7 @@ const sanitizeTraceValue = (value: unknown, depth = 0, seen = new WeakSet<object
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).map(([key, item]) => [
       key,
-      isSensitiveTraceKey(key)
-        ? REDACTED_TRACE_VALUE
-        : sanitizeTraceValue(item, depth + 1, seen),
+      isSensitiveTraceKey(key) ? REDACTED_TRACE_VALUE : sanitizeTraceValue(item, depth + 1, seen),
     ])
   )
 }
@@ -111,9 +110,23 @@ const traceOperation = (name: string, operation: AnyRakunOperation): AnyRakunOpe
     resolve: async (args: { ctx: RakunRequestContext; input: unknown }) => {
       addOperationStartTrace(name, args.input)
       try {
-        const result = name.startsWith('manager.') && !name.startsWith('manager.auth.') && operation.access !== 'public'
-          ? await withManagerSpace(args.ctx, (ctx) => operation.resolve({ ...args, ctx } as never))
-          : await operation.resolve(args as never)
+        const result =
+          name.startsWith('manager.') &&
+          !name.startsWith('manager.auth.') &&
+          operation.access !== 'public'
+            ? await withManagerSpace(args.ctx, (ctx) =>
+                operation.resolve({ ...args, ctx } as never)
+              )
+            : name.startsWith('web.') && name !== 'web.previewPage' && name !== 'web.page'
+              ? await withPublicContext(
+                  await resolvePublicContext({
+                    path: (args.input as { path?: string } | undefined)?.path,
+                    tenantId: (args.input as { tenantId?: string } | undefined)?.tenantId,
+                    headers: args.ctx.req?.headers,
+                  }),
+                  () => operation.resolve(args as never)
+                )
+              : await operation.resolve(args as never)
         addOperationSuccessTrace(name, result)
         return result
       } catch (error) {

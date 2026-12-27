@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 25
+export const MANAGER_CATALOG_VERSION = 26
 
 export const managerMessages = {
   'spaces.active': { defaultMessage: 'Active space' },
@@ -47,6 +47,15 @@ export const managerMessages = {
   'spaces.roleCeilingHint': {
     defaultMessage: 'Only permissions within this organization’s ceiling can be granted.',
   },
+  'spaces.routes': { defaultMessage: 'Public routes' },
+  'spaces.route': { defaultMessage: 'Detail route' },
+  'spaces.routePage': { defaultMessage: 'Listing page' },
+  'spaces.routeShared': { defaultMessage: 'Shared route without an organization segment' },
+  'spaces.routeSlug': { defaultMessage: 'Organization segment' },
+  'spaces.routeHint': { defaultMessage: 'A listing page reuses its content under the organization segment. Changes to its URL update the derived routes. Conflicting URLs cannot be saved.' },
+  'spaces.createMapping': { defaultMessage: 'Add route mapping' },
+  'spaces.deleteMapping': { defaultMessage: 'Delete route mapping' },
+  'spaces.routeDeleteWarning': { defaultMessage: 'Contextual URLs will be removed. Details will use the shared route if their URLs are available.' },
   'spaces.roles': { defaultMessage: 'Local roles' },
   'spaces.createRole': { defaultMessage: 'Create role' },
   'spaces.deleteRole': { defaultMessage: 'Delete role?' },

@@ -61,9 +61,13 @@ export function PermissionsEditor({
     return key ? t(key) : decodeCamelCase(section)
   }
   const resourceLabel = (resource: string, section: string) =>
-    section === 'tenant' && resource === 'members' ? t('spaces.members')
-      : section === 'tenant' && resource === 'roles' ? t('spaces.roles')
-      : decodeCamelCase(resource)
+    section === 'tenant' && resource === 'members'
+      ? t('spaces.members')
+      : section === 'tenant' && resource === 'roles'
+        ? t('spaces.roles')
+        : section === 'tenant' && resource === 'routes'
+          ? t('spaces.routes')
+          : decodeCamelCase(resource)
   const permissionLabel = (permission: string) => {
     const action = permission.split('.').pop()!
     const key = actionKeys.get(action)
@@ -256,7 +260,9 @@ export function PermissionsEditor({
                             htmlFor={groupId}
                             className="flex min-w-0 flex-col items-start gap-1 break-words text-sm leading-5"
                           >
-                            <span className="font-semibold">{resourceLabel(group.resource, section.id)}</span>
+                            <span className="font-semibold">
+                              {resourceLabel(group.resource, section.id)}
+                            </span>
                             <span className="text-muted-foreground text-xs font-normal">
                               {t('settings.roles.allResourcePermissions')}
                             </span>

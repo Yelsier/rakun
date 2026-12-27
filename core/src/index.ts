@@ -692,3 +692,5 @@ export * from './commands'
 export { runOwnershipMigration } from './orm/ownershipMigration'
 
 export { withManagerSpace, getSpaceContext, type TenantConfig, type SpaceContext } from './tenants/context'
+
+export { getPublicContext, withPublicContext, type PublicContext } from './tenants/publicContext'

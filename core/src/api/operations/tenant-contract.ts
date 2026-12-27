@@ -3,6 +3,26 @@ import { defineOperationContract } from './types'
 import * as s from '../../schemas/manager/tenants'
 
 export const tenantOperationContracts = () => ({
+  'manager.tenant.routes.list': defineOperationContract({
+    access: 'auth',
+    kind: 'query',
+    method: 'get',
+    output: s.tenantRouteMappingsOutput,
+  }),
+  'manager.tenant.routes.save': defineOperationContract({
+    access: 'auth',
+    kind: 'mutation',
+    method: 'post',
+    input: s.tenantRouteMappingInput,
+    output: s.tenantRouteMapping,
+  }),
+  'manager.tenant.routes.delete': defineOperationContract({
+    access: 'auth',
+    kind: 'mutation',
+    method: 'post',
+    input: z.object({ id: s.tenantId, expectedRevision: z.number().int().positive() }),
+    output: s.tenantOk,
+  }),
   'manager.spaces': defineOperationContract({
     access: 'auth',
     kind: 'query',

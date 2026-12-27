@@ -73,7 +73,7 @@ export const createHandler =
 
     const releaseTenant = await beginTenantContentWrite(
       db,
-      supportsOwnership(contentType)
+      (supportsOwnership(contentType) || contentType.name === "TenantRouteMapping")
         ? ((effectiveData as Record<string, unknown>).tenantId as string | undefined)
         : undefined,
       context

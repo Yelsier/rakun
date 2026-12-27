@@ -1,3 +1,5 @@
+import { regenerateAllRoutesMap } from '../api/utils/routes/updateRoutesMap'
+import { tenantRouteOperationImplementations } from './routeOperations'
 import {
   effectiveTenantRolePermissions as effectiveRolePermissions,
   recordPermissionCuts,
@@ -9,6 +11,7 @@ import {
   TenantRole,
   TenantMembership,
   TenantInvitation,
+  TenantRouteMapping,
   ManagerUser,
   ManagerRole,
 } from '../internal-content-types'
@@ -36,6 +39,7 @@ import {
   TENANT_ACCESS_ANY,
   TENANT_MEMBERS,
   TENANT_ROLES,
+  TENANT_ROUTES,
 } from './types'
 import type * as s from '../schemas/manager/tenants'
 
@@ -51,6 +55,7 @@ const allowedCeiling = () =>
     ),
     TENANT_MEMBERS,
     TENANT_ROLES,
+    TENANT_ROUTES,
     REVIEW_POLICY_CONFIGURE_PERMISSION,
     REVIEW_SELF_APPROVE_PERMISSION,
     'system.schedules.read',
@@ -175,6 +180,7 @@ const requireRole = async (db: DBService, tenantId: string, id: string) => {
 export const tenantOperationImplementations = (): RakunOperationImplementationMap<
   ReturnType<typeof tenantOperationContracts>
 > => ({
+  ...tenantRouteOperationImplementations(),
   'manager.spaces': {
     resolve: async ({ ctx }) =>
       withoutSpace(async () => {
@@ -262,8 +268,9 @@ export const tenantOperationImplementations = (): RakunOperationImplementationMa
         await globalAccess(ctx, ['tenants.delete'])
         const db = await getMongoService()
         await db.delete(Tenant, { _id: input.tenantId })
-        for (const ct of [TenantInvitation, TenantMembership, TenantRole])
+        for (const ct of [TenantInvitation, TenantMembership, TenantRole, TenantRouteMapping])
           await db.delete(ct, { tenantId: input.tenantId } as never)
+        await regenerateAllRoutesMap()
         await audit(ctx, 'tenant.deleted', input.tenantId)
         return ok
       }),

@@ -5,11 +5,11 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. Deliveries 1–3
+The functional model below captures the agreed requirements. Deliveries 1–4
 are implemented: explicit ownership, migration, the optional tenant domain,
-core manager isolation and built-in manager space workflows are available.
-Deliveries 4–7 remain pending. Public tenant route mappings and accepted transfers
-are not available yet. Keep tenant activation out of production until the remaining
+core manager isolation, built-in manager space workflows and contextual public
+routes are available. Deliveries 5–7 remain pending. Accepted transfers are not
+available yet. Keep tenant activation out of production until the remaining
 integration and isolation surfaces have been verified.
 
 Names for new fields other than `owner`, operations, permissions, and events will
@@ -745,6 +745,74 @@ production before all isolation surfaces have been verified.
 - The application can keep a shared website or consume the API from another
   frontend with its own metadata.
 
+**Implemented outcome (2026-12-27)**
+
+- Application-defined detail routes opt in with `tenantMapping: true`. The hidden
+  `TenantRouteMapping` entity associates a tenant/route with a shared Page family
+  and organization segment, or retains the normal shared detail namespace.
+  `manager.tenant.routes.list/save/delete` use the local `tenant.routes.manage`
+  permission, ceilings, immutable manager space and optimistic revisions.
+  The manager's Spaces screen offers creation/editing and confirmed deletion,
+  with English and Spanish catalog version 26 messages.
+- `/products` retains its aggregate public queries; `/products/acme` reuses that
+  Page with Acme context, and mapped details distinguish Acme/Beta/personal URLs.
+  Public scope has its own async context and publication/space ORM predicates,
+  applied before projections/counts. It never supplies manager authority. Hooks
+  receive `route.tenantId`; output `info.publicTenantId` stays separate from the
+  source document's `tenantId`. Application/domain resolvers, explicit public
+  tenant input and the separate public tenant header propagate the same scope.
+- Final URL generation includes contextual listing aliases, language assignments,
+  locale variants, parent/descendant routes and hidden-document identifiers.
+  Mappings retain Page family identities, including when only a non-primary
+  listing variant is published. Whole-map preflight rejects real collisions
+  before replacing routes; stale revisions and foreign mapping IDs are rejected.
+  Shared listing/route changes rebuild derived URLs. Sitemap, static generation,
+  canonical links, alternates, populated links and authorized previews use the
+  corresponding identities and scopes.
+- Shared templates and layout defaults retain their source space while dynamic
+  queries/module hooks retain the public tenant. Per-document layout overrides
+  authorize through their source and restrict module selection to its space;
+  deleting the source clears them. Synchronizing application-defined routes runs
+  outside manager ownership predicates. Lazy hook raw-database access preserves
+  tenant restrictions without breaking hooks that use the safe ORM.
+- Mapping changes use existing slug-redirect approval and invalidation reactions.
+  Generated redirects cannot override a newly occupied live URL. Distinct mapped
+  paths remain cache/static-generation identities; domain/application resolvers
+  disable path-only static generation. Explicit scoped Next requests and Bun
+  HTML/flight header requests bypass automatic caches. Express, Bun and Next
+  preserve the shared core contracts; a separate frontend still owns metadata.
+- Persistent safe mapping outcome events supplement automatic API-error and
+  successful-mutation logging. Source manuals describe contracts, public versus
+  manager context, host/cache rules and standalone recovery. Standalone retains
+  the existing inline-command guarantees; transactional rollback and concurrent
+  command guarantees require the existing durable event mode. Transfers remain
+  outside this delivery.
+
+**Verification recorded for this delivery**
+
+- The public-route integration suite passes 15 tests / 65 assertions on an
+  isolated MongoDB replica set with durable commands. Standalone passes 14 tests /
+  61 assertions, skipping only the transactional concurrency case. It covers shared/Acme/Beta
+  catalogs, identical detail slugs, personal/segment collisions, safe error logs,
+  mapping revisions/permissions, derived URL updates, scoped counts/projections,
+  sitemap/static paths, application/domain context, previews, canonical links,
+  locale variants/parents, shared layout defaults and tenant overrides, deletion
+  cleanup, rollback and simultaneous mapping claims.
+- Browser checks in a dedicated agent-browser session against isolated
+  Express/Vite fixtures cover creating, editing and explicitly deleting a
+  mapping. API checks from that session confirm the new contextual path resolves
+  and its previous path stops serving the listing. At 390px, the editor and
+  resulting screen remain within the document width.
+- The full monorepo build passes. Core type tests and manager space-client tests
+  pass. Route/map/link/preview/dynamic-data, tenant isolation, ownership, audit,
+  Next web-helper and Bun cache regression suites were run in isolated processes.
+  Existing failures in the default-language permission fixture, legacy populated
+  relation fixtures and the deleted-document restore/public-route expectation
+  reproduce in a separate copy of the original HEAD; they are not introduced
+  by this delivery. The final complete monorepo rebuild and core type checks also
+  pass; the nine manager client/locale tests pass with source TypeScript path
+  mappings, and the affected manager components pass ESLint.
+
 ### Delivery 5. Requests and acceptance within the same space
 
 **Scope**
@@ -870,8 +938,8 @@ delivery and distinguished from settled requirements:
   and notification channels.
 - Recipient discovery and how invitations relate to account creation; a new
   self-registration system has not been agreed.
-- Specific permissions for editing mappings and slugs, redirect behavior when
-  changing them, and destination folder handling.
+- Destination folder handling for moves between spaces. Mapping permissions and
+  slug-change redirect behavior are defined by delivery 4.
 - Operational limits for packages, dependency graphs, copies, and external
   recovery, while preserving the agreed functional guarantees.
 

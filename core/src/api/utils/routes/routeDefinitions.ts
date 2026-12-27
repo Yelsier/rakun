@@ -1,5 +1,5 @@
-import z from "zod";
-import { TranslatableValue } from "../../../lib/types";
+import type z from "zod";
+import type { TranslatableValue } from "../../../lib/types";
 
 export type RouteDefinition = {
   key: string;
@@ -7,6 +7,8 @@ export type RouteDefinition = {
   field: string;
   hasPage: boolean;
   dynamic: boolean;
+  /** Offer this detail route in tenant mapping administration. */
+  tenantMapping?: boolean;
   layout?: readonly RouteLayoutItemDefinition[];
   parentKey?: string;
   parentRelationField?: string;

@@ -1,3 +1,4 @@
+import { TenantRoutes } from './routes'
 import { useState } from 'react'
 import { useManagerQuery } from '@/client/react'
 import type { ManagerOperationOutput } from '@/client/operations'
@@ -130,6 +131,7 @@ export const LocalTenant = () => {
   }
   return (
     <div className="space-y-8">
+      {hasPermissions(['tenant.routes.manage']) && <TenantRoutes />}
       {canRoles && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

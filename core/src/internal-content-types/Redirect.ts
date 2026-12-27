@@ -8,6 +8,7 @@ export const Redirect = new ContentType({
   permissions: "Redirect",
   fields: {
     name: Fields.string().required(),
+    routeChange: Fields.boolean().optional(),
     enabled: Fields.boolean().required(),
     sourcePath: Fields.string().required(),
     destinationPath: Fields.string().required(),

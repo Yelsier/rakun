@@ -1,10 +1,10 @@
 # Optional tenants: core domain and isolation
 
-Deliveries 2 and 3 of the tenant plan provide the core domain, manager operation
-contracts and the built-in React manager workflows. The manager supports active
+Deliveries 2–4 of the tenant plan provide the core domain, manager operation
+contracts, built-in React manager workflows and contextual public routes. The manager supports active
 spaces, global organization/ceiling administration, local roles/members,
 invitation acceptance and authorized creation destinations. Tenant route mappings
-and contextual public URLs belong to delivery 4. Transfers and moves are unavailable. Keep this capability out of production until the complete
+reuse published pages and propagate a separate public context. Transfers and moves are unavailable. Keep this capability out of production until the complete
 integration and isolation checks in the tenant plan have been completed.
 
 ## Activation and context
@@ -38,7 +38,9 @@ automatically. For application-owned manager handlers, use
 and ID lookups then narrow to that space and its effective permissions. These
 helpers are server-only. Public web queries and trusted ORM calls outside a
 manager context remain application-controlled; they do not establish a manager
-permission scope. Public tenant context and route mappings are a separate delivery.
+permission scope. Public web operations establish the independent publication/tenant
+query context described below; trusted ORM calls outside either context retain
+application-controlled access.
 
 `tenantId?: string` is persistence metadata, separate from
 `owner: { type: 'user' | 'tenant', id: string }`. Absence means Personal.
@@ -60,7 +62,7 @@ must resolve inside the same space and be readable by the actor.
 ## Authority and operation contracts
 
 The hidden built-in entities are `Tenant`, `TenantRole`, `TenantMembership` and
-`TenantInvitation`, exported through `/internal-content-types`. Manage authority
+`TenantInvitation` and `TenantRouteMapping`, exported through `/internal-content-types`. Manage authority
 through the operations below; generic manager CRUD cannot access these entities.
 Global user and role records remain separate from local roles. Local role listing
 is available to role administrators and member administrators so the latter can
@@ -73,6 +75,7 @@ assign an existing role without gaining permission to create or change roles.
 | `tenants.delete`            | Global: delete an empty organization.                                              |
 | `tenants.accessAny`         | Global: enter an organization without membership, with its ceiling as the maximum. |
 | `tenant.members.manage`     | Local: invite, revoke and assign existing members' local roles.                    |
+| `tenant.routes.manage`      | Local: configure mappings to application-approved public routes.                  |
 | `tenant.roles.manage`       | Local: manage roles within the ceiling.                                            |
 
 A cross-tenant operator who is already a member uses that membership's role.
@@ -80,7 +83,7 @@ The global admin-role shortcut never activates for a local role, even if its
 stored name is `admin`. Global authority operations recheck the account's global
 role, including when invoked from an active tenant space.
 
-The ceiling accepts owned-content permissions, local membership/role permissions,
+The ceiling accepts owned-content permissions, local membership/role/route permissions,
 review permissions, schedule/job permissions and application-declared custom
 permissions outside reserved `content`, `system` and `tenants` namespaces. It
 excludes global account, configuration, backup and database-administration grants.
@@ -97,6 +100,7 @@ The generic manager client can call them without adapter-specific routes:
 | `manager.tenants.delete`                     | `tenantId`; requires no content, media, folders or templates in the space.                                                            |
 | `manager.tenants.ceiling.preview`            | `tenantId`, `ceiling`, `expectedRevision`; returns affected role IDs, optional display names and removed permissions.                                         |
 | `manager.tenants.ceiling.apply`              | Same input plus the preview's `affectedRoles`; rejects stale revisions or impact.                                                     |
+| `manager.tenant.routes.list/save/delete`     | Active tenant: available detail routes, reusable published pages and revision-checked mappings.                                      |
 | `manager.tenant.roles.list/save/delete`      | Active tenant; save accepts optional `id`, `name`, `permissions`. Delete rejects roles used by active members or pending invitations. |
 | `manager.tenant.members.list/setRole/revoke` | Active tenant; role changes require an existing active member.                                                                        |
 | `manager.tenant.leave`                       | Revokes the caller's membership without requiring a management permission.                                                            |
@@ -132,7 +136,7 @@ confirms discarding unsaved forms and selections and opens its dashboard.
 
 Personal → Spaces shows incoming invitations and authorized global organization
 administration. Within an organization, Spaces manages local roles, members and
-sent invitations. Ceiling changes always preview removed permissions by role,
+sent invitations, plus public route mappings for authorized route administrators. Ceiling changes always preview removed permissions by role,
 then apply the confirmed impact with its expected revision. Deleting roles,
 revoking membership, leaving and deleting organizations use explicit confirmation.
 Server guards remain authoritative for stale revisions, roles in use and nonempty
@@ -212,3 +216,112 @@ expire or clear a fence while its writer could still commit. Multi-record
 provisioning can also leave an empty tenant after interruption; a global tenant
 administrator can delete it and repeat creation. Tenant management does not claim
 a multi-document rollback on standalone deployments.
+
+## Public routes and tenant mappings
+
+Routes still belong to the application. Opt a detail route into mapping
+administration with `tenantMapping: true`:
+
+```ts
+routes: [
+  { key: 'pages', contentType: 'Page', field: 'slug', hasPage: true,
+    dynamic: false, defaultBasePath: '' },
+  { key: 'products', contentType: 'Product', field: 'slug', hasPage: true,
+    dynamic: false, defaultBasePath: 'products', tenantMapping: true },
+]
+```
+
+Publish a normal Page at `/products`. In Acme → Spaces → Public routes, select
+`products`, that listing page and the segment `acme`. This stores a hidden
+`TenantRouteMapping` referring to the route and page identities, rather than a
+copy of the page or its URL. The local permission `tenant.routes.manage` must be
+in both the ceiling and the actor's effective role. Only opted-in routes are
+offered. Published personal Pages supply the reusable listing content.
+
+The typed operations are `manager.tenant.routes.list/save/delete`. List returns
+`items`, available `routes` (`id`, `key`, `contentType`) and published `pages`
+(`id`, `title`). Save takes `routeId`, optional `id` and `expectedRevision` for
+an edit, and either both `pageId`/`slug` or neither. A segment uses lowercase
+ASCII letters, digits and internal hyphens, with at most 100 characters. Without
+a page/segment, the tenant retains the normal shared detail URL. Delete takes
+`id` and `expectedRevision`; removing a segmented mapping is rejected if the
+resulting shared detail URLs collide. Generic manager CRUD cannot change mappings.
+Mapping mutations and API errors retain persistent auditing; domain outcome events
+include only mapping/tenant identifiers.
+
+| URL | Public result |
+| --- | --- |
+| `/products/` | Original page; its public queries can aggregate all organizations and personal publications. |
+| `/products/acme/` | Same page, with Acme's public query context. |
+| `/products/acme/red-table/` | Acme's detail. |
+| `/products/beta/red-table/` | Beta's independent detail with the same slug. |
+| `/products/red-table/` | Personal detail on the normal route. |
+
+A mapping without a segment shares the normal detail namespace; actual URL
+collisions still fail. A directly mapped detail is rooted at the selected listing
+page and segment. Unmapped descendant routes follow their parent's derived URL.
+Language assignments and parent locale variants determine the actual pages and
+paths. A contextual locale is unavailable when its base listing locale is not
+published/assigned. Changing a listing slug, language assignment, base route or
+mapping rebuilds the derived map and invalidates previous and current paths.
+Final URL validation includes pages, contextual listings and all detail types.
+Concurrent conflicting commands roll back together when durable events are enabled.
+Standalone mode retains the existing inline-command guarantees: preflight checks
+reject known mapping collisions before writing; database/infrastructure failures
+are not a multi-document transaction. After an interrupted rebuild, correct the
+configuration and run `manager.regenerateRoutes` before resuming public traffic.
+
+Inside web hooks and custom `web.*` operations, `getPublicContext()` from
+`@rakun-kit/core` exposes the selected `tenantId`. Hooks also receive
+`context.route.tenantId`; page `info.publicTenantId` exposes the public context
+separately from the source document's `tenantId`. Normal ORM reads in this context
+apply publication and space predicates before projection, counts and pagination.
+Shared requests aggregate publications; a tenant request narrows those queries to
+that tenant. The shared listing's template and referenced modules keep their own
+space, while dynamic queries and module hooks use the public route context.
+Shared global layout defaults remain available on tenant details. Per-document layout
+overrides are authorized through the source document, retain its space, and cannot
+select another space's modules. Deleting the source clears those overrides. Private
+files and unpublished related documents are not exposed.
+
+Public context never creates a manager actor or expands manager permissions.
+`withPublicContext({ tenantId }, () => ...)` supports trusted application queries;
+manager predicates still apply if a manager operation is already active. Exported
+`getPublicContext`/`withPublicContext` are server APIs, not browser imports.
+
+### Domains, explicit scope and caches
+
+`web.page` accepts an optional public `tenantId`; the public API also recognizes
+`x-rakun-public-tenant`. This is independent of the authenticated manager's
+`x-rakun-tenant`. Unknown tenants fail closed. Explicit context cannot select a
+route belonging to another tenant. Configure an application/domain resolver when
+needed:
+
+```ts
+tenants: {
+  enabled: true,
+  publicContext: ({ headers }) => {
+    const host = headers?.['x-rakun-public-host'] ?? headers?.host
+    return host === 'acme.example.com' ? { tenantId: acmeId } : undefined
+  },
+}
+```
+
+The application owns the domain-to-tenant lookup and any proxy trust policy.
+Next's web helpers forward the frontend host as `x-rakun-public-host`; a separate
+frontend can instead pass an explicit tenant. With a resolver, `web.staticPaths`
+returns no static paths and pages render dynamically, because the same pathname
+can have different public contexts. Explicit tenant requests also bypass automatic
+path caches. Without a resolver, mapped URLs are distinct static-generation and
+cache identities. Do not memoize application queries by pathname alone: include
+the public tenant (or a shared marker), locale and query arguments.
+
+Sitemap and static paths include contextual listings and details. Canonical and
+alternate links keep the listing identity distinct from its contextual aliases;
+ordinary links to the original page do not accidentally select another tenant.
+Mapping changes use existing slug-redirect approval rules. Generated route-change
+redirects never override a newly occupied live URL. Explicitly configured manual
+redirects keep their existing precedence. Configure normal path revalidation for
+Bun/Next and external frontends; durable delivery retains retries after commit.
+A separate frontend still owns its rendering and metadata. No tenant website,
+SEO settings, home page or language configuration is provisioned automatically.

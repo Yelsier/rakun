@@ -152,3 +152,25 @@ The host owns HTTP/SSE draining and process signal handlers; await
 claims, aborts active task signals and waits before closing MongoDB. See
 `node_modules/@rakun-kit/core/dist/docs/execution.md` for complete lifecycle and
 separate worker examples and shared `getEventService().health()` monitoring.
+
+
+## Public tenant routes
+
+Core tenant mappings reuse published listing pages and generate distinct contextual
+listing/detail URLs. Enable `bootstrap.tenants`, opt detail routes in with
+`tenantMapping: true`, then administer mappings in the manager's active tenant
+space with `tenant.routes.manage`. Contracts, final URL collision checks,
+languages, publication filtering and auditing stay in core. See
+`node_modules/@rakun-kit/core/dist/docs/tenants.md`.
+
+The public API accepts `web.page`'s `tenantId` or the separate
+`x-rakun-public-tenant` header. It never uses the manager's `x-rakun-tenant` to
+grant public or manager authority. For domains or fixed application context,
+configure `bootstrap.tenants.publicContext`; resolver-based pages are dynamic and
+core returns no path-only static generation entries. Keep the existing path
+revalidation integration for mapped URLs and shared catalog dependencies.
+
+Express forwards request headers through the core operation context. No extra
+Express route registration is needed for mappings. A custom Express frontend can
+call `getRakunWebPage({ path, headers, tenantId })` from core, or consume the public
+API over HTTP. Scope any host-level HTML/query caches by tenant and locale.

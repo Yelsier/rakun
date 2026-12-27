@@ -40,7 +40,7 @@ export const prepareSpace = async (
   }
   if (scope && tenantId && tenantId !== scope.tenantId)
     throwAppError('FORBIDDEN', { reason: 'The destination differs from the active space' })
-  if (['TenantRole', 'TenantMembership', 'TenantInvitation'].includes(ct.name) && !space)
+  if (['TenantRole', 'TenantMembership', 'TenantInvitation', 'TenantRouteMapping'].includes(ct.name) && !space)
     throwAppError('VALIDATION', {
       errors: [{ path: ['tenantId'], message: 'A tenant space is required' }],
     })

@@ -31,6 +31,7 @@ const buildRedirectPayload = ({
   actorId: string
 }) => ({
   _type: Redirect.name,
+  routeChange: true,
   name: `Slug change: ${change.from} → ${change.to}`,
   enabled,
   sourcePath: change.from,

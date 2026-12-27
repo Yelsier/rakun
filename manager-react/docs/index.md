@@ -782,3 +782,20 @@ settles; thrown errors leave it open.
 - Use existing manager components and operations before adding parallel APIs.
 - Keep manager/core schemas synchronized when an operation changes.
 - Do not hardcode user-facing manager copy.
+
+
+## Public tenant route administration
+
+In an active organization, Spaces includes Public routes for users with effective
+`tenant.routes.manage` permission. The ceiling must allow that grant. Applications
+opt detail routes in with `tenantMapping: true`; the editor offers these routes
+and published personal listing pages. A listing page plus organization segment
+creates contextual URLs without copying the page. Choosing the shared route
+omits the segment. Saves use revisions, errors leave the editor available, and
+deletion requires confirmation; the server rejects final URL collisions,
+including a deletion that would collide on a shared detail URL.
+
+Custom managers use `manager.tenant.routes.list/save/delete` through the usual
+space-bound typed client. Public render requests use a separate context and must
+never reuse manager permissions or manager query caches. See core's tenant manual
+for the operation inputs, publication/locale behavior and host cache rules.

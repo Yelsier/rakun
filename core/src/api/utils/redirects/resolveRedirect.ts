@@ -6,6 +6,7 @@ type HeadersMap = Record<string, string | undefined>;
 
 type ResolveRedirectInput = {
   path: string;
+  ignoreRouteChanges?: boolean;
   search?: string;
   headers?: HeadersMap;
 };
@@ -235,6 +236,7 @@ const matchesHeaderCondition = (
 export const resolveRedirect = async ({
   path,
   search,
+  ignoreRouteChanges,
   headers = {},
 }: ResolveRedirectInput): Promise<RedirectResolution | null> => {
   const db = await getMongoService();
@@ -251,6 +253,7 @@ export const resolveRedirect = async ({
   );
 
   for (const redirect of redirects) {
+    if (ignoreRouteChanges && redirect.routeChange) continue;
     const params = extractPathParams(redirect.sourcePath, path);
     if (!params) continue;
 

@@ -67,6 +67,7 @@ export type RakunNextFetchOptions = RequestInit & {
 
 export type GetRakunPageOptions = {
   path: string
+  tenantId?: string
   apiBaseUrl?: string | URL
   search?: string | URLSearchParams | RakunNextPageSearchParams
   previewTokenParam?: string
@@ -105,7 +106,7 @@ export type CreateRakunDatabaseWebOptions = {
 
 export type GetRakunDatabasePageOptions = Pick<
   GetRakunPageOptions,
-  'path' | 'search' | 'previewTokenParam' | 'headers' | 'forwardHeaders' | 'autoCache'
+  'path' | 'tenantId' | 'search' | 'previewTokenParam' | 'headers' | 'forwardHeaders' | 'autoCache'
 >
 
 export type GetRakunDatabasePageFromPropsOptions = Omit<
@@ -309,6 +310,9 @@ const createForwardHeaders = async (): Promise<Headers> => {
   const output = new Headers()
   const requestHeaders = await nextHeaders()
 
+  const publicHost = requestHeaders.get('host')
+  if (publicHost) output.set('x-rakun-public-host', publicHost)
+
   for (const [name, value] of requestHeaders.entries()) {
     if (blockedForwardHeaders.has(name.toLowerCase())) continue
     output.set(name, value)
@@ -489,6 +493,7 @@ export const createRakunDatabaseWeb = ({
 
   const getPage = async ({
     path,
+    tenantId,
     search,
     previewTokenParam = defaultPreviewTokenParam,
     headers,
@@ -500,7 +505,12 @@ export const createRakunDatabaseWeb = ({
     const searchValue = searchToString(preview.search)
     let staticPath: StaticPathOutput | undefined
 
-    if (!preview.token && autoCache) {
+    if (
+      !preview.token &&
+      !tenantId &&
+      !new Headers(headers).has('x-rakun-public-tenant') &&
+      autoCache
+    ) {
       staticPath = (await getStaticPaths()).find(
         (item) => normalizeComparablePath(item.path) === normalizeComparablePath(normalizedPath)
       )
@@ -516,6 +526,7 @@ export const createRakunDatabaseWeb = ({
     const requestHeaderEntries = Array.from(requestHeaders.entries())
     const input = {
       path: normalizedPath,
+      tenantId,
       search: searchValue,
       headers:
         requestHeaderEntries.length > 0 ? Object.fromEntries(requestHeaderEntries) : undefined,
@@ -642,6 +653,7 @@ export const getRakunPageFromProps = async (
 
 export const getRakunPage = async ({
   path,
+  tenantId,
   apiBaseUrl = defaultApiBaseUrl,
   search,
   previewTokenParam = defaultPreviewTokenParam,
@@ -658,6 +670,7 @@ export const getRakunPage = async ({
   const url = new URL(`${baseUrl.pathname.replace(/\/$/, '')}/${operationPath}`, baseUrl)
 
   url.searchParams.set('path', normalizePath(path))
+  if (tenantId) url.searchParams.set('tenantId', tenantId)
   if (preview.token) {
     url.searchParams.set('token', preview.token)
   }
@@ -672,7 +685,8 @@ export const getRakunPage = async ({
   let resolvedFetchOptions = fetchOptions
   let cacheStaticPage = false
 
-  if (preview.token) {
+  const scopedRequest = Boolean(tenantId || new Headers(headers).has('x-rakun-public-tenant'))
+  if (preview.token || scopedRequest) {
     resolvedFetchOptions = {
       ...fetchOptions,
       cache: 'no-store',
@@ -1050,9 +1064,7 @@ export const getRakunLlmsTxt = async ({
 
   if (!response.ok) {
     const text = await response.text().catch(() => '')
-    throw new Error(
-      `Rakun llms.txt request failed with ${response.status}: ${text.slice(0, 200)}`
-    )
+    throw new Error(`Rakun llms.txt request failed with ${response.status}: ${text.slice(0, 200)}`)
   }
 
   return ((await response.json()) as LlmsOutput)?.content ?? null
@@ -1073,10 +1085,7 @@ export const createRakunLlmsTxtRouteHandler =
     createLlmsTxtResponse(await getRakunLlmsTxt(options))
 
 export const createRakunLocaleLlmsTxtRouteHandler =
-  ({
-    paramKey = 'language',
-    ...options
-  }: CreateRakunLocaleLlmsTxtRouteHandlerOptions = {}) =>
+  ({ paramKey = 'language', ...options }: CreateRakunLocaleLlmsTxtRouteHandlerOptions = {}) =>
   async (_request: Request, context: RakunSitemapRouteHandlerContext): Promise<Response> => {
     const params = await context.params
     const language = getStringParam(params, paramKey)

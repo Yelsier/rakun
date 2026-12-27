@@ -5,7 +5,7 @@ import { throwAppError } from "../../lib/errors";
 import { getContentTypeByName } from "../../lib/Registry";
 
 const managerPrivateContentTypes = new Set([
-  'Tenant', 'TenantRole', 'TenantMembership', 'TenantInvitation',
+  'RouteLayoutModuleOverride', 'TenantRouteMapping', 'Tenant', 'TenantRole', 'TenantMembership', 'TenantInvitation',
   'MfaChallenge',
   'PasswordResetToken',
   'Session',
@@ -30,7 +30,7 @@ export const requireContentType = (contentTypeName: string): ContentType => {
     })
   }
 
-  if (getSpaceContext()?.tenantId && !supportsOwnership(contentType)) {
+  if (getSpaceContext()?.tenantId && (!supportsOwnership(contentType) || contentType.name === 'RouteLayoutModule')) {
     throwAppError('FORBIDDEN', { reason: 'Global configuration is not available in a tenant space' })
   }
   return contentType;

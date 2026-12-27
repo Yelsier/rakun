@@ -1,3 +1,4 @@
+import { withoutSpace } from "../../../tenants/context";
 import {
   Route,
   RouteLayoutModule,
@@ -5,14 +6,14 @@ import {
   RouteMap,
 } from "../../../internal-content-types";
 import { getRakunBootstrapOptions } from "../../../bootstrapState";
-import { DBOutput, DataInput } from "../../../lib/types";
-import { getCommandDatabase as getMongoService } from '../../../commands/context'
+import type { DBOutput, DataInput } from "../../../lib/types";
+import { getCommandDatabase as getMongoService } from "../../../commands/context";
 import { getLanguages } from "../getLanguages";
 import {
   createTranslatableBasePath,
   getRouteLayoutContentOrder,
   getRouteLayoutModules,
-  RouteDefinition,
+  type RouteDefinition,
   routeSignature,
 } from "./routeDefinitions";
 
@@ -36,7 +37,9 @@ const buildRoutePayload = ({
   layoutContentOrder: getRouteLayoutContentOrder(definition),
 });
 
-export async function syncConfiguredRoutes(): Promise<DBOutput<typeof Route>[]> {
+const syncConfiguredRoutesUnscoped = async (): Promise<
+  DBOutput<typeof Route>[]
+> => {
   const routeDefinitions = getRakunBootstrapOptions()?.routes ?? [];
   const db = await getMongoService();
   const languages = await getLanguages();
@@ -178,4 +181,7 @@ export async function syncConfiguredRoutes(): Promise<DBOutput<typeof Route>[]> 
   }
 
   return Array.from(routesByKey.values());
-}
+};
+
+export const syncConfiguredRoutes = (): Promise<DBOutput<typeof Route>[]> =>
+  withoutSpace(syncConfiguredRoutesUnscoped);

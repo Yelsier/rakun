@@ -141,7 +141,7 @@ export const hasPermissions = (
 ) => {
   if (isTechnicalUser(user)) return false;
   const scopedUser = getPermissionContextUser();
-  if (scopedUser?._id === user._id) user = scopedUser;
+  if (scopedUser && scopedUser._id === user._id) user = scopedUser;
   const allPermissions = getPermissionList();
 
   const mappedPermissions = mapPermissions(permissions);

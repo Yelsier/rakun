@@ -1,3 +1,4 @@
+import { getPublicContext } from '../../../tenants/publicContext'
 import { Media } from '../../../internal-content-types'
 import type ContentType from '../../../lib/ContentType'
 import { getContentTypeByName } from '../../../lib/Registry'
@@ -327,9 +328,13 @@ export async function populateRelations<T extends ContentType>(
           }
         }
 
-        return db.get(getContentTypeByName(contentTypeName), _id).then((populated) => {
+        const target = getContentTypeByName(contentTypeName)
+        const publicScope = getPublicContext()
+        const resource =
+          publicScope && !publicScope.preview ? db.find(target, { _id }) : db.get(target, _id)
+        return resource.then((populated) => {
           // Keep original value if the target no longer exists.
-          if (!populated) return Promise.resolve(value)
+          if (!populated) return Promise.resolve(publicScope ? null : value)
           return populateFields(populated as DBOutput<T>).then(
             (linksPopulated) =>
               populateRelations(linksPopulated as DBOutput<T>, options) as Promise<unknown>

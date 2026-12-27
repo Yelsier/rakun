@@ -72,8 +72,9 @@ const routeIdentity = (route: {
   routeId: string
   languageId: string
   variantGroupId?: string
+  tenantMappingId?: string
   contentTypeId: string
-}) => `${route.routeId}:${route.languageId}:${route.variantGroupId ?? route.contentTypeId}`
+}) => `${route.routeId}:${route.languageId}:${route.variantGroupId ?? route.contentTypeId}:${route.tenantMappingId ?? ""}`
 
 const prepareRoutes = defineSubscription({
   id: 'rakun.content.prepare-routes',

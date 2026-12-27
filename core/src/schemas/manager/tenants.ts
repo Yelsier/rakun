@@ -74,3 +74,32 @@ export const spacesOutput = z.object({
   availablePermissions: tenantPermissionsSchema,
   spaces: z.array(tenantSummary.extend({ permissions: tenantPermissionsSchema })),
 })
+
+export const tenantRouteMappingInput = z
+  .object({
+    id: tenantId.optional(),
+    expectedRevision: z.number().int().positive().optional(),
+    routeId: tenantId,
+    pageId: tenantId.optional(),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(100)
+      .optional(),
+  })
+  .refine((value) => Boolean(value.pageId) === Boolean(value.slug), {
+    path: ['slug'],
+    message: 'A segmented mapping requires both a page and a slug',
+  })
+export const tenantRouteMapping = z.object({
+  id: tenantId,
+  routeId: tenantId,
+  pageId: tenantId.optional(),
+  slug: z.string().optional(),
+  revision: z.number(),
+})
+export const tenantRouteMappingsOutput = z.object({
+  items: z.array(tenantRouteMapping),
+  routes: z.array(z.object({ id: tenantId, key: z.string(), contentType: z.string() })),
+  pages: z.array(z.object({ id: tenantId, title: z.string() })),
+})

@@ -17,7 +17,14 @@ import { getMongoService } from '../orm'
 import { transformObjectIdsToStrings } from '../orm/utils/transformObjectIdsToStrings'
 import { parseId } from '../orm/utils/parseId'
 
-export type TenantConfig = { enabled: boolean }
+export type TenantConfig = {
+  enabled: boolean
+  /** Resolve a public scope from a trusted host/application rule. Never grants manager access. */
+  publicContext?: (input: {
+    path?: string
+    headers?: Record<string, string | string[] | undefined>
+  }) => { tenantId: string } | undefined | Promise<{ tenantId: string } | undefined>
+}
 export type TenantAuthority = { ceiling: string[]; permissionCuts: string[]; memberIds: string[] }
 const authorities = new WeakMap<object, TenantAuthority>()
 export type SpaceContext = {
@@ -37,6 +44,7 @@ export * from './types'
 import { TENANT_CREATE, TENANT_CEILING, TENANT_ACCESS_ANY } from './types'
 
 export const scopedInternalTypes = new Set([
+  'TenantRouteMapping',
   'TenantRole',
   'TenantMembership',
   'TenantInvitation',

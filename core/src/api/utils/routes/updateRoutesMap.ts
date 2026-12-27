@@ -1,3 +1,9 @@
+import { tenantsEnabled, withoutSpace } from "../../../tenants/context";
+import {
+  applyTenantRouteMappings,
+  assertDistinctPublicPaths,
+  type TenantMapping,
+} from "../../../tenants/routeMappings";
 import {
   getCommandScope,
   mapSequential,
@@ -82,26 +88,11 @@ const getGroupRouteItems = async ({
   ).items;
 };
 
-export const regenerateAllRoutesMap = async (): Promise<void> => {
-  if (getCommandScope() && !getCommandScope()!.reacting) {
-    getCommandScope()!.rebuildRoutes = true;
-    return;
-  }
-
-  Logger.addTrace("routes.regenerateAll: start");
+export const buildAllRoutesMap = async (
+  mappings?: TenantMapping[],
+): Promise<RouteMapItemInput[]> => {
   const { routes, languages, routeSettings, db } = await loadRouteData();
-  Logger.addTrace("routes.regenerateAll: data loaded", {
-    routes: routes.length,
-    languages: languages.length,
-    hasRouteSettings: !!routeSettings,
-  });
-
-  const prevRoutesMap = await db.getAll(RouteMap);
-  Logger.addTrace("routes.regenerateAll: previous map loaded", {
-    items: prevRoutesMap.length,
-  });
-
-  const routesMap: RouteMapItemInput[] = (
+  const entries: RouteMapItemInput[] = (
     await mapSequential(
       routes.filter((r) => r.hasPage),
       async (route) => {
@@ -122,12 +113,39 @@ export const regenerateAllRoutesMap = async (): Promise<void> => {
           routeSettings,
           languages,
           localeVariants,
+          false,
         );
       },
     )
   )
     .flat()
     .filter((r) => r !== null);
+
+  const routesMap = await applyTenantRouteMappings(entries, mappings);
+  assertDistinctPublicPaths(routesMap);
+  return routesMap;
+};
+
+export const regenerateAllRoutesMap = async (): Promise<void> => {
+  if (getCommandScope() && !getCommandScope()!.reacting) {
+    getCommandScope()!.rebuildRoutes = true;
+    return;
+  }
+
+  Logger.addTrace("routes.regenerateAll: start");
+  const { routes, languages, routeSettings, db } = await loadRouteData();
+  Logger.addTrace("routes.regenerateAll: data loaded", {
+    routes: routes.length,
+    languages: languages.length,
+    hasRouteSettings: !!routeSettings,
+  });
+
+  const prevRoutesMap = await db.getAll(RouteMap);
+  Logger.addTrace("routes.regenerateAll: previous map loaded", {
+    items: prevRoutesMap.length,
+  });
+
+  const routesMap = await buildAllRoutesMap();
 
   Logger.addTrace("routes.regenerateAll: map generated", {
     items: routesMap.length,
@@ -150,6 +168,8 @@ export async function updateSingleRouteMap({
   previousGroupIds?: readonly string[];
 }): Promise<void> {
   if (getCommandScope() && !getCommandScope()!.reacting) return;
+
+  if (tenantsEnabled()) return withoutSpace(() => regenerateAllRoutesMap());
 
   Logger.addTrace("routes.updateSingle: start", {
     contentType,
@@ -247,6 +267,8 @@ export async function updateLanguageRoutesMap(
 ): Promise<void> {
   if (getCommandScope() && !getCommandScope()!.reacting) return;
 
+  if (tenantsEnabled()) return withoutSpace(() => regenerateAllRoutesMap());
+
   Logger.addTrace("routes.updateLanguage: start", {
     languageId: language._id,
     languageCode: language.code,
@@ -310,6 +332,8 @@ export async function updateRouteRouteMap(
   route: DBOutput<Route>,
 ): Promise<void> {
   if (getCommandScope() && !getCommandScope()!.reacting) return;
+
+  if (tenantsEnabled()) return withoutSpace(() => regenerateAllRoutesMap());
 
   Logger.addTrace("routes.updateRoute: start", {
     routeId: route._id,

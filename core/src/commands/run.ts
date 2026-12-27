@@ -147,6 +147,7 @@ const trackDatabase = (scope: CommandScope) => {
         })
     }
     const routeTypes = [
+      'TenantRouteMapping',
       'Page',
       'Route',
       'RouteSettings',
@@ -262,6 +263,7 @@ const trackDatabase = (scope: CommandScope) => {
           contentTypeId: route.contentTypeId,
           routeId: route.routeId,
           languageId: route.languageId,
+          ...(route.tenantMappingId ? { tenantMappingId: route.tenantMappingId } : {}),
           ...(route.variantGroupId ? { variantGroupId: route.variantGroupId } : {}),
         }))
         await scope.transaction.emit(

@@ -1,3 +1,4 @@
+import { publicReadFilter } from '../../tenants/publicContext'
 import { transformStringToObjectIds } from '../utils/transformStringToObjectIds'
 import { scopedFilter } from '../../tenants/context'
 import type { Db } from "mongodb";
@@ -24,7 +25,7 @@ export const getHandler =
         .collection(contentType.name)
         .findOne<
           DBOutput<T>
-        >(transformStringToObjectIds(scopedFilter(contentType, { _id: id })), { ...context, projection: fields }),
+        >(transformStringToObjectIds(publicReadFilter(contentType, scopedFilter(contentType, { _id: id }))), { ...context, projection: fields }),
     );
 
     if (!document) {

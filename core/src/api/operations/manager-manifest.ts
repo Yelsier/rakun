@@ -6,6 +6,21 @@ type ManagerOperationManifest = RakunOperationManifestFromContracts<
 >;
 
 export const managerOperationManifest = {
+  "manager.tenant.routes.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenant/routes/list",
+  },
+  "manager.tenant.routes.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/routes/save",
+  },
+  "manager.tenant.routes.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/routes/delete",
+  },
   "manager.spaces": {
     kind: "query",
     method: "get",
@@ -207,20 +222,20 @@ export const managerOperationManifest = {
     method: "post",
     path: "/manager/contentCollaboration/discard",
   },
-  'manager.templateCollaboration.sync': {
-    kind: 'query',
-    method: 'post',
-    path: '/manager/templateCollaboration/sync',
+  "manager.templateCollaboration.sync": {
+    kind: "query",
+    method: "post",
+    path: "/manager/templateCollaboration/sync",
   },
-  'manager.templateCollaboration.save': {
-    kind: 'mutation',
-    method: 'post',
-    path: '/manager/templateCollaboration/save',
+  "manager.templateCollaboration.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/templateCollaboration/save",
   },
-  'manager.templateCollaboration.discard': {
-    kind: 'mutation',
-    method: 'post',
-    path: '/manager/templateCollaboration/discard',
+  "manager.templateCollaboration.discard": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/templateCollaboration/discard",
   },
   "manager.template.get": {
     kind: "query",

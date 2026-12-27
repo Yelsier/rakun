@@ -59,10 +59,7 @@ describe('Rakun static params', () => {
       fetch: fetchStaticPaths,
     })
 
-    expect(await generateStaticParams()).toEqual([
-      { slug: [] },
-      { slug: ['projects', 'rakun'] },
-    ])
+    expect(await generateStaticParams()).toEqual([{ slug: [] }, { slug: ['projects', 'rakun'] }])
   })
 
   it('uses ISR for static Rakun pages in production', async () => {
@@ -167,5 +164,26 @@ describe('Rakun static params', () => {
     }
 
     expect(searchParamsRead).toBe(false)
+  })
+})
+
+describe('public tenant request identity', () => {
+  it('propagates the tenant and avoids automatic path-only caching', async () => {
+    const requests: Array<{ url: string; init?: RequestInit }> = []
+    const fetchPage: typeof globalThis.fetch = async (input, init) => {
+      requests.push({ url: String(input), init })
+      return Response.json({ renderMode: 'dynamic', layout: [] })
+    }
+    await getRakunPage({
+      path: '/products',
+      tenantId: '012345678901234567890123',
+      apiBaseUrl: 'https://example.test/api/rakun',
+      forwardHeaders: false,
+      fetch: fetchPage,
+      fetchOptions: { cache: 'force-cache' },
+    })
+    expect(requests).toHaveLength(1)
+    expect(new URL(requests[0].url).searchParams.get('tenantId')).toBe('012345678901234567890123')
+    expect(requests[0].init?.cache).toBe('no-store')
   })
 })

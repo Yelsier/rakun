@@ -48,3 +48,5 @@ export { Tenant } from './Tenant'
 export { TenantRole } from './TenantRole'
 export { TenantMembership } from './TenantMembership'
 export { TenantInvitation } from './TenantInvitation'
+
+export { TenantRouteMapping } from './TenantRouteMapping'

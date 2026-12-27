@@ -418,3 +418,26 @@ it with `shutdownRakun()`. Keep the existing `revalidation` configuration, or
 `bootstrap.revalidate` for an external web host. The same authenticated path POST
 is delivered by the worker and can be repeated after failure. See
 `node_modules/@rakun-kit/core/dist/docs/commands.md` for guarantees and retries.
+
+
+## Public tenant routes
+
+Core tenant mappings reuse published listing pages and generate distinct contextual
+listing/detail URLs. Enable `bootstrap.tenants`, opt detail routes in with
+`tenantMapping: true`, then administer mappings in the manager's active tenant
+space with `tenant.routes.manage`. Contracts, final URL collision checks,
+languages, publication filtering and auditing stay in core. See
+`node_modules/@rakun-kit/core/dist/docs/tenants.md`.
+
+The public API accepts `web.page`'s `tenantId` or the separate
+`x-rakun-public-tenant` header. It never uses the manager's `x-rakun-tenant` to
+grant public or manager authority. For domains or fixed application context,
+configure `bootstrap.tenants.publicContext`; resolver-based pages are dynamic and
+core returns no path-only static generation entries. Keep the existing path
+revalidation integration for mapped URLs and shared catalog dependencies.
+
+Bun's default web source consumes these contracts automatically. Public-tenant
+header requests bypass the route cache for both HTML and flight and use
+`Cache-Control: no-store`. Mapped URLs without a domain resolver remain distinct
+static cache entries. Custom web sources must preserve the same context and cache
+identity rules. `web: false` still exposes these APIs for a separate frontend.

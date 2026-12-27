@@ -1,3 +1,4 @@
+import { getSpaceContext, spaceFilter, withoutSpace } from '../../tenants/context'
 import { inManagerSpace } from '../../tenants/context'
 import { defineDomainCommand } from '../run'
 import { RouteLayoutModule, RouteLayoutModuleOverride } from '../../internal-content-types'
@@ -66,17 +67,25 @@ const getRouteLayoutHandlerImpl = async ({
   ctx: RakunRequestContext
 }): Promise<RouteLayoutStateOutput> => {
   await authorizeTarget({ input, ctx, permission: 'readAny' })
-  await syncConfiguredRoutes()
+  await withoutSpace(() => syncConfiguredRoutes())
   const db = await getMongoService()
+  const tenantId = getSpaceContext()?.tenantId
   const [moduleResult, overrideResult] = await Promise.all([
-    db.list(RouteLayoutModule, {
-      filter: { routeContentType: input.contentType },
-      options: { limit: 'all', sort: { order: 'asc' } as never },
-    }),
-    db.list(RouteLayoutModuleOverride, {
-      filter: { contentTypeId: input.contentTypeId },
-      options: { limit: 'all' },
-    }),
+    withoutSpace(() =>
+      db.list(RouteLayoutModule, {
+        filter: { routeContentType: input.contentType },
+        options: { limit: 'all', sort: { order: 'asc' } as never },
+      })
+    ),
+    withoutSpace(() =>
+      db.list(RouteLayoutModuleOverride, {
+        filter: {
+          contentTypeId: input.contentTypeId,
+          ...spaceFilter(tenantId),
+        } as never,
+        options: { limit: 'all' },
+      })
+    ),
   ])
   const modules = moduleResult.items.map(toModuleRecord)
   const moduleKeys = new Set(modules.map((module) => `${module.routeId}:${module.key}`))
@@ -114,14 +123,18 @@ const setRouteLayoutOverrideHandlerCommand = async ({
   input: SetRouteLayoutOverrideInput
   ctx: RakunRequestContext
 }): Promise<SetRouteLayoutOverrideOutput> => {
-  await authorizeTarget({ input, ctx, permission: 'updateAny' })
-  await syncConfiguredRoutes()
+  const contentType = await authorizeTarget({ input, ctx, permission: 'updateAny' })
+  await withoutSpace(() => syncConfiguredRoutes())
   const db = await getMongoService()
-  const layoutModule = await db.find(RouteLayoutModule, {
-    routeId: input.routeId,
-    routeContentType: input.contentType,
-    key: input.key,
-  })
+  const target = await db.get(contentType, input.contentTypeId)
+  const tenantId = getSpaceContext()?.tenantId
+  const layoutModule = await withoutSpace(() =>
+    db.find(RouteLayoutModule, {
+      routeId: input.routeId,
+      routeContentType: input.contentType,
+      key: input.key,
+    })
+  )
   if (!layoutModule) {
     throwAppError('NOT_FOUND', {
       resource: RouteLayoutModule.name,
@@ -129,17 +142,18 @@ const setRouteLayoutOverrideHandlerCommand = async ({
     })
   }
 
-  const existing = await db.find(RouteLayoutModuleOverride, {
-    routeId: input.routeId,
-    contentTypeId: input.contentTypeId,
-    key: input.key,
-  })
+  const existing = await withoutSpace(() =>
+    db.find(RouteLayoutModuleOverride, {
+      routeId: input.routeId,
+      contentTypeId: input.contentTypeId,
+      key: input.key,
+      ...spaceFilter(tenantId),
+    } as never)
+  )
   if (input.moduleId === null) {
     if (existing) {
-      await db.delete(
-        RouteLayoutModuleOverride,
-        { _id: existing._id },
-        { actorId: ctx.getUser()._id }
+      await withoutSpace(() =>
+        db.delete(RouteLayoutModuleOverride, { _id: existing._id }, { actorId: ctx.getUser()._id })
       )
     }
     return { override: null }
@@ -167,19 +181,23 @@ const setRouteLayoutOverrideHandlerCommand = async ({
     moduleId: input.moduleId,
     updatedBy: ctx.getUser()._id,
   }
-  const saved = existing
-    ? await db.update(RouteLayoutModuleOverride, existing._id, data, {
-        actorId: ctx.getUser()._id,
-      })
-    : await db.create(
-        RouteLayoutModuleOverride,
-        {
-          _type: RouteLayoutModuleOverride.name,
-          ...data,
-          createdBy: ctx.getUser()._id,
-        },
-        { actorId: ctx.getUser()._id }
-      )
+  const saved = await withoutSpace(async () =>
+    existing
+      ? await db.update(RouteLayoutModuleOverride, existing._id, data, {
+          actorId: ctx.getUser()._id,
+        })
+      : await db.create(
+          RouteLayoutModuleOverride,
+          {
+            _type: RouteLayoutModuleOverride.name,
+            ...data,
+            createdBy: ctx.getUser()._id,
+            tenantId,
+            owner: target.owner,
+          },
+          { actorId: ctx.getUser()._id }
+        )
+  )
 
   return { override: toOverrideRecord(saved) }
 }

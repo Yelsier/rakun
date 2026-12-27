@@ -1,4 +1,9 @@
 import {
+  getSpaceContext,
+  spaceFilter,
+  withoutSpace,
+} from "../../tenants/context";
+import {
   mapSequential,
   getCommandDatabase as getMongoService,
 } from "../context";
@@ -12,6 +17,8 @@ import {
   ContentReviewDecision,
   ManagerNotification,
   Media,
+  Route,
+  RouteLayoutModuleOverride,
 } from "../../internal-content-types";
 import type { RakunRequestContext } from "../../api/context";
 import type { DeleteInput } from "../../schemas/manager/delete";
@@ -149,6 +156,24 @@ const deleteHandlerCommand = async ({
     options: { limit: "all", fields: ["_id"] },
   });
 
+  const tenantId = getSpaceContext()?.tenantId;
+  const routeIds = (
+    await db.list(Route, {
+      filter: { contentType: contentType.name },
+      options: { limit: "all" },
+    })
+  ).items.map((route) => route._id);
+  await withoutSpace(() =>
+    db.delete(
+      RouteLayoutModuleOverride,
+      {
+        contentTypeId: documentIdFilter,
+        routeId: { $in: routeIds },
+        ...spaceFilter(tenantId),
+      } as never,
+      { actorId: user._id },
+    ),
+  );
   await db.delete(contentType, { _id: documentIdFilter } as never, {
     actorId: user._id,
   });
