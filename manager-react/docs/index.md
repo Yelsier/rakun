@@ -862,4 +862,13 @@ entries (`contentType`, `sourceId`, `destinationId`, `action`). Acceptance still
 requires the exact reviewed `version` and transaction capability. Refresh/retry
 capabilities to drain interrupted file cleanup and post-commit delivery; read
 core's tenant manual for storage guarantees, limits and administrative recovery.
+
+Tenant release/upgrade instructions, complete configuration examples and the
+database/media recovery procedure live in core's `dist/docs/tenants.md`.
+Administrative CMS backup restores require stopped writers and workers. They
+preserve current family ownership/scope and advance revision identities, but are
+not a full database/storage snapshot. After external-effect outages, the transfer
+capabilities operation retries cleanup and accepted handoffs; accepted public
+media may be unavailable until delivery succeeds. Previews use private staging
+URLs, and destination media retains its original public/private access mode.
 Catalog version 28 adds the destination, package and move confirmation messages.

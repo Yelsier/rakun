@@ -2,6 +2,13 @@
 
 Local preview app for developing `@rakun-kit/manager-react`.
 
+Run the tenant HTTP integration journey with
+`RAKUN_TEST_MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' bun run --filter @rakun-kit/preview test:tenants`
+from the repository root. It uses dedicated disposable `cms_test_*` databases,
+real Express HTTP requests and the Next/Bun Fetch handlers. Use a standalone URI
+to verify requests/previews and rejection of transaction-dependent acceptance.
+The integration tsconfig binds the adapters to one source core instance.
+
 It runs:
 
 - an Express Rakun API from `server/index.ts`.

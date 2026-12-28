@@ -1,12 +1,12 @@
 # Optional tenants: core domain and isolation
 
-Deliveries 2–5 of the tenant plan provide the core domain, manager operation
+The tenant capability provides the core domain, manager operation
 contracts, built-in React manager workflows and contextual public routes. The manager supports active
 spaces, global organization/ceiling administration, local roles/members,
 invitation acceptance and authorized creation destinations. Tenant route mappings
 reuse published pages and propagate a separate public context. Accepted ownership changes within a space and dependency-package moves between
-spaces are available. Keep this capability out of production until the complete
-integration and isolation checks in the tenant plan have been completed.
+spaces are available. Tenant activation is explicit; review the upgrade and
+recovery requirements below before enabling it on an existing installation.
 
 ## Activation and context
 
@@ -23,6 +23,82 @@ capability does not move them into an organization. Startup refuses to disable
 it while registered editorial content, media, folders or tenant templates still
 have a tenant. Back up before upgrading and complete the ownership backfill
 in [ownership.md](ownership.md).
+
+### Complete configuration examples
+
+This configuration keeps one application website and opts products into optional
+organization mappings. The built-in Page type supplies the shared listing.
+
+```ts
+import {
+  ContentType,
+  f,
+  rakunBootstrap,
+  ensureRakunInitialized,
+  type RakunBootstrapOptions,
+} from '@rakun-kit/core'
+
+const Product = new ContentType({
+  name: 'Product',
+  fields: {
+    title: f.string().required(),
+    slug: f.string().type('Slug').required(),
+  },
+  versioning: true,
+  documentVisibility: true,
+})
+
+const configuration = {
+  literals: {},
+  contentTypes: [Product],
+  mongo: { MONGO_URI: process.env.MONGO_URI!, ENVIRONMENT: 'production' },
+  routes: [
+    { key: 'pages', contentType: 'Page', field: 'slug', hasPage: true,
+      dynamic: false, defaultBasePath: '' },
+    { key: 'products', contentType: 'Product', field: 'slug', hasPage: true,
+      dynamic: false, defaultBasePath: 'products', tenantMapping: true },
+  ],
+} satisfies RakunBootstrapOptions
+
+// Personal-only installation; omission of tenants has the same behavior.
+rakunBootstrap({ ...configuration, tenants: { enabled: false } })
+await ensureRakunInitialized()
+```
+
+For an organization installation, replace the last two lines with:
+
+```ts
+rakunBootstrap({ ...configuration, tenants: { enabled: true } })
+await ensureRakunInitialized()
+```
+
+With an authenticated global manager client, create Acme using
+`manager.tenants.create` and a ceiling containing `content.Product.own`,
+`content.Product.readAny`, `content.Product.transfer`, `tenant.roles.manage`,
+`tenant.members.manage` and `tenant.routes.manage`. The actor needs global
+`tenants.create` and `tenants.ceiling.configure`. Invite existing users into local
+roles; each user explicitly accepts their invitation in Personal. Merely enabling
+tenants creates no organization, role, membership or public listing.
+
+Create and publish the normal Page at `/products`, including its language
+assignments. In Acme, a client bound to that tenant can configure the listing:
+
+```ts
+// tenantClient is authenticated and bound to Acme; IDs come from
+// manager.tenant.routes.list, not route keys or URL strings.
+await tenantClient.request('manager.tenant.routes.save', {
+  routeId: productsRouteId,
+  pageId: productsPageId,
+  slug: 'acme',
+})
+```
+
+The normal `/products/` page can aggregate published products; `/products/acme/`
+reuses it with Acme's public context. Acme details become
+`/products/acme/<product-slug>/`. For a route that shares the normal URL namespace,
+save a mapping with only `routeId` (or `id`, `expectedRevision` and `routeId` when
+editing). Its details use `/products/<product-slug>/` and must have unique final
+URLs. Neither configuration creates separate tenant website metadata.
 
 Manager HTTP requests select a space with `x-rakun-tenant: <tenant ID>`.
 Omitting the header selects Personal. Framework-neutral hosts and server commands
@@ -478,8 +554,13 @@ original, preview, responsive sizes and video sources; referenced posters have
 their own media records in the manifest. The storage adapter must support trusted
 reads through `readObject` or an absolute signed storage URL, plus the normal
 `headObject`, `putObject` and `deleteObject` methods. Official local and S3
-adapters already provide these methods. Copies use private, content-addressed
-keys; they remain private after acceptance and normal signed reads resolve them.
+adapters already provide these methods. Preparation uses private, content-addressed
+staging keys and private preview URLs. Destination media preserves the source's
+public/private access mode. Private files keep signed reads; public destination
+keys are populated only after acceptance commits, through the retryable effects
+handoff. A delivery outage may leave accepted public media temporarily unavailable;
+recovery retries pinned staging bytes without repeating the move. RichText image
+previews use staging URLs and saved destination images use destination URLs.
 Original shared files and dependency records are retained. RichText image nodes
 receive the copied media ID and a prepared private URL; provider-signed URLs keep
 their normal expiry behavior. Arbitrary external URLs and application text are
@@ -547,3 +628,67 @@ handoff succeeds; MongoDB routes and source content have already been retired.
 Inspect the existing executor backlog for failures after a durable handoff.
 Persistent safe file-attempt/outcome, cleanup and effect-outcome events supplement
 the automatic API-error/mutation audit and the accepted transfer record.
+
+## Upgrade, imports and disaster recovery
+
+1. Stop manager/API writers, schedulers, transfer preparers and executors. Take a
+   consistent database backup and preserve the matching media objects. Keep the
+   previous application/configuration available for recovery. Do this before
+   changing ownership data or activating tenants.
+2. Deploy and await `ensureRakunInitialized()` before serving requests. Ownership
+   migration runs on standalone and replica sets, preserves original authorship
+   and existing ownership, and resumes missing assignments after failure. Verify
+   each registered owned collection has no missing/null owner. Enabling tenants
+   leaves existing documents personal. Reserved technical-identity collisions
+   require resolving the unrelated record before retrying initialization.
+3. Check current ceilings, accepted memberships and per-type grants. Exercise a
+   personal user, a member of both organizations and an explicit
+   `tenants.accessAny` operator. Global `*Any` does not grant organization access;
+   tenant ceilings still constrain the global operator.
+4. On standalone, keep durable events disabled. Tenant management, content,
+   mappings, requests and previews work, while `manager.transfers.capabilities`
+   reports `acceptance: false`. Use a replica set/compatible cluster for
+   acceptance, even with durable events disabled. Configure workers separately
+   when enabling durable reactions; there is no silent transaction fallback.
+5. After a restore/import, validate family ownership/space, content references,
+   local role ceilings and media availability before resuming writers. Trusted
+   legacy raw imports must run `runOwnershipMigration(dbService)` from core while
+   transfers remain stopped. The backfill supplies missing owners; it is not a
+   validator/repair tool for arbitrary cross-space references or forged metadata.
+   Rebuild derived routes with `manager.regenerateRoutes` and invalidate host
+   caches before allowing public traffic.
+
+The built-in CMS backup adapter snapshots registered content collections. It
+does not snapshot every private runtime collection, storage object, custom audit
+adapter or collaboration store, and its restore is not a multi-collection
+transaction. It preserves live ownership/scope/family metadata, restores deleted
+variants under current family authority, advances versioned revision identities
+and rejects retired source families or removal of current owners/tenants needed
+by content, templates or pending transfers. Keep writes stopped throughout the
+preflight and restore; these checks are not a concurrent-transfer lock.
+
+For disaster recovery use a consistent **whole database** backup, including
+`RakunMovedContent`, `RakunTransferPreparation`, `RakunOwnershipWriteFence`,
+`ContentTransfer`, `RakunEventLog`, event/job/schedule collections and the matching
+media keys. Retired-source tombstones, accepted outcomes, prepared object keys
+and pending handoffs must stay together. Restoring only old content or deleting
+tombstones can resurrect moved sources; restoring only old proposals/journals
+can lose the reviewed package or cleanup ownership. Do not mix recovery snapshots
+from different points in time. Custom storage/audit/collaboration systems require
+their corresponding provider backup and retention procedures.
+
+After a crash, inspect the interrupted operation while writers remain stopped.
+Clear only verified stale ownership/preparation `activeWrites` tokens and
+`ManagerUser._ownershipDeleting` flags as described above; never expire a token
+belonging to a process that may resume. Retry interrupted initialization or the
+same unchanged request identity. Drain bounded cleanup, audit projection and
+post-commit handoffs by calling `manager.transfers.capabilities` repeatedly;
+inspect durable executor jobs after handoff. Preserve accepted destination files
+and source originals. External cache/storage/audit failures do not undo a MongoDB
+commit, and idempotent invalidations can repeat during recovery.
+
+To disable tenants, first move/delete registered organization content, media,
+folders and templates and resolve pending transfers at both ends. Startup rejects
+disabling while those links exist. Organization configuration and historical
+records may remain retained under their original scope; disabling does not turn
+them into Personal records or grant access to source history.

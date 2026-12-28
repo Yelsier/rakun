@@ -56,6 +56,7 @@ import { withManagerSpace } from './context'
 import { assertTenantsCanDisable } from './persistence'
 import { createIndexes } from '../orm/createIndexes'
 import { getRakunBootstrapOptions } from '../bootstrapState'
+import { checkOwnership } from '../api/utils/checkOwnership'
 
 const Target = new ContentType({
   name: 'TenantTarget',
@@ -80,10 +81,12 @@ const TemplatePage = new ContentType({
 const articleOwn = `content.${Article.name}.own`
 const articleAny = `content.${Article.name}.readAny`
 const articleUpdate = `content.${Article.name}.updateAny`
+const articleTransfer = `content.${Article.name}.transfer`
 const ceiling = [
   articleOwn,
   articleAny,
   articleUpdate,
+  articleTransfer,
   `content.${Article.name}.deleteAny`,
   'content.Media.own',
   'content.Media.readAny',
@@ -158,6 +161,8 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
     operations = createManagerOperationDefinitions()
   })
   beforeEach(async () => {
+    for (const name of ['ContentTransfer', 'RakunMovedContent', 'RakunTransferPreparation'])
+      await raw.collection(name).deleteMany({})
     for (const ct of [
       Tenant,
       TenantRole,
@@ -229,7 +234,10 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
     expect(spaces.globalPermissions).toContain(articleUpdate)
     expect(spaces.permissions).toEqual(spaces.globalPermissions)
     expect(spaces.spaces.find((space: any) => space.id === acme)).toMatchObject({
-      name: 'Acme', permissions: [articleOwn], ceiling: [...ceiling].sort(), revision: 1,
+      name: 'Acme',
+      permissions: [articleOwn],
+      ceiling: [...ceiling].sort(),
+      revision: 1,
     })
     expect(spaces.spaces.find((space: any) => space.id === beta).permissions).toEqual([articleAny])
     expect(spaces.availablePermissions).toContain('tenant.members.manage')
@@ -242,20 +250,321 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
     expect(revoked.spaces.map((space: any) => space.id)).toEqual([beta])
   })
 
+  it('covers the permission matrix across Personal, two tenants, dual membership and global access', async () => {
+    await join(ana, acme, (await role(acme)).id)
+    await join(ana, beta, (await role(beta, [articleAny])).id)
+    await join(
+      luis,
+      beta,
+      (
+        await role(beta, [
+          articleOwn,
+          articleAny,
+          articleUpdate,
+          `content.${Article.name}.deleteAny`,
+        ])
+      ).id
+    )
+    const globalRole = await db.create(ManagerRole, {
+      _type: 'ManagerRole',
+      name: 'Global operator',
+      permissions: [
+        'tenants.accessAny',
+        articleAny,
+        articleUpdate,
+        `content.${Article.name}.deleteAny`,
+      ],
+    })
+    const globalAccount = await db.create(ManagerUser, {
+      _type: 'ManagerUser',
+      user: 'global-operator',
+      email: 'global@example.test',
+      password: 'a-test-password',
+      twoFactorEnabled: false,
+      role: { _id: globalRole._id, contentType: ManagerRole.name, type: 'existing' },
+    })
+    const operator = { ...globalAccount, role: globalRole } as unknown as ManagerUserSchema
+    const personalAna = await create(ana)
+    const personalLuis = await create(luis)
+    const acmeTenant = await create(admin, acme)
+    const acmeAna = await db.create(Article, {
+      _type: Article.name,
+      title: 'Ana owns, Luis authored',
+      slug: crypto.randomUUID(),
+      tenantId: acme,
+      owner: { type: 'user', id: ana._id },
+      createdBy: luis._id,
+    } as never)
+    const acmeLuis = await db.create(Article, {
+      _type: Article.name,
+      title: 'Luis owns, Ana authored',
+      slug: crypto.randomUUID(),
+      tenantId: acme,
+      owner: { type: 'user', id: luis._id },
+      createdBy: ana._id,
+    } as never)
+    const betaTenant = await create(admin, beta)
+    const betaAna = await db.create(Article, {
+      _type: Article.name,
+      title: 'Beta user owner',
+      slug: crypto.randomUUID(),
+      tenantId: beta,
+      owner: { type: 'user', id: ana._id },
+      createdBy: luis._id,
+    } as never)
+    const all = [personalAna, personalLuis, acmeTenant, acmeAna, acmeLuis, betaTenant, betaAna]
+    const rows = [
+      {
+        user: ana,
+        tenantId: undefined,
+        read: [personalAna, personalLuis],
+        write: [personalAna, personalLuis],
+        remove: [personalAna],
+      },
+      {
+        user: luis,
+        tenantId: undefined,
+        read: [personalLuis],
+        write: [personalLuis],
+        remove: [personalLuis],
+      },
+      {
+        user: ana,
+        tenantId: acme,
+        read: [acmeTenant, acmeAna],
+        write: [acmeTenant, acmeAna],
+        remove: [acmeTenant, acmeAna],
+      },
+      { user: ana, tenantId: beta, read: [betaTenant, betaAna], write: [], remove: [] },
+      {
+        user: luis,
+        tenantId: beta,
+        read: [betaTenant, betaAna],
+        write: [betaTenant, betaAna],
+        remove: [betaTenant, betaAna],
+      },
+      {
+        user: operator,
+        tenantId: undefined,
+        read: [personalAna, personalLuis],
+        write: [personalAna, personalLuis],
+        remove: [personalAna, personalLuis],
+      },
+      {
+        user: operator,
+        tenantId: acme,
+        read: [acmeTenant, acmeAna, acmeLuis],
+        write: [acmeTenant, acmeAna, acmeLuis],
+        remove: [acmeTenant, acmeAna, acmeLuis],
+      },
+      {
+        user: operator,
+        tenantId: beta,
+        read: [betaTenant, betaAna],
+        write: [betaTenant, betaAna],
+        remove: [betaTenant, betaAna],
+      },
+    ]
+    for (const row of rows) {
+      const requestContext = context(row.user, row.tenantId)
+      const listing = await call('manager.list', requestContext, {
+        contentType: Article.name,
+        query: {},
+      })
+      expect(listing.items.map((d: any) => d._id).sort()).toEqual(row.read.map((d) => d._id).sort())
+      for (const [permission, allowed] of [
+        ['readAny', row.read],
+        ['updateAny', row.write],
+        ['deleteAny', row.remove],
+      ] as const) {
+        for (const document of all) {
+          const check = () =>
+            withManagerSpace(requestContext, (ctx) =>
+              checkOwnership({ ctx, contentType: Article, id: document._id, permission })
+            )
+          if (allowed.some((d) => d._id === document._id)) await check()
+          else await expect(check()).rejects.toBeDefined()
+        }
+      }
+    }
+    await expect(
+      call('manager.list', context(luis, acme), { contentType: Article.name, query: {} })
+    ).rejects.toBeDefined()
+  })
+
+  it('integrates ceiling, invitation, local role, creation, publication and destination acceptance', async () => {
+    const change = {
+      tenantId: acme,
+      expectedRevision: 1,
+      ceiling: ceiling.filter((p) => p !== articleUpdate),
+    }
+    const impact = await call('manager.tenants.ceiling.preview', context(admin), change)
+    await call('manager.tenants.ceiling.apply', context(admin), {
+      ...change,
+      affectedRoles: impact.affectedRoles,
+    })
+    const sourceRole = await role(acme, [articleOwn, articleTransfer], 'Author')
+    await join(ana, acme, sourceRole.id)
+    const destinationRole = await role(beta, [articleOwn, articleTransfer], 'Receiving editor')
+    await join(luis, beta, destinationRole.id)
+    const document = await call('manager.create', context(ana, acme), {
+      contentType: Article.name,
+      data: {
+        _type: Article.name,
+        title: 'Integrated journey',
+        slug: 'integrated',
+        _visibility: 'draft',
+      },
+    })
+    expect(document.owner).toEqual({ type: 'tenant', id: acme })
+    const published = await call('manager.update', context(ana, acme), {
+      contentType: Article.name,
+      id: document._id,
+      data: { _visibility: 'published' },
+    })
+    expect(published._visibility).toBe('published')
+    const proposal = await call('manager.transfers.request', context(ana, acme), {
+      id: new ObjectId().toHexString(),
+      contentType: Article.name,
+      documentId: document._id,
+      recipient: { type: 'tenant', id: beta },
+      destinationTenantId: beta,
+    })
+    expect((await db.get(Article, document._id)).owner).toEqual({ type: 'tenant', id: acme })
+    const preview = await call('manager.transfers.get', context(luis, beta), { id: proposal.id })
+    expect(preview.documents).toHaveLength(1)
+    const capabilities = await call('manager.transfers.capabilities', context(luis, beta))
+    const acceptance = call('manager.transfers.accept', context(luis, beta), {
+      id: proposal.id,
+      version: proposal.version,
+    })
+    if (!capabilities.acceptance) {
+      await expect(acceptance).rejects.toBeDefined()
+      expect((await db.get(Article, document._id))._visibility).toBe('published')
+      expect(
+        await raw.collection(Article.name).countDocuments({ tenantId: new ObjectId(beta) })
+      ).toBe(0)
+      return
+    }
+    await acceptance
+    expect(await db.find(Article, { _id: document._id })).toBeNull()
+    const received = await call('manager.list', context(luis, beta), {
+      contentType: Article.name,
+      query: {},
+    })
+    expect(received.items).toHaveLength(1)
+    expect(received.items[0]).toMatchObject({
+      owner: { type: 'tenant', id: beta },
+      createdBy: ana._id,
+      _visibility: 'draft',
+    })
+    await expect(
+      call('manager.get', context(ana, acme), {
+        contentType: Article.name,
+        id: received.items[0]._id,
+      })
+    ).rejects.toBeDefined()
+  })
+
+  it('restores a deleted variant with current family ownership, space and editorial authority', async () => {
+    const primary = await create(ana, undefined, { _visibility: 'draft' })
+    const variant = await db.create(Article, {
+      _type: Article.name,
+      title: 'Saved variant',
+      slug: crypto.randomUUID(),
+      _localeVariantGroupId: primary._id,
+      _localeVariantRole: 'variant',
+    } as never)
+    const backup = await db.backups.create({ contentTypes: [Article.name] })
+    await db.delete(Article, { _id: variant._id })
+    // Simulate the authoritative result of an accepted same-space transfer.
+    await raw.collection(Article.name).updateOne(
+      { _id: new ObjectId(primary._id) },
+      {
+        $set: {
+          owner: { type: 'user', id: new ObjectId(luis._id) },
+          _editorialRoleId: new ObjectId(luis.role._id),
+        },
+      }
+    )
+    await db.backups.restore({ backupId: backup._id })
+    expect((await db.get(Article, variant._id)).owner).toEqual({ type: 'user', id: luis._id })
+    expect((await db.get(Article, variant._id)).createdBy).toBe(ana._id)
+
+    // A legacy backup variant's tenant metadata must not change its family's
+    // current scope, even when that historical tenant no longer exists.
+    await db.delete(Article, { _id: variant._id })
+    await raw.collection('BackupDocument').updateOne(
+      { backupId: backup._id, documentId: variant._id },
+      {
+        $set: {
+          'document.tenantId': new ObjectId(),
+          'document.owner': { type: 'tenant', id: new ObjectId() },
+        },
+      }
+    )
+    await db.backups.restore({ backupId: backup._id })
+    const restored = await db.get(Article, variant._id)
+    expect(restored.owner).toEqual({ type: 'user', id: luis._id })
+    expect(restored.tenantId ?? undefined).toBeUndefined()
+    expect(restored._editorialRoleId).toBe(luis.role._id)
+  })
+
+  it('rejects restoring a missing variant into a retired move family before replacing collections', async () => {
+    const primary = await create(ana)
+    const variant = await db.create(Article, {
+      _type: Article.name,
+      title: 'Variant',
+      slug: crypto.randomUUID(),
+      _localeVariantGroupId: primary._id,
+      _localeVariantRole: 'variant',
+    } as never)
+    const backup = await db.backups.create({ contentTypes: [Article.name] })
+    await raw
+      .collection('BackupDocument')
+      .deleteOne({ backupId: backup._id, documentId: primary._id })
+    await raw
+      .collection('RakunMovedContent')
+      .insertOne({ _id: `${Article.name}:${primary._id}` } as never)
+    await expect(db.backups.restore({ backupId: backup._id })).rejects.toThrow('CONFLICT')
+    expect(await db.find(Article, { _id: variant._id })).not.toBeNull()
+    expect(await db.find(Article, { _id: primary._id })).not.toBeNull()
+  })
+
+  it('rejects tenant-only backups that remove a pending transfer destination without deleting live state', async () => {
+    const backup = await db.backups.create({ contentTypes: [Tenant.name] })
+    await raw.collection('BackupDocument').deleteOne({ backupId: backup._id, documentId: beta })
+    await raw.collection('ContentTransfer').insertOne({
+      status: 'pending',
+      destinationTenantId: new ObjectId(beta),
+    })
+    await expect(db.backups.restore({ backupId: backup._id })).rejects.toThrow('CONFLICT')
+    expect(await db.find(Tenant, { _id: beta })).not.toBeNull()
+    expect(await raw.collection('ContentTransfer').countDocuments({ status: 'pending' })).toBe(1)
+  })
+
   it('supports member administrators inviting existing accounts by email with explicit acceptance', async () => {
     const memberRole = await role(acme, ['tenant.members.manage'])
     await join(ana, acme, memberRole.id)
     const roles = await call('manager.tenant.roles.list', context(ana, acme))
     expect(roles.some((item: any) => item.id === memberRole.id)).toBe(true)
-    await expect(call('manager.tenant.roles.save', context(ana, acme), {
-      name: 'Unavailable', permissions: [],
-    })).rejects.toBeDefined()
+    await expect(
+      call('manager.tenant.roles.save', context(ana, acme), {
+        name: 'Unavailable',
+        permissions: [],
+      })
+    ).rejects.toBeDefined()
     const existingEmail = 'Luis.Existing@example.test'
     await db.update(ManagerUser, luis._id, { email: existingEmail })
     const invitation = await call('manager.tenant.invitations.inviteAccount', context(ana, acme), {
-      email: ` ${existingEmail} `, roleId: memberRole.id,
+      email: ` ${existingEmail} `,
+      roleId: memberRole.id,
     })
-    expect(invitation).toMatchObject({ tenantName: 'Acme', userName: luis.user, roleName: memberRole.name })
+    expect(invitation).toMatchObject({
+      tenantName: 'Acme',
+      userName: luis.user,
+      roleName: memberRole.name,
+    })
     expect((await call('manager.spaces', context(luis))).spaces).toEqual([])
     const inbox = await call('manager.invitations.list', context(luis))
     expect(inbox.map((item: any) => item.id)).toEqual([invitation.id])
@@ -264,15 +573,20 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
     const other = await call('manager.tenant.invitations.list', context(admin, beta))
     expect(other).toEqual([])
     await expect(call('manager.tenant.invitations.list', context(luis, acme))).rejects.toBeDefined()
-    await expect(call('manager.invitations.accept', context(admin), { id: invitation.id })).rejects.toBeDefined()
+    await expect(
+      call('manager.invitations.accept', context(admin), { id: invitation.id })
+    ).rejects.toBeDefined()
     await call('manager.invitations.accept', context(luis), { id: invitation.id })
     expect((await call('manager.spaces', context(luis))).spaces[0].id).toBe(acme)
     expect(await call('manager.invitations.list', context(luis))).toEqual([])
     const events = await queryEvents({ types: ['tenant.invitation.created'] })
     expect(JSON.stringify(events)).not.toContain(luis.email)
-    await expect(call('manager.tenant.invitations.inviteAccount', context(ana, acme), {
-      email: 'absent@example.test', roleId: memberRole.id,
-    })).rejects.toBeDefined()
+    await expect(
+      call('manager.tenant.invitations.inviteAccount', context(ana, acme), {
+        email: 'absent@example.test',
+        roleId: memberRole.id,
+      })
+    ).rejects.toBeDefined()
   })
 
   it('allows ceiling-only global operators to list organizations without granting tenant access', async () => {
@@ -281,9 +595,13 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
     expect((await call('manager.tenants.list', context(ana))).length).toBe(2)
     expect((await call('manager.spaces', context(ana))).spaces).toEqual([])
     await expect(call('manager.tenant.roles.list', context(ana, acme))).rejects.toBeDefined()
-    await expect(call('manager.tenants.create', context(ana), {
-      name: 'Forbidden', initialRoleName: 'Administrator', ceiling: [],
-    })).rejects.toBeDefined()
+    await expect(
+      call('manager.tenants.create', context(ana), {
+        name: 'Forbidden',
+        initialRoleName: 'Administrator',
+        ceiling: [],
+      })
+    ).rejects.toBeDefined()
   })
 
   it('requires explicit invitation acceptance and resolves a different local role per tenant', async () => {
@@ -739,14 +1057,16 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
   })
 
   it('carries the authorized space into binary upload headers without changing personal uploads', async () => {
-    createMediaService({ adapter: {
-      createPresignedPut: async ({ key }) => ({ key, url: '/upload' }),
-      createPresignedGet: async () => ({ url: '/media', expiresAt: new Date() }),
-      publicUrl: () => null,
-      headObject: async () => ({ size: 2, mime: 'text/plain' }),
-      putObject: async () => {},
-      deleteObject: async () => {},
-    } })
+    createMediaService({
+      adapter: {
+        createPresignedPut: async ({ key }) => ({ key, url: '/upload' }),
+        createPresignedGet: async () => ({ url: '/media', expiresAt: new Date() }),
+        publicUrl: () => null,
+        headObject: async () => ({ size: 2, mime: 'text/plain' }),
+        putObject: async () => {},
+        deleteObject: async () => {},
+      },
+    })
     try {
       const input = { fileName: 'fixture.txt', mime: 'text/plain', size: 2 }
       const local = await prepareUploadHandler({ ctx: context(admin, acme), input })
@@ -755,7 +1075,9 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
       const personal = await prepareUploadHandler({ ctx: context(admin), input })
       expect(personal.headers?.['x-rakun-tenant']).toBeUndefined()
       expect(verifyMediaUploadToken(personal.uploadToken)?.tenantId).toBeUndefined()
-    } finally { resetMediaService() }
+    } finally {
+      resetMediaService()
+    }
   })
 
   it('binds media tokens to a space and rejects private media from another tenant', async () => {

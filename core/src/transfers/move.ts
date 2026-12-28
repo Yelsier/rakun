@@ -36,8 +36,7 @@ export const authorizeSourcePackage = async (
   db: Db,
   p: Document,
   pack: DependencyPackage,
-  context?: MongoOperationContext,
-  preview = false
+  context?: MongoOperationContext
 ) => {
   const tenantId = p.tenantId?.toString()
   const sender = await actor(db, String(p.requestedBy), tenantId, context)
@@ -55,7 +54,8 @@ export const destinationDocument = async (
   entry: PackageDocument,
   roleId?: string,
   actorId?: string,
-  context?: MongoOperationContext
+  context?: MongoOperationContext,
+  preview = false
 ) => {
   const ct = typeFor(entry.contentType)
   const original = decode(entry.document)

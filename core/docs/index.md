@@ -159,6 +159,11 @@ per-type `transfer` grant. Acceptance requires MongoDB transactions independentl
 of durable events. The same operations also move complete dependency packages between
 Personal and tenant spaces, copying files privately and creating destination
 drafts with new identities. Read the tenant manual for limits and recovery.
+Its [configuration examples and release procedure](tenants.md) cover Personal-only
+and organization installations, shared/mapped routes, standalone capabilities and
+consistent database/media recovery. CMS backup restores preserve current family
+authority and advance revision identities; they require quiesced writers and do
+not replace a full database/object-storage backup.
 
 ## ORM transactions
 

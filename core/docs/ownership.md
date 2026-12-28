@@ -15,8 +15,9 @@ enables tenant ownership and the core space model described in
 [tenants.md](tenants.md). Accepted ownership changes within one space use
 `manager.transfers.*` and a separate per-type `transfer` permission. Acceptance
 requires a MongoDB replica set or compatible cluster independently of durable
-events; standalone supports requests and previews. Moves between spaces remain
-unavailable. In Personal, global
+events; standalone supports requests and previews. The same operations support
+accepted dependency-package moves between Personal and organization spaces,
+creating new destination drafts. In Personal, global
 `readAny`, `updateAny` and `deleteAny` retain their existing behavior; inside an
 organization, local effective permissions and the active space limit them.
 
@@ -57,7 +58,13 @@ record's owner. Historical restores preserve the live owner and author. Restorin
 a deleted document whose previous owner no longer exists assigns Unknown while
 retaining the original `createdBy` identifier. Administrative backup restores
 also preserve ownership of live documents and reject removing a current owner
-before replacing live collections. These protections do not make a whole backup
+before replacing live collections. Restored deleted variants inherit the family's
+current owner, space and editorial role while retaining historical authorship.
+Live family identities are preserved. Restored versioned documents receive a
+revision greater than their snapshot, live revision and retained/restored history,
+so subsequent edits/deletions cannot reuse history identities. A tenant snapshot
+cannot remove the source or destination of a pending transfer or a tenant with
+remaining content/templates. These protections do not make a whole backup
 restore atomic. Source identities retired by an accepted cross-space move cannot
 be recreated through ordinary creation, history restore or backup restore.
 Their snapshots/history keep source identities; the destination receives a new
@@ -100,3 +107,9 @@ operation lifecycle as `ownership.migrate.*`, with the content type and migratio
 identity. Creation of the reserved identities records `ownership.unknown.initialize.*`.
 API failures and successful mutations retain automatic auditing.
 No content payloads or credentials are recorded by these migration events.
+
+Administrative restores and raw imports require quiescing API writers, workers
+and transfers. CMS backups cover registered content types; they are not a full
+database/object-storage disaster-recovery snapshot. Read the
+[release and recovery procedure](tenants.md#upgrade-imports-and-disaster-recovery)
+before operating a tenant installation.

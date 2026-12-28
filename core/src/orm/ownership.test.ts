@@ -338,7 +338,7 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('explicit ownership', () => {
   it('preserves current ownership when restoring an older administrative backup', async () => {
     const document = await article()
     const backup = await db.backups.create({ contentTypes: [Article.name] })
-    // Simulate a later accepted transfer; this delivery intentionally exposes no transfer API.
+    // Simulate a later accepted transfer without coupling this regression to it.
     await raw
       .collection(Article.name)
       .updateOne(
@@ -348,6 +348,11 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('explicit ownership', () => {
     await db.backups.restore({ backupId: backup._id })
     expect((await db.get(Article, document._id)).owner).toEqual(userOwner(editor._id))
     expect((await db.get(Article, document._id)).createdBy).toBe(author._id)
+    await db.update(Article, document._id, { title: 'Editable after restore' })
+    const restored = await db.get(Article, document._id)
+    expect(restored.title).toBe('Editable after restore')
+    const versions = await db.versions.list({ contentType: Article.name, documentId: document._id })
+    expect(versions[0]!.revision).toBe(restored._revision)
   })
 
   it('rejects a user backup that removes a current owner before changing live records', async () => {

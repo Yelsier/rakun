@@ -5,16 +5,17 @@ transferable content ownership in Rakun.
 
 ## Status
 
-The functional model below captures the agreed requirements. Deliveries 1–6
+The functional model below captures the agreed requirements. Deliveries 1–7
 are implemented: explicit ownership, migration, the optional tenant domain,
 core manager isolation, built-in manager space workflows and contextual public
 routes, accepted ownership changes within one space and dependency-package moves
-between Personal and organization spaces are available. Delivery 7 remains pending. Keep tenant activation out of production until the remaining
-integration and isolation surfaces have been verified.
+between Personal and organization spaces are available. Delivery 7 completes
+integration and compatibility checks and documents activation and recovery.
+Production activation remains an explicit application choice and requires the
+deployment prerequisites documented in the installed tenant manual.
 
-Names for new fields other than `owner`, operations, permissions, and events will
-be finalized when designing each delivery's contracts. URL examples illustrate
-the agreed behavior.
+Field names, operations, permissions, and events are defined by the implemented
+contracts and source manuals. URL examples illustrate the agreed behavior.
 
 ## Decision summary
 
@@ -415,7 +416,7 @@ production before all isolation surfaces have been verified.
 | 4 | Shared routes, mappings, and public context. | 2 and 3. | Implemented. |
 | 5 | Ownership requests and acceptance within the same space. | 1 through 4. | Implemented. |
 | 6 | Moves between spaces with variants and dependencies. | 5. | Implemented. |
-| 7 | Full integration, compatibility, and release preparation. | 1 through 6. | Pending. |
+| 7 | Full integration, compatibility, and release preparation. | 1 through 6. | Implemented. |
 
 ### Delivery 1. Explicit ownership and migration
 
@@ -1049,6 +1050,70 @@ production before all isolation surfaces have been verified.
 - Browser and API checks in affected adapters, a full build, and documentation
   synchronized with the contracts actually published.
 
+**Implemented outcome (2026-12-28)**
+
+- Reviewed creator references across core operations/commands, manager lists,
+  editor helpers, media and adapters. Remaining `createdBy` uses describe
+  authorship, audit metadata, preview authors, migration or historical editing
+  roles; ownership authorization uses `owner` and effective space permissions.
+- Backup preflight now restores deleted variants under current family ownership,
+  scope and editorial role, preserves live family identities and original
+  authorship, and rejects retired family identities as well as retired document
+  IDs. It rejects removing pending transfer source/destination tenants and tenants
+  needed by retained templates. Versioned restores advance beyond snapshot,
+  current and historical revisions, preventing duplicate history identities on
+  later edits/deletions and invalidating stale collaboration revision tokens.
+- Fixed the misplaced preview argument in destination package materialization
+  and typed staged media resolution. Public RichText/media previews use private
+  staging URLs; accepted documents use destination URLs and retain media access
+  mode. An injected public-storage delivery failure leaves the move committed
+  and retryable; recovery delivers the pinned bytes without repeating it.
+- Added a complete read/update/delete permission matrix covering Personal, two
+  tenants, dual membership, different local roles, mismatched author/owner and an
+  explicit global cross-tenant operator. The integrated operation journey covers
+  creation, ceiling confirmation, invitations/acceptance, local roles, content
+  creation/publication and explicit destination acceptance. Standalone verifies
+  capability rejection without partial changes.
+- Added startup tests for migrated legacy variants/deleted authors, idempotent
+  concurrent initialization, tenant activation preserving Personal records,
+  reserved identity collision recovery and retrying the disable guard after
+  content/pending-transfer resolution. Existing injected migration failure tests
+  continue to verify resumability.
+- Added the repeatable Express-preview `test:tenants` suite: real HTTP through
+  Express and Fetch requests through Next/Bun handlers exercise authentication,
+  invitation acceptance, header scope, source-read isolation, reviewed proposals,
+  destination drafts and safe API audit failures. A dedicated tsconfig keeps
+  all adapters on one core singleton. No new published entrypoint or export is
+  needed; the complete package build validates the existing surfaces.
+- Core/ownership, manager and all three web-adapter manuals now include complete
+  disabled/enabled configuration, shared/segmented mapping examples, transaction
+  requirements, media delivery guarantees and quiesced restore/import recovery.
+  CMS content backups are explicitly distinguished from consistent whole-database
+  and object-storage disaster recovery, including private archives/journals,
+  tombstones, fences and pending external handoffs.
+
+**Verification recorded for this delivery**
+
+- Real isolated MongoDB replica set: tenant matrix/journey/restores passes 25
+  tests / 279 assertions with durable commands; inline mode passes 24 tests / 273
+  assertions and skips only deferred publication. Transfer regression passes 38
+  tests / 190 assertions with durable events, including public staging and
+  post-commit storage recovery. Public tenant routes pass 15 / 65.
+- Real isolated standalone: tenant matrix/journey/restores passes 24 tests / 272
+  assertions, skipping deferred publication; transfer regression passes 38 / 83;
+  legacy ownership and startup regressions pass 20 / 98. Transaction-dependent
+  assertions use capability checks and verify rejection rather than partial
+  acceptance. Replica-set startup tests also pass independently.
+- The three-adapter HTTP suite passes on replica set (3 / 54) and standalone
+  (3 / 51). Ownership/history, MongoDB transactions and review regressions pass
+  36 / 156 on replica set. API-audit regressions pass 6 / 21; manager space/client
+  regressions pass 10 / 45. Core public type tests, formatting checks,
+  `git diff --check` and the complete monorepo build pass.
+- A dedicated agent-browser session against an isolated Express/Vite fixture
+  verifies login, Personal scope, the transfer screen and switching the request
+  form to an organization destination. End-to-end acceptance and standalone
+  capability rejection are verified by the three-adapter API journey above.
+
 ## Verification and documentation in every delivery
 
 - Run the smallest tests covering each change. For core, use the relevant
@@ -1067,22 +1132,20 @@ production before all isolation surfaces have been verified.
 - Preserve API error and mutation auditing, checking that sensitive content is
   not persisted.
 
-## Implementation details still to be finalized
+## Finalized contracts and scope limits
 
-The behavior above is agreed. These details must be defined in the relevant
-delivery and distinguished from settled requirements:
+The implemented deliveries and source manuals define the names and persisted
+representations for spaces, memberships, permissions, operations, events and
+editorial snapshots. The following limits do not represent pending deliveries:
 
-- Names and persisted representations for spaces, memberships, permissions,
-  operations, events, and editorial snapshots.
-- Additional request and invitation states and actions, expiration periods,
-  and notification channels.
-- Recipient discovery and how invitations relate to account creation; a new
-  self-registration system has not been agreed.
+- Requests and invitations use their published states and actions; additional
+  states, expiration policies or notification channels require a separate change.
+- Recipient selection and invitations use existing accounts; a new
+  self-registration system is outside the agreed scope.
 
 Delivery 6 defines new destination identities, private source archives, folder
 namespaces, bounded package/file sizes and recovery journals. Mapping permissions
 and slug-change redirect behavior are defined by delivery 4.
 
-Implementation must resolve the remaining details while preserving the distinction
-between organizations and websites, permission boundaries between scopes,
-and acceptance as a prerequisite for transfers.
+Future changes must preserve the distinction between organizations and websites,
+permission boundaries between scopes, and acceptance as a prerequisite for transfers.

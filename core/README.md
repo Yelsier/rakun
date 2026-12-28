@@ -1533,6 +1533,7 @@ context. The manager includes space administration, public route mappings and ex
 within-space ownership requests/acceptance through `manager.transfers.*`. Acceptance
 requires a MongoDB replica set or compatible cluster, even with durable events
 disabled. Moves between spaces include dependency manifests, private file copies and
-new destination drafts; see the tenant manual for limits and recovery. Final
-integration remains pending; keep the capability out of production
-until the complete tenant plan has been verified.
+new destination drafts; see the tenant manual for limits and recovery.
+All seven deliveries of the tenant plan are implemented and verified. Before
+production activation, follow the tenant manual's configuration, deployment
+prerequisites and upgrade/recovery procedure.

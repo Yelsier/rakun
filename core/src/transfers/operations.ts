@@ -301,7 +301,16 @@ export const transferOperationImplementations = (): RakunOperationImplementation
             ? await Promise.all(
                 current.documents.map(async (d, index) => {
                   const document = current.pack
-                    ? await destinationDocument(db, raw, current.pack, current.pack.entries[index]!, undefined, undefined, undefined, true)
+                    ? await destinationDocument(
+                        db,
+                        raw,
+                        current.pack,
+                        current.pack.entries[index]!,
+                        undefined,
+                        undefined,
+                        undefined,
+                        true
+                      )
                     : (decode(d) as unknown as Record<string, unknown>)
                   // Referenced posters/files are not part of this proposal. Resolve only
                   // the media record's own objects, never follow guessed dependencies.
@@ -310,14 +319,29 @@ export const transferOperationImplementations = (): RakunOperationImplementation
                       ? await resolveMediaRecordUrls({ ...document, posterMediaId: undefined })
                       : document
                   if (document._type === 'Media' && current.pack) {
-                    const staged = await resolveMediaRecordUrls({
-                      ...remapMedia(decode(d), raw.files, true), posterMediaId: undefined,
+                    const staged = await resolveMediaRecordUrls<Document>({
+                      ...remapMedia(decode(d), raw.files, true),
+                      posterMediaId: undefined,
                     })
-                    preview = { ...document, url: staged.url, previewUrl: staged.previewUrl,
-                      ...Object.fromEntries(['sizes', 'sources'].flatMap((key) =>
-                        Array.isArray(document[key]) ? [[key, document[key].map((item: Document, i: number) => ({
-                          ...item, url: (staged[key] as Document[] | undefined)?.[i]?.url,
-                        }))]] : [])),
+                    preview = {
+                      ...document,
+                      url: staged.url,
+                      previewUrl: staged.previewUrl,
+                      ...Object.fromEntries(
+                        ['sizes', 'sources'].flatMap((key) =>
+                          Array.isArray(document[key])
+                            ? [
+                                [
+                                  key,
+                                  document[key].map((item: Document, i: number) => ({
+                                    ...item,
+                                    url: (staged[key] as Document[] | undefined)?.[i]?.url,
+                                  })),
+                                ],
+                              ]
+                            : []
+                        )
+                      ),
                     }
                   }
                   return sanitizeManagerOutput(

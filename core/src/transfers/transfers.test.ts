@@ -942,6 +942,61 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('accepted ownership transfers
     if (transactional) await expect(accept(p, luis, tenant)).rejects.toThrow('FORBIDDEN')
     expect((await db.get(Article, d._id)).owner).toEqual(d.owner)
   })
+
+  it('keeps public media private until acceptance and retries public delivery after commit', async () => {
+    await grantDependencies()
+    await join(luis, tenant, [own, transfer, ...dependencyGrants])
+    const media = await file(undefined, { access: 'public', mime: 'image/png' })
+    const source = await article()
+    await db.update(Article, source._id, {
+      media: relationTo('Media', media._id),
+      body: {
+        root: {
+          children: [
+            { type: 'image', mediaId: media._id, src: 'https://source.example.test/image.png' },
+          ],
+        },
+      },
+    } as never)
+    const p = await move(source._id)
+    const preview = await call('manager.transfers.get', luis, { id: p.id }, tenant)
+    const previewArticle = preview.documents.find((d: any) => d._type === Article.name)
+    const previewMedia = preview.documents.find((d: any) => d._type === 'Media')
+    expect(previewArticle.body.root.children[0].src).toContain(`private/transfers/${p.id}/`)
+    expect(previewMedia.url).toContain(`private/transfers/${p.id}/`)
+    expect([...objects.keys()].some((key) => key.startsWith('public/transfers/'))).toBe(false)
+    if (!transactional) return
+    const adapter = getMediaService().rawAdapter
+    const put = adapter.putObject.bind(adapter)
+    const outage = spyOn(adapter, 'putObject').mockImplementation(async (input) => {
+      if (input.access === 'public') throw new Error('injected public delivery outage')
+      await put(input)
+    })
+    try {
+      expect((await accept(p, luis, tenant)).status).toBe('accepted')
+    } finally {
+      outage.mockRestore()
+    }
+    const mediaId = p.manifest.find((e: any) => e.sourceId === media._id).destinationId
+    const receivedMedia = await db.get(Media, mediaId)
+    expect(receivedMedia.access).toBe('public')
+    expect(receivedMedia.key).toStartWith('public/transfers/')
+    expect(objects.has(receivedMedia.key)).toBe(false)
+    expect(
+      (await raw.collection('ContentTransfer').findOne({ _id: new ObjectId(p.id) }))
+        ?._moveEffectsPending
+    ).toBe(true)
+    await call('manager.transfers.capabilities', luis, undefined, tenant)
+    expect(objects.get(receivedMedia.key)).toEqual(objects.get(media.key))
+    expect(await db.get(Media, media._id)).toEqual(media)
+    const articleId = p.manifest.find((e: any) => e.sourceId === source._id).destinationId
+    const received = await db.get(Article, articleId)
+    expect(received.body.root.children[0].src).toContain('public/transfers/')
+    expect(
+      (await raw.collection('ContentTransfer').findOne({ _id: new ObjectId(p.id) }))
+        ?._moveEffectsPending
+    ).toBeUndefined()
+  })
   it('blocks inbound references, including ContentReference IDs and video posters', async () => {
     const d = await article()
     const referencing = await article()

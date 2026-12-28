@@ -422,6 +422,14 @@ is delivered by the worker and can be repeated after failure. See
 
 ## Public tenant routes
 
+Manager operations select their authenticated space with `x-rakun-tenant`;
+omit it for Personal. Preserve that header on uploads and clear it on a Personal
+space switch. Tenant management and previews work on standalone MongoDB;
+transfer acceptance requires a replica set/compatible cluster independently of
+durable events. Follow core's `dist/docs/tenants.md` upgrade/recovery procedure,
+including stopping the Bun server's writers/executor during restores/imports and
+backing up the whole database plus media for disaster recovery.
+
 Core tenant mappings reuse published listing pages and generate distinct contextual
 listing/detail URLs. Enable `bootstrap.tenants`, opt detail routes in with
 `tenantMapping: true`, then administer mappings in the manager's active tenant

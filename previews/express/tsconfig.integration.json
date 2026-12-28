@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@rakun-kit/core": ["../../core/src/index.ts"],
+      "@rakun-kit/core/errors": ["../../core/src/lib/errors/index.ts"],
+      "@rakun-kit/core/internal-content-types": ["../../core/src/internal-content-types/index.ts"]
+    }
+  }
+}
