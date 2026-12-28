@@ -15,6 +15,12 @@ shared activation/backlog/failure monitoring and cancellation limits.
 
 ## Setup
 
+In this repository, `previews/tenants-bun` is a dedicated tenant integration
+example using this adapter. Run `bun preview:tenants-bun:seed` and
+`bun preview:tenants-bun` to explore its two organizations, local roles,
+invitations, private media and mapped public catalogs. See its README for
+accounts, bootstrap/domain options and `bun preview:tenants-bun:check`.
+
 Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,
 `@rakun-kit/react`, `react`, and `react-dom`. Create a default-exported, typed
 `RakunBunConfig` object and scripts for `rakun-bun dev`, `rakun-bun build`, and

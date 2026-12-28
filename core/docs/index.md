@@ -38,8 +38,11 @@ Rakun backend. Keep route definitions in the backend bootstrap; configure
 `bootstrap.revalidate` to notify Next's authenticated revalidation endpoint and
 `manager.preview.webBaseUrl` to point to its preview route. See both adapter manuals.
 
-`previews/express`, `previews/bun`, and `previews/next` are private example applications in the Rakun
+`previews/express`, `previews/bun`, `previews/tenants-bun`, and `previews/next` are private example applications in the Rakun
 repository, not installable packages, so they do not have installed manuals.
+The Bun tenants preview seeds organizations, local roles, invitations, private
+media and contextual product routes; use `bun preview:tenants-bun:seed`,
+`bun preview:tenants-bun` and `bun preview:tenants-bun:check` from the repository root.
 
 ## Module picker metadata
 
