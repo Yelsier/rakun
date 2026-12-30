@@ -1,3 +1,5 @@
+import { transformStringToObjectIds } from '../utils/transformStringToObjectIds'
+import { scopedFilter } from '../../tenants/context'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 
@@ -6,7 +8,7 @@ import { parseId } from "../utils/parseId";
 import { getMongoDB } from "../mongodbPeer";
 import ContentType from "../../lib/ContentType";
 import { Id } from "../../lib/utils/id";
-import { getContentTypes } from "../../lib/Registry";
+import { getContentTypes, getContentTypeByName } from "../../lib/Registry";
 
 const passiveDependencyContentTypes = new Set([
   "BackupDocument",
@@ -149,7 +151,7 @@ export const findDependenciesHandler =
 
     const find = async (name: string) => {
       try {
-        const items = await db.collection(name).find({}, context).toArray();
+        const items = await db.collection(name).find(transformStringToObjectIds(scopedFilter(getContentTypeByName(name)!, {})), context).toArray();
 
         // Return minimal dependency metadata used by delete conflict handling.
         return items

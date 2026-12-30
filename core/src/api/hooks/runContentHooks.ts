@@ -38,7 +38,7 @@ export const createContentHookContext = <T extends ContentType>({
 
   return {
     db,
-    rawDB: db.rawDB,
+    get rawDB() { return db.rawDB },
     contentType,
     operation,
     surface: surface ?? stored.surface ?? "db",

@@ -1,3 +1,4 @@
+import { getSpaceContext, inManagerSpace } from '../../../tenants/context'
 import type { z } from 'zod'
 import { getRakunBootstrapOptions } from '../../../bootstrapState'
 import { getEventService, nextScheduleInstant, scheduleOccurrenceId } from '../../../events'
@@ -38,9 +39,10 @@ const durable = () => {
 }
 const authorizeResource = async (
   ctx: RakunRequestContext,
-  item: Pick<TaskJob, 'type' | 'resource'>,
+  item: Pick<TaskJob, 'type' | 'resource'> & { input?: unknown; tenantId?: string },
   manage: boolean
 ) => {
+  if (getSpaceContext() && String(item.tenantId ?? (item.input as { tenantId?: string } | undefined)?.tenantId ?? '') !== String(getSpaceContext()?.tenantId ?? '')) throwAppError('FORBIDDEN', { reason: 'Execution belongs to another space' })
   if (item.type === CreateBackupTask.type) {
     checkPermissions(ctx.getUser(), [
       manage ? 'content.Backup.updateAny' : 'content.Backup.readAny',
@@ -67,7 +69,7 @@ const authorizeResource = async (
 }
 export const readableExecutionResource = async (
   ctx: RakunRequestContext,
-  item: Pick<TaskJob, 'type' | 'resource'>,
+  item: Pick<TaskJob, 'type' | 'resource'> & { input?: unknown; tenantId?: string },
   manage = false
 ) => {
   try {
@@ -150,7 +152,7 @@ const scheduleRecord = async (
   }
 }
 
-export const listSchedulesHandler = async ({
+const listSchedulesHandlerImpl = async ({
   ctx,
   input,
 }: Args<ListSchedulesInput>): Promise<ListSchedulesOutput> => {
@@ -235,7 +237,7 @@ const safeChange = async <T>(run: () => Promise<T>) => {
   }
 }
 
-export const saveScheduleHandler = async ({ ctx, input }: Args<SaveScheduleInput>) => {
+const saveScheduleHandlerImpl = async ({ ctx, input }: Args<SaveScheduleInput>) => {
   checkPermissions(ctx.getUser(), ['system.schedules.manage'])
   const service = durable()
   const current = input.id ? await service.schedules.get(input.id) : null
@@ -250,7 +252,7 @@ export const saveScheduleHandler = async ({ ctx, input }: Args<SaveScheduleInput
   if (current && current.type !== taskType)
     throwAppError('FEATURE_UNSUPPORTED', { feature: 'schedule.taskTypeChange' })
   if (input.action !== 'backup' && !input.target) throwAppError('VALIDATION', { errors: [] })
-  const target = input.target ? managerScheduleTarget.parse(input.target) : undefined
+  const target = input.target ? { ...managerScheduleTarget.parse(input.target), ...(getSpaceContext()?.tenantId ? { tenantId: getSpaceContext()!.tenantId! } : {}) } : undefined
   if (input.target && input.action !== 'backup') {
     const ct = requireContentType(input.target.contentType)
     if (!ct.documentVisibility)
@@ -279,6 +281,7 @@ export const saveScheduleHandler = async ({ ctx, input }: Args<SaveScheduleInput
     throwAppError('VALIDATION', { errors: [] })
   }
   const options: ScheduleOptions = {
+    tenantId: getSpaceContext()?.tenantId,
     trigger,
     timezone,
     timing: input.timing,
@@ -346,7 +349,7 @@ export const saveScheduleHandler = async ({ ctx, input }: Args<SaveScheduleInput
     : save(PublishContentTask, target!)
 }
 
-export const changeScheduleHandler = async ({
+const changeScheduleHandlerImpl = async ({
   ctx,
   input,
 }: Args<z.infer<typeof changeScheduleInput>>) => {
@@ -371,7 +374,7 @@ export const changeScheduleHandler = async ({
     await safeChange(() =>
       service.schedules.reactivate(input.id, input.revision, {
         at: input.at ? new Date(input.at) : undefined,
-        input: refreshedInput,
+        input: JSON.parse(JSON.stringify(refreshedInput)),
         actor: { type: 'manager-user', id: ctx.getUser()._id },
       })
     )
@@ -380,7 +383,7 @@ export const changeScheduleHandler = async ({
   await safeChange(() => service.schedules[input.action](input.id, input.revision))
   return { changed: true }
 }
-export const listJobsHandler = async ({
+const listJobsHandlerImpl = async ({
   ctx,
   input,
 }: Args<ListJobsInput>): Promise<ListJobsOutput> => {
@@ -450,7 +453,7 @@ export const listJobsHandler = async ({
   }
   return result
 }
-export const changeJobHandler = async ({ ctx, input }: Args<z.infer<typeof changeJobInput>>) => {
+const changeJobHandlerImpl = async ({ ctx, input }: Args<z.infer<typeof changeJobInput>>) => {
   checkPermissions(ctx.getUser(), ['system.jobs.manage'])
   const service = durable()
   const db = await getMongoService()
@@ -473,3 +476,9 @@ export const changeJobHandler = async ({ ctx, input }: Args<z.infer<typeof chang
   if (!changed) conflict()
   return { changed }
 }
+
+export const listSchedulesHandler = inManagerSpace(listSchedulesHandlerImpl)
+export const saveScheduleHandler = inManagerSpace(saveScheduleHandlerImpl)
+export const changeScheduleHandler = inManagerSpace(changeScheduleHandlerImpl)
+export const listJobsHandler = inManagerSpace(listJobsHandlerImpl)
+export const changeJobHandler = inManagerSpace(changeJobHandlerImpl)

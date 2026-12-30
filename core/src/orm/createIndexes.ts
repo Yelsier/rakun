@@ -1,3 +1,4 @@
+import { scopedUniqueGroups, supportsSpace } from '../tenants/context'
 import type { Db } from "mongodb";
 import {
   Backup,
@@ -76,6 +77,8 @@ export async function createIndexes(db: Db): Promise<void> {
   } catch {}
 
   await Promise.all([
+    db.collection('TenantInvitation').createIndex({ userId: 1, status: 1, expiresAt: 1 }),
+    db.collection('TenantMembership').createIndex({ tenantId: 1, active: 1, roleId: 1 }),
     db.collection(EVENT_LOG_COLLECTION).createIndex({ deduplicationKey: 1 }, {
       unique: true,
       partialFilterExpression: { deduplicationKey: { $type: "string" } },
@@ -104,6 +107,14 @@ export async function createIndexes(db: Db): Promise<void> {
     db
       .collection(MEMORY_PROFILER_SAMPLES_COLLECTION)
       .createIndex({ sessionId: 1, capturedAt: -1, _id: -1 }),
+    db.collection(EVENT_LOG_COLLECTION).createIndex({ _transferAuditPending: 1, occurredAt: 1 }, { partialFilterExpression: { _transferAuditPending: true } }),
+    db.collection('ContentTransfer').createIndex({ tenantId: 1, requestedBy: 1, _id: -1 }),
+    db.collection('ContentTransfer').createIndex({ tenantId: 1, 'recipient.type': 1, 'recipient.id': 1, _id: -1 }),
+    db.collection('ContentTransfer').createIndex({ contentType: 1, familyId: 1, status: 1 }),
+    db.collection('ContentTransfer').createIndex({ destinationTenantId: 1, 'recipient.type': 1, 'recipient.id': 1, _id: -1 }),
+    db.collection('ContentTransfer').createIndex({ 'manifest.contentType': 1, 'manifest.sourceId': 1, status: 1 }),
+    db.collection('ContentTransfer').createIndex({ _moveEffectsPending: 1 }, { partialFilterExpression: { _moveEffectsPending: true } }),
+    db.collection('RakunTransferPreparation').createIndex({ state: 1 }),
     db.collection(Backup.name).createIndex({ createdAt: -1 }),
     db
       .collection(BackupDocument.name)
@@ -154,13 +165,12 @@ export async function createIndexes(db: Db): Promise<void> {
   ]);
 
   for (const contentType of contentTypes) {
+    if (supportsSpace(contentType)) await db.collection(contentType.name).createIndex({ tenantId: 1, 'owner.type': 1, 'owner.id': 1 })
     if (contentType.uniques && contentType.uniques.length > 0) {
-      const persistedUniqueGroups = getPersistedUniqueGroups(
-        contentType.name,
-        contentType.uniques,
-      );
+      const originalGroups = getPersistedUniqueGroups(contentType.name, contentType.uniques);
+      const persistedUniqueGroups = scopedUniqueGroups(contentType, originalGroups);
       const skippedUniqueGroups = contentType.uniques.filter(
-        (uniqueFields) => !persistedUniqueGroups.includes(uniqueFields),
+        (uniqueFields) => !originalGroups.includes(uniqueFields),
       );
 
       for (const uniqueFields of skippedUniqueGroups) {
@@ -171,6 +181,12 @@ export async function createIndexes(db: Db): Promise<void> {
         } catch {}
       }
 
+      if (supportsSpace(contentType)) {
+        for (const fields of originalGroups.filter((f) => !f.includes('tenantId'))) {
+          try { await db.collection(contentType.name).dropIndex(`unique_${fields.join('_')}`) }
+          catch (error) { if (![26, 27].includes((error as { code: number }).code)) throw error }
+        }
+      }
       const indexes = persistedUniqueGroups.map((uniqueFields) => ({
         key: uniqueFields.reduce(
           (acc, field) => {
@@ -187,7 +203,8 @@ export async function createIndexes(db: Db): Promise<void> {
         try {
           await db.collection(contentType.name).createIndexes(indexes);
         } catch (error) {
-          // If it fails, log but don't fail the application
+          if (supportsSpace(contentType)) throw error;
+          // Legacy global indexes retain their diagnostic behavior.
           console.warn(
             `Failed to create indexes for ${contentType.name}:`,
             error,

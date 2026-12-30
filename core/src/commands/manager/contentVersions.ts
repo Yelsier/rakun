@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { mapSequential, getCommandDatabase as getMongoService } from '../context'
 import { defineDomainCommand } from '../run'
 import { throwAppError } from '../../lib/errors'
@@ -91,7 +92,7 @@ const toContentVersions = async ({
   }
 }
 
-export const listContentVersionsHandler = async ({
+const listContentVersionsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -147,6 +148,7 @@ const createContentVersionHandlerCommand = async ({
   const document = await createHandler({
     input: { contentType: input.contentType, data },
     ctx,
+    familySource: source,
   })
   const documentId = String((document as { _id: string })._id)
   publishLocaleVariantChanges(input.contentType)
@@ -285,3 +287,5 @@ const promoteContentVersionHandlerCommand = async ({
 export const createContentVersionHandler = defineDomainCommand(createContentVersionHandlerCommand)
 
 export const promoteContentVersionHandler = defineDomainCommand(promoteContentVersionHandlerCommand)
+
+export const listContentVersionsHandler = inManagerSpace(listContentVersionsHandlerImpl)

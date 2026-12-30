@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../tenants/context'
 import { mapSequential, getCommandDatabase as getMongoService } from '../context'
 import { defineDomainCommand } from '../run'
 import {
@@ -65,7 +66,7 @@ const loadReviewContext = async (input: ReviewReferenceInput, ctx: RakunRequestC
 const getSelfApprove = (ctx: RakunRequestContext) =>
   hasPermissions(ctx.getUser(), [REVIEW_SELF_APPROVE_PERMISSION])
 
-export const getReviewHandler = async ({
+const getReviewHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -110,7 +111,7 @@ export const getReviewHandler = async ({
   }
 }
 
-export const listReviewCandidatesHandler = async ({
+const listReviewCandidatesHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -407,3 +408,6 @@ export const requestReviewHandler = defineDomainCommand(requestReviewHandlerComm
 export const decideReviewHandler = defineDomainCommand(decideReviewHandlerCommand)
 
 export const cancelReviewHandler = defineDomainCommand(cancelReviewHandlerCommand)
+
+export const getReviewHandler = inManagerSpace(getReviewHandlerImpl)
+export const listReviewCandidatesHandler = inManagerSpace(listReviewCandidatesHandlerImpl)

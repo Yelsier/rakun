@@ -1,3 +1,8 @@
+import { beginTenantContentWrite } from '../tenants/writeGuard'
+import { getSpaceContext, spaceFilter, scopedFilter } from '../tenants/context'
+import { validateSpaceReferences } from '../tenants/persistence'
+import { throwAppError } from '../lib/errors'
+import { prepareOwnership, assertMutableIdentity } from './ownership'
 import type { Db, Document } from 'mongodb'
 import type { MongoOperationContext } from './mongoContext'
 
@@ -302,6 +307,7 @@ export const recordContentVersion = async (
   const insert = await db.collection(VERSIONS).insertOne(
     {
       contentType: contentType.name,
+      tenantId: (options.after ?? options.before)?.tenantId,
       documentId,
       revision,
       operation: options.operation,
@@ -348,6 +354,43 @@ export const createMongoVersionAdapter = (
   db: Db,
   context?: MongoOperationContext
 ): VersionAdapter => {
+  const canAccessVersion = async (
+    version: ContentVersionRecord,
+    action: 'readAny' | 'updateAny' = 'readAny'
+  ) => {
+    const scope = getSpaceContext()
+    if (!scope) return true
+    if (String(version.snapshot?.tenantId ?? '') !== String(scope.tenantId ?? '')) return false
+    const ct = getContentTypeByName(version.contentType)
+    if (!ct) return false
+    const current = await db
+      .collection(ct.name)
+      .findOne({ _id: parseId(version.documentId) }, context)
+    if (current) {
+      return Boolean(
+        await db
+          .collection(ct.name)
+          .findOne(
+            transformStringToObjectIds(scopedFilter(ct, { _id: version.documentId }, action)),
+            context
+          )
+      )
+    }
+    // Deleted history still obeys its saved ownership and space. Use the same
+    // predicates as live content, without granting access through a guessed ID.
+    const { hasPermissions, getContentPermission } = await import('../lib/Permissions')
+    const any = getContentPermission(ct, action)
+    const own = getContentPermission(ct, 'own')
+    const owner = version.snapshot?.owner as { type?: string; id?: string } | undefined
+    const owns =
+      (owner?.type === 'user' && owner.id === scope.user._id) ||
+      (owner?.type === 'tenant' && owner.id === scope.tenantId)
+    return Boolean(
+      (any && hasPermissions(scope.user, [any])) ||
+      (owns && own && hasPermissions(scope.user, [own]))
+    )
+  }
+
   const list = async (input: VersionListInput): Promise<ContentVersionRecord[]> => {
     Logger.addTrace('versions.list: start', {
       contentType: input.contentType,
@@ -361,6 +404,9 @@ export const createMongoVersionAdapter = (
           {
             contentType: input.contentType,
             documentId: input.documentId,
+            ...(getSpaceContext()
+              ? transformStringToObjectIds(spaceFilter(getSpaceContext()?.tenantId))
+              : {}),
           },
           context
         )
@@ -369,7 +415,9 @@ export const createMongoVersionAdapter = (
     )
       .map(toContentVersionRecord)
       .filter((version): version is ContentVersionRecord => !!version)
-    const enrichedVersions = await enrichVersionRecords(db, versions, context)
+    const accessible: ContentVersionRecord[] = []
+    for (const version of versions) if (await canAccessVersion(version)) accessible.push(version)
+    const enrichedVersions = await enrichVersionRecords(db, accessible, context)
     Logger.addTrace('versions.list: loaded', {
       contentType: input.contentType,
       documentId: input.documentId,
@@ -394,7 +442,7 @@ export const createMongoVersionAdapter = (
       documentId: version?.documentId,
       revision: version?.revision,
     })
-    return version
+    return version && (await canAccessVersion(version)) ? version : null
   }
 
   const restore = async (input: VersionRestoreInput): Promise<VersionRestoreOutput> => {
@@ -413,6 +461,8 @@ export const createMongoVersionAdapter = (
       throw new Error(`Version not found: ${input.versionId}`)
     }
 
+    if (!(await canAccessVersion(version, 'updateAny')))
+      throwAppError('FORBIDDEN', { reason: 'History restoration is unavailable' })
     if (!version.snapshot) {
       Logger.addTrace('versions.restore: snapshot missing', {
         versionId: input.versionId,
@@ -441,8 +491,34 @@ export const createMongoVersionAdapter = (
       nextRevision,
     })
 
+    assertMutableIdentity(contentType, version.documentId)
+    const ownershipData = await prepareOwnership(
+      db,
+      contentType,
+      transformObjectIdsToStrings({
+        ...version.snapshot,
+        ...(before
+          ? {
+              owner: before.owner,
+              tenantId: before.tenantId,
+              _editorialRoleId: before._editorialRoleId,
+              createdBy: before.createdBy,
+            }
+          : {}),
+      }),
+      undefined,
+      context,
+      before ? 'restore-existing' : 'restore-deleted'
+    )
+    await validateSpaceReferences(
+      db,
+      contentType,
+      ownershipData,
+      ownershipData.tenantId as string | undefined,
+      context
+    )
     const restored = {
-      ...version.snapshot,
+      ...ownershipData,
       // Publication is live workflow state, independent of historical edits.
       ...(getContentTypeByName(version.contentType)?.documentVisibility
         ? { _visibility: before?._visibility ?? 'draft' }
@@ -454,46 +530,57 @@ export const createMongoVersionAdapter = (
       ...(input.actorId ? { updatedBy: input.actorId } : {}),
     }
 
-    const result = await collection.findOneAndReplace(
-      { _id: id },
-      transformStringToObjectIds(restored),
-      { ...context, upsert: true, returnDocument: 'after' }
+    const releaseTenant = await beginTenantContentWrite(
+      db,
+      ownershipData.tenantId as string | undefined,
+      context
     )
+    let tenantWriteSucceeded = false
+    try {
+      const result = await collection.findOneAndReplace(
+        { _id: id },
+        transformStringToObjectIds(restored),
+        { ...context, upsert: true, returnDocument: 'after' }
+      )
 
-    const restoredDocument = result ?? (await collection.findOne({ _id: id }, context))
+      const restoredDocument = result ?? (await collection.findOne({ _id: id }, context))
 
-    if (!restoredDocument) {
-      Logger.addTrace('versions.restore: restored document reload failed', {
+      if (!restoredDocument) {
+        Logger.addTrace('versions.restore: restored document reload failed', {
+          versionId: input.versionId,
+          contentType: version.contentType,
+          documentId: version.documentId,
+        })
+        throw new Error(`Failed to restore version: ${input.versionId}`)
+      }
+
+      await recordContentVersion(
+        db,
+        contentType,
+        {
+          operation: 'restore',
+          actorId: input.actorId,
+          reason: input.reason,
+          before,
+          after: restoredDocument,
+          revision: nextRevision,
+        },
+        context
+      )
+      Logger.addTrace('versions.restore: completed', {
         versionId: input.versionId,
         contentType: version.contentType,
         documentId: version.documentId,
-      })
-      throw new Error(`Failed to restore version: ${input.versionId}`)
-    }
-
-    await recordContentVersion(
-      db,
-      contentType,
-      {
-        operation: 'restore',
-        actorId: input.actorId,
-        reason: input.reason,
-        before,
-        after: restoredDocument,
         revision: nextRevision,
-      },
-      context
-    )
-    Logger.addTrace('versions.restore: completed', {
-      versionId: input.versionId,
-      contentType: version.contentType,
-      documentId: version.documentId,
-      revision: nextRevision,
-    })
+      })
 
-    return {
-      version,
-      restored: transformObjectIdsToStrings(restoredDocument) as Record<string, unknown>,
+      tenantWriteSucceeded = true
+      return {
+        version,
+        restored: transformObjectIdsToStrings(restoredDocument) as Record<string, unknown>,
+      }
+    } finally {
+      if (tenantWriteSucceeded || !context?.session) await releaseTenant()
     }
   }
 

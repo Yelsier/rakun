@@ -13,8 +13,10 @@ const route = z.object({
   routeId: z.string(),
   languageId: z.string(),
   variantGroupId: z.string().optional(),
+  tenantMappingId: z.string().optional(),
 })
 const notification = z.object({
+  tenantId: z.string().optional(),
   userId: z.string(),
   authorId: z.string(),
   eventId: z.string(),

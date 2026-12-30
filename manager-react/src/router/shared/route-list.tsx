@@ -32,6 +32,12 @@ const lazy = <T extends ComponentType<any>>(
   return Object.assign(reactLazy(preload), { preload }) as PreloadableComponent<T>
 }
 
+const ManagerTransfersScreen = lazy(() =>
+  import('../dashboard/transfers').then((module) => ({ default: module.ManagerTransfersScreen })),
+)
+const ManagerSpacesScreen = lazy(() =>
+  import('../dashboard/spaces').then((module) => ({ default: module.ManagerSpacesScreen })),
+)
 const ManagerAccountScreen = lazy(() =>
   import("../dashboard/account").then((module) => ({
     default: module.ManagerAccountScreen,
@@ -204,6 +210,18 @@ const ManagerUsersScreen = lazy(() =>
 );
 
 export const managerRouteDefinitions = [
+  defineManagerRoute({
+    kind: 'transfers', path: '/transfers', layout: 'dashboard',
+    parse: ({ searchParams }) => ({ kind: 'transfers', contentType: getSearchParam(searchParams, 'contentType'), documentId: getSearchParam(searchParams, 'documentId') }),
+    render: (route) => <ManagerTransfersScreen contentType={route.contentType} documentId={route.documentId} />,
+  }),
+  defineManagerRoute({
+    kind: 'spaces',
+    path: '/spaces',
+    layout: 'dashboard',
+    parse: () => ({ kind: 'spaces' }),
+    render: () => <ManagerSpacesScreen />,
+  }),
   defineManagerRoute({
     kind: "login",
     path: "/login",
@@ -581,6 +599,8 @@ export const managerRouteDefinitions = [
 const managerRoutePreloads: Partial<
   Record<ManagerResolvedRouteKind, () => Promise<unknown>>
 > = {
+  spaces: ManagerSpacesScreen.preload,
+  transfers: ManagerTransfersScreen.preload,
   login: ManagerLoginScreen.preload,
   'login-callback': ManagerLoginCallbackScreen.preload,
   'forgot-password': ManagerForgotPasswordScreen.preload,

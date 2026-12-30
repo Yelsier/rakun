@@ -64,6 +64,7 @@ describe("update operation", () => {
     expect(uniqueConditions).toEqual([
       {
         scope: "page",
+        tenantId: null,
         value: "after",
       },
     ]);

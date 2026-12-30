@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaPermissions } from '../../useMediaPermissions'
+
 import {
   FilmIcon,
   FolderInput,
@@ -34,6 +36,7 @@ const IMAGE_OPTIMIZE_FORMATS = ['webp', 'jpeg', 'png', 'avif'] as const
 
 export default function PreviewsToolbar({ children }: { children?: ReactNode }) {
   const t = useTranslations()
+  const { canCreate } = useMediaPermissions()
   const {
     mediaCount,
     isUploading,
@@ -213,7 +216,7 @@ export default function PreviewsToolbar({ children }: { children?: ReactNode }) 
             </PopoverContent>
           </Popover>
           <FileUploadTrigger asChild>
-            <Button size="sm">
+            <Button size="sm" disabled={!canCreate}>
               <Upload className="size-4" />
               {t('common.upload')}
             </Button>
@@ -301,6 +304,8 @@ export function PreviewsSelectionToolbar() {
   const t = useTranslations()
   const {
     bulkSelectedCount,
+    canUpdateSelection,
+    canDeleteSelection,
     canReimportWithOptimization,
     onRequestBulkDelete,
     onRequestBulkMove,
@@ -322,7 +327,7 @@ export function PreviewsSelectionToolbar() {
         <Button
           size="sm"
           variant="outline"
-          disabled={!canReimportWithOptimization}
+          disabled={!canReimportWithOptimization || !canUpdateSelection}
           onClick={onRequestBulkReimport}
         >
           <RefreshCw className="size-4" />
@@ -330,11 +335,11 @@ export function PreviewsSelectionToolbar() {
             ? t('media.reimportConfirm')
             : t('media.enableOptimizationToReimport')}
         </Button>
-        <Button size="sm" variant="outline" onClick={onRequestBulkMove}>
+        <Button size="sm" variant="outline" disabled={!canUpdateSelection} onClick={onRequestBulkMove}>
           <FolderInput className="size-4" />
           {t('common.move')}
         </Button>
-        <Button size="sm" variant="destructive" onClick={onRequestBulkDelete}>
+        <Button size="sm" variant="destructive" disabled={!canDeleteSelection} onClick={onRequestBulkDelete}>
           <Trash2 className="size-4" />
           {t('common.delete')}
         </Button>

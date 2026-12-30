@@ -23,6 +23,8 @@ type MediaPreviewContextValue = {
   bulkSelectedIds: Set<string>
   bulkSelectedCount: number
   canBulkSelect: boolean
+  canUpdateSelection: boolean
+  canDeleteSelection: boolean
   areAllVisibleSelected: boolean
   onMediaClick: (media: MediaRecord) => void
   onToggleBulkSelection: (media: MediaRecord) => void

@@ -19,10 +19,9 @@ export const getCollaborationPresenceRoomKey = (
   resource: 'content' | 'template',
   contentType: string,
   documentId?: string,
+  tenantId?: string,
 ) =>
-  resource === 'template'
-    ? `template:${contentType}`
-    : `content:${contentType}:${documentId ?? ''}`
+  JSON.stringify([tenantId ?? 'personal', resource, contentType, documentId ?? ''])
 
 export const setCollaborationPresenceSnapshot = (
   roomKey: string,

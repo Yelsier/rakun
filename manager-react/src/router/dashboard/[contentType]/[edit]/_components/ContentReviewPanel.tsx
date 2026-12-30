@@ -73,7 +73,9 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
     const value = reviewQuery.data?.review
     if (!value) return value
 
-    const resolveUser = (reviewUser: MentionUser) => usersById.get(reviewUser._id) ?? reviewUser
+    const resolveUser = (reviewUser: MentionUser) =>
+      usersById.get(reviewUser._id) ??
+      (reviewUser.missing ? { ...reviewUser, user: t('common.unknownUser') } : reviewUser)
 
     return {
       ...value,
@@ -88,7 +90,7 @@ export const ContentReviewPanel = ({ open }: { open: boolean }) => {
         reviewer: resolveUser(decision.reviewer),
       })),
     }
-  }, [reviewQuery.data?.review, usersById])
+  }, [reviewQuery.data?.review, usersById, t])
   const candidates = useMemo(
     () =>
       (candidatesQuery.data ?? []).map((candidate) => ({

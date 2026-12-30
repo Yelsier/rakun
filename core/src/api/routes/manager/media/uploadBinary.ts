@@ -1,3 +1,4 @@
+import { resolveTenantUser } from '../../../../tenants/context'
 import z from "zod";
 import {
   getAppErrorStatusCode,
@@ -102,7 +103,9 @@ const readBodyBuffer = async (
     chunks.push(buffer);
   };
 
-  if ("body" in req) {
+  // Express may add an undefined `body` property to an IncomingMessage.
+  // Node streams are identified by their event API, not by that property.
+  if (!("on" in req)) {
     if (req.signal?.aborted)
       throw new UploadBodyError("Upload body was aborted", 400);
     if (!req.body) return Buffer.alloc(0);
@@ -197,7 +200,8 @@ export const isMissingStorageObjectError = (error: unknown): boolean => {
     value.name === "NotFound" ||
     value.name === "NoSuchKey" ||
     value.code === "NotFound" ||
-    value.code === "NoSuchKey"
+    value.code === "NoSuchKey" ||
+    value.code === "ENOENT"
   );
 };
 
@@ -263,12 +267,18 @@ export async function handleMediaBinaryUpload(
   let requestContext: RakunRequestContext | undefined;
 
   try {
-    const ctx = await createRequestContext({
+    let ctx = await createRequestContext({
       headers: req.headers,
       cookies: parseCookieHeader(getHeader(req, "cookie")),
       res,
     });
     requestContext = ctx;
+    const tenantId = getHeader(req, 'x-rakun-tenant');
+    if (tenantId) {
+      const effective = await resolveTenantUser(ctx.getUser(), tenantId);
+      ctx = { ...ctx, tenantId, user: effective, getUser: () => effective };
+      requestContext = ctx;
+    }
     const user = ctx.getUser();
 
     const rawHeaders = uploadHeadersSchema.parse({
@@ -311,6 +321,7 @@ export async function handleMediaBinaryUpload(
     );
     if (
       tokenPayload.userId !== user._id ||
+      (tokenPayload.tenantId ?? undefined) !== ctx.tenantId ||
       tokenPayload.key !== parsedHeaders.key ||
       tokenPayload.access !== parsedHeaders.access ||
       tokenPayload.mime !== mime ||
@@ -543,7 +554,7 @@ export async function handleMediaBinaryUpload(
       message: "Unknown upload error",
     });
   } finally {
-    if ("body" in req) {
+    if (!("on" in req)) {
       if (req.body && !req.body.locked)
         void req.body.cancel().catch(() => undefined);
     } else {

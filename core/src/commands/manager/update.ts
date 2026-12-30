@@ -1,3 +1,4 @@
+import { assertImmutableOwnership } from '../../orm/ownership'
 import {
   mapSequential,
   getCommandDatabase as getMongoService,
@@ -42,6 +43,12 @@ const updateHandlerCommand = async ({
   const contentType = requireContentType(contentTypeName);
   forbidContentTemplateAccess(contentType);
   const data = { ...(input.data as Record<string, unknown>) };
+  assertImmutableOwnership(data);
+  if (['_localeVariantGroupId', '_localeVariantRole'].some((key) => key in data)) {
+    throwAppError('FORBIDDEN', { reason: 'Variant membership can only be changed through the variant workflow' })
+  }
+  delete data.createdBy;
+  delete data.createdAt;
 
   await checkOwnership({
     ctx,

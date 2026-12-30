@@ -48,6 +48,7 @@ and the Express, Bun, and Next.js example applications in `previews/`.
 | `create-rakun-app`              | CLI that scaffolds Rakun applications from maintained framework templates.                                                      |
 | `@rakun-kit/preview`            | Local development app, not intended for publication.                                                                            |
 | `@rakun-kit/preview-bun`        | Small MongoDB-backed Bun framework preview, not intended for publication.                                                       |
+| `@rakun-kit/preview-tenants-bun` | Bun tenant sandbox with organizations, roles, invitations, private media and public route mappings; not intended for publication. |
 | `@rakun-kit/preview-next`       | Local Next.js App Router preview.                                                                                               |
 
 ## AI Documentation
@@ -213,6 +214,15 @@ or
 ```sh
 bun preview:bun
 ```
+
+For a seeded tenant sandbox on port 4300:
+
+```sh
+bun preview:tenants-bun:seed
+bun preview:tenants-bun
+```
+
+See [the tenants preview](previews/tenants-bun/README.md) for accounts and test scenarios.
 
 or
 

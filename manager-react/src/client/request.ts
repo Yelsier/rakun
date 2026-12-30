@@ -6,6 +6,8 @@ import type {
 
 export type ManagerRequestOptions = {
   signal?: AbortSignal;
+  /** Organization context; null explicitly selects Personal. */
+  tenantId?: string | null;
   headers?: HeadersInit;
 };
 
@@ -39,6 +41,8 @@ export type ManagerGenericRequestFn = (
 ) => Promise<unknown>;
 
 export type ManagerClient = {
+  /** Cache identity for clients bound to a space. */
+  scope?: string;
   request: ManagerRequestFn;
   requestOperation?: ManagerGenericRequestFn;
 };
@@ -66,3 +70,40 @@ export const normalizeManagerRequestArgs = <TName extends ManagerOperationName>(
     options,
   };
 };
+
+/** Bind every operation, including custom transports, to an immutable space. */
+export const createSpaceManagerClient = (
+  client: ManagerClient,
+  tenantId?: string,
+  signal?: AbortSignal,
+): ManagerClient => {
+  const scopedOptions = (options?: ManagerRequestOptions): ManagerRequestOptions => {
+    const headers = new Headers(options?.headers)
+    headers.delete('x-rakun-tenant')
+    if (tenantId) headers.set('x-rakun-tenant', tenantId)
+    return {
+      ...options,
+      tenantId: tenantId ?? null,
+      headers,
+      signal: signal && options?.signal
+        ? AbortSignal.any([signal, options.signal])
+        : signal ?? options?.signal,
+    }
+  }
+  return {
+    scope: tenantId ?? 'personal',
+    request: (async (...args) => {
+      const { name, input, options } = normalizeManagerRequestArgs(args)
+      const next = scopedOptions(options)
+      next.signal?.throwIfAborted()
+      return client.request(...([name, input, next] as ManagerRequestArgs<typeof name>))
+    }) as ManagerRequestFn,
+    requestOperation: client.requestOperation
+      ? (name, input, meta, options) => {
+          const next = scopedOptions(options)
+          next.signal?.throwIfAborted()
+          return client.requestOperation!(name, input, meta, next)
+        }
+      : undefined,
+  }
+}

@@ -1,3 +1,5 @@
+import { assertTenantsCanDisable } from './tenants/persistence'
+import { runOwnershipMigration } from './orm/ownershipMigration'
 import { builtinEvents } from './commands/events'
 import { builtinSubscriptions } from './commands/subscriptions'
 import { builtinTasks } from './events/builtinTasks'
@@ -200,6 +202,8 @@ export const ensureRakunInitialized = async () => {
     );
 
     await runMigrations(db);
+    await assertTenantsCanDisable(db.rawDB as Db);
+    await runOwnershipMigration(db);
     await syncAdminRole(db);
 
     const shouldSyncRoutes = bootstrapOptions?.syncRoutes;
@@ -408,6 +412,8 @@ export const rakunBootstrap = (options: RakunBootstrapOptions) => {
   clearExternalContentTypes();
 
   for (const ct of Object.values(configuredInternalContentTypes)) {
+    // Host overrides retain the built-in type's ownership policy.
+    ct.ownership ??= Object.values(internalContentTypes).find((builtin) => builtin.name === ct.name)?.ownership ?? false
     if (routeableContentTypes.has(ct.name)) {
       ct.enableDocumentVisibility();
       ct.enableSeoField(
@@ -611,6 +617,7 @@ export { parseCookieHeader } from "./lib/utils/parseCookieHeader";
 export {
   AUTH_IP_BLOCK_MANAGE_PERMISSION,
   getPermissionList,
+  getOwnershipTransferPermission,
   hasPermissions,
   mapPermissions,
   type Permission,
@@ -682,3 +689,9 @@ export * from "./web";
 export * from "./platform";
 
 export * from './commands'
+
+export { runOwnershipMigration } from './orm/ownershipMigration'
+
+export { withManagerSpace, getSpaceContext, type TenantConfig, type SpaceContext } from './tenants/context'
+
+export { getPublicContext, withPublicContext, type PublicContext } from './tenants/publicContext'

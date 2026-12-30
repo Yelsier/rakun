@@ -1,3 +1,6 @@
+import { publicReadFilter } from '../../tenants/publicContext'
+import { transformStringToObjectIds } from '../utils/transformStringToObjectIds'
+import { scopedFilter } from '../../tenants/context'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 
@@ -29,7 +32,7 @@ export const getAllHandler =
     return transformObjectIdsToStrings(
       await db
         .collection(contentType.name)
-        .find<DBOutput<T>>({}, { ...optionsQuery, ...context })
+        .find<DBOutput<T>>(transformStringToObjectIds(publicReadFilter(contentType, scopedFilter(contentType))), { ...optionsQuery, ...context })
         .toArray(),
     ) as DBOutput<T>[];
   };

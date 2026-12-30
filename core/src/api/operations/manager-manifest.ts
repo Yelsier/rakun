@@ -6,6 +6,123 @@ type ManagerOperationManifest = RakunOperationManifestFromContracts<
 >;
 
 export const managerOperationManifest = {
+  "manager.transfers.capabilities": { kind: "query", method: "get", path: "/manager/transfers/capabilities" },
+  "manager.transfers.request": { kind: "mutation", method: "post", path: "/manager/transfers/request" },
+  "manager.transfers.list": { kind: "query", method: "post", path: "/manager/transfers/list" },
+  "manager.transfers.get": { kind: "query", method: "post", path: "/manager/transfers/get" },
+  "manager.transfers.accept": { kind: "mutation", method: "post", path: "/manager/transfers/accept" },
+  "manager.transfers.cancel": { kind: "mutation", method: "post", path: "/manager/transfers/cancel" },
+  "manager.transfers.decline": { kind: "mutation", method: "post", path: "/manager/transfers/decline" },
+  "manager.tenant.routes.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenant/routes/list",
+  },
+  "manager.tenant.routes.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/routes/save",
+  },
+  "manager.tenant.routes.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/routes/delete",
+  },
+  "manager.spaces": {
+    kind: "query",
+    method: "get",
+    path: "/manager/spaces",
+  },
+  "manager.tenants.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenants/list",
+  },
+  "manager.tenants.create": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenants/create",
+  },
+  "manager.tenants.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenants/delete",
+  },
+  "manager.tenants.ceiling.preview": {
+    kind: "query",
+    method: "post",
+    path: "/manager/tenants/ceiling/preview",
+  },
+  "manager.tenants.ceiling.apply": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenants/ceiling/apply",
+  },
+  "manager.tenant.roles.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenant/roles/list",
+  },
+  "manager.tenant.roles.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/roles/save",
+  },
+  "manager.tenant.roles.delete": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/roles/delete",
+  },
+  "manager.tenant.members.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/tenant/members/list",
+  },
+  "manager.tenant.members.setRole": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/members/setRole",
+  },
+  "manager.tenant.members.revoke": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/members/revoke",
+  },
+  "manager.tenant.leave": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/leave",
+  },
+  "manager.tenant.invitations.list": {
+    kind: "query",
+    path: "/manager/tenant/invitations/list",
+    method: "get",
+  },
+  "manager.tenant.invitations.inviteAccount": {
+    kind: "mutation",
+    path: "/manager/tenant/invitations/inviteAccount",
+    method: "post",
+  },
+  "manager.tenant.invitations.create": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/invitations/create",
+  },
+  "manager.tenant.invitations.revoke": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/tenant/invitations/revoke",
+  },
+  "manager.invitations.list": {
+    kind: "query",
+    method: "get",
+    path: "/manager/invitations/list",
+  },
+  "manager.invitations.accept": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/invitations/accept",
+  },
   "manager.schedules.list": {
     kind: "query",
     method: "post",
@@ -112,20 +229,20 @@ export const managerOperationManifest = {
     method: "post",
     path: "/manager/contentCollaboration/discard",
   },
-  'manager.templateCollaboration.sync': {
-    kind: 'query',
-    method: 'post',
-    path: '/manager/templateCollaboration/sync',
+  "manager.templateCollaboration.sync": {
+    kind: "query",
+    method: "post",
+    path: "/manager/templateCollaboration/sync",
   },
-  'manager.templateCollaboration.save': {
-    kind: 'mutation',
-    method: 'post',
-    path: '/manager/templateCollaboration/save',
+  "manager.templateCollaboration.save": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/templateCollaboration/save",
   },
-  'manager.templateCollaboration.discard': {
-    kind: 'mutation',
-    method: 'post',
-    path: '/manager/templateCollaboration/discard',
+  "manager.templateCollaboration.discard": {
+    kind: "mutation",
+    method: "post",
+    path: "/manager/templateCollaboration/discard",
   },
   "manager.template.get": {
     kind: "query",

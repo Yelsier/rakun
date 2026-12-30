@@ -1,5 +1,6 @@
 'use client'
 
+
 import { lazy, Suspense } from 'react'
 
 import type { EncodedContentType, Permission } from '@rakun-kit/core/client'
@@ -28,7 +29,7 @@ export const ManagerContentTypeEditScreen = ({
   siteUrl?: string
 }) => {
   const t = useTranslations()
-  const { user, hasAnyPermission, hasPermissions } = useSession()
+  const { owns, hasAnyPermission, hasPermissions } = useSession()
   const itemQuery = useManagerQuery({
     name: 'manager.get',
     input: contentType
@@ -46,7 +47,7 @@ export const ManagerContentTypeEditScreen = ({
   if (!contentType) {
     return (
       <ErrorMessage
-        message='Content type not found.'
+        message={t('common.contentTypeNotFound')}
         _tag='NotFound'
       />
     )
@@ -63,21 +64,24 @@ export const ManagerContentTypeEditScreen = ({
     )
   }
 
+  if (itemQuery.isError) {
+    return <ErrorMessage _tag="LoadError" message={t('spaces.loadError')} />
+  }
   if (itemQuery.isLoading || !itemQuery.data) {
     return <Loading />
   }
 
   const defaultData = itemQuery.data as Record<string, FieldValue> & {
-    createdBy?: string
+    owner?: unknown
   }
 
   if (
-    defaultData.createdBy !== user?._id &&
+    !owns(defaultData) &&
     !hasPermissions([`content.${contentType.name}.updateAny` as Permission])
   ) {
     return (
       <UnauthorizedMessage
-        message='You are not the owner of this content and you do not have permissions to edit any content of this type.'
+        message={t('spaces.notOwner')}
         neededPermission={[`content.${contentType.name}.updateAny` as Permission]}
       />
     )

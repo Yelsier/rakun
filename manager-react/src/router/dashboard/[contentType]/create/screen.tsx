@@ -1,5 +1,7 @@
 'use client'
 
+import { CreateIn } from '@/spaces/creation'
+
 import type { EncodedContentType, Permission } from '@rakun-kit/core/client'
 
 import EditPage from '../[edit]/edit'
@@ -9,7 +11,7 @@ import UnauthorizedMessage from '@/components/unauthorized'
 import { useTranslations } from '@/i18n'
 import { useSession } from '@/state/session'
 
-export const ManagerContentTypeCreateScreen = ({
+const CreateEditor = ({
   contentType,
   preview,
 }: {
@@ -36,3 +38,10 @@ export const ManagerContentTypeCreateScreen = ({
 
   return <EditPage contentType={contentType} preview={preview} />
 }
+
+export const ManagerContentTypeCreateScreen = (props: {
+  contentType?: EncodedContentType
+  preview?: ManagerPreviewConfig
+}) => props.contentType
+  ? <CreateIn contentType={props.contentType}><CreateEditor {...props} /></CreateIn>
+  : <CreateEditor {...props} />

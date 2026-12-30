@@ -38,6 +38,92 @@ on demand. Modules use text and previews without configurable icons; field label
 automatically show a discreet icon for their field type. Remove `modulePicker.icon`
 from content-type definitions.
 
+## Ownership and authorship
+
+Content actions, editing, module pickers and bulk deletion use explicit `owner`
+metadata instead of `createdBy`. Custom clients must retain `owner` on fetched
+records and omit it from update and collaborative edit payloads. Core listing
+projections include it so actions can use the same permission rules as the server.
+Use `isUserOwner` from `@rakun-kit/core/client` when checking ownership.
+
+The Created by column remains an authorship filter. Missing/deleted authors keep
+their identifier and render the translated `common.unknownUser` label, including
+comments, reviews and notifications. Mention-user contracts mark unresolved
+accounts with `missing: true`; they do not supply a localized display name.
+## Working by space
+
+Enable the optional capability with `tenants: { enabled: true }` in core bootstrap.
+Read `@rakun-kit/core/dist/docs/tenants.md` for migration, authority and current
+feature limits. The built-in manager exposes an Active space selector and a
+`/spaces` screen. Personal shows incoming invitations and authorized global
+organization/ceiling administration. Organization spaces show local roles,
+members, invitations and leaving. Joining always requires explicit acceptance;
+inviting an existing account by email does not register it or send mail.
+
+The selector remembers the space per account, manager base path and browser tab,
+validates it against current server authority and confirms discarding unsaved
+forms/selections. Switching commits the destination space and route together,
+so the previous editor cannot query its document in the new space. Switching
+opens the destination dashboard. Each space gets its
+own query cache and fresh forms, media selection, galleries and pickers.
+IndexedDB collaboration rooms, presence and realtime topics include the space.
+The manager refreshes authority on focus, every ten seconds and after authority
+mutations. Server operations check permissions immediately; a UI refresh interval
+never extends revoked access. A transport outage preserves a previously authorized
+local editing session, while API mutations still require server authorization.
+Session expiry and logout clear the authenticated space boundary.
+
+New content has a visible Create in selector, with the active space preselected.
+Destinations require the content type's effective `own` grant. Changing destination
+clears the form and uses destination-scoped fields, relations, media and templates.
+The manager switches to the selected space after creation and opens the result.
+Personal content starts owned by the actor; tenant content by the organization;
+the actor remains `createdBy`. Lists, editors and media details distinguish owner
+from author. Ownership requests and explicit acceptance within a space are available in
+`/transfers`, including accepted moves between Personal and organization spaces.
+
+Use `useSession().hasPermissions(...)`, `hasAnyPermission(...)` and `owns(document)`
+for actions. `tenantId` identifies the active space. The effective role used by
+built-in screens does not retain the global administrator shortcut. The original
+global session role must never authorize tenant actions. Custom clients must keep
+`tenantId`/`owner` on fetched records and omit protected
+`tenantId`/`owner`/`_editorialRoleId` from saves.
+
+Typed transport options support `tenantId: string | null`; `null` explicitly
+selects Personal, including when default HTTP headers contain a tenant. HTTP
+factory options also accept a default `tenantId`. Header merging accepts records,
+`Headers` and tuple lists. For an immutable destination client:
+
+```ts
+import { createSpaceManagerClient } from '@rakun-kit/manager-react/client/request'
+
+const acme = createSpaceManagerClient(client, acmeId)
+const personal = createSpaceManagerClient(client)
+await acme.request('manager.list', { contentType: 'Article' })
+```
+
+Bind an unscoped client. The wrapper fixes both `tenantId` and `x-rakun-tenant`
+for built-in and custom/plugin operations, and optionally accepts an AbortSignal
+as its third argument. Custom transports must honor these options. Clients expose
+`scope`; `createManagerQueryOptions` includes it in query keys. A three-part
+`createManagerQueryKey(name, input)` remains useful as a prefix for invalidation;
+pass `client.scope` as the third argument for a specific space's key. Custom hosts
+must also reset non-query state on a switch. When tenants are disabled, the manager
+preserves the supplied query client and existing personal permission behavior.
+
+The typed clients expose `manager.spaces`, `manager.tenants.*`, `manager.tenant.*`
+and `manager.invitations.*`. Space summaries include separate global grants and
+per-organization grants/ceilings. Local invitation listing and `inviteAccount`
+provide member administration without a global account directory. Ceiling previews
+show affected roles and permission removals; applying requires the matching revision
+and confirmed impact. English and the complete Spanish pack include these flows.
+See `@rakun-kit/core/dist/docs/ownership.md` for ownership upgrade requirements.
+
+Media preparation includes `x-rakun-tenant` in its returned upload `headers`
+when a tenant is active. Binary upload clients must forward the prepared headers,
+in addition to the signed upload token; both context and actor are checked before
+consuming or storing the file. The built-in upload/replacement helpers do this.
+
 ## Built-in screen presentation
 
 Built-in screens use a shared page header, separate filter toolbar and page footer.
@@ -86,6 +172,9 @@ definition, not to an execution. A completed definition has no further occurrenc
 and does not imply its job succeeded. Definitions refresh on every page entry,
 even when cached, and every 30 seconds while open.
 
+The default sidebar calendar entry and editor scheduling controls appear only after
+`manager.schedules.list` confirms that scheduling is enabled. They remain hidden
+while availability is loading or unavailable. Custom `secondaryItems` remain host-controlled.
 Assign `system.schedules.read` to expose the calendar and
 `system.schedules.manage` plus resource permissions to cancel definitions from
 their details, with confirmation. Cancelled definitions offer confirmed deletion
@@ -149,6 +238,10 @@ available permission, including while searching; a resource checkbox affects all
 of that resource's actions. Searching or collapsing sections preserves unsaved
 selections. Custom permissions keep their complete identifiers; permissions
 without a resource namespace appear under Other permissions.
+Built-in organization permissions and system, security and approval resource names
+use the manager translation catalog. Organization access/create/delete entries in
+Other permissions show translated labels while keeping their full identifiers in
+tooltips and search.
 
 ## Visual page editor
 
@@ -259,9 +352,11 @@ Core mutations publish stable topics for collaboration documents, locale
 variants, versions, comments, and notifications. `useManagerSyncQuery` and
 `useSync` invalidate their exact TanStack Query key after a matching event.
 The `syncIntervalMs` option is used only by the polling provider; SSE does not
-create periodic refresh timers. SSE multiplexes all active topics onto one
-`EventSource`, so opening multiple editors does not exhaust the browser's
-per-origin connection pool.
+create periodic refresh timers. SSE multiplexes active topics onto one
+`EventSource` per space. Organization connections send `tenantId` in the URL;
+native `EventSource` cannot send the manager's custom tenant header. Personal
+and destination-form subscriptions use separate connections, and the server
+checks the selected space's current authority before authorizing its topics.
 
 When core enables `eventSystem`, comment/review notifications are created by
 independent durable consumers and inbox/counter invalidations are published after
@@ -699,3 +794,108 @@ settles; thrown errors leave it open.
 - Use existing manager components and operations before adding parallel APIs.
 - Keep manager/core schemas synchronized when an operation changes.
 - Do not hardcode user-facing manager copy.
+
+
+## Public tenant route administration
+
+In an active organization, Spaces includes Public routes for users with effective
+`tenant.routes.manage` permission. The ceiling must allow that grant. Applications
+opt detail routes in with `tenantMapping: true`; the editor offers these routes
+and published personal listing pages. A listing page plus organization segment
+creates contextual URLs without copying the page. Choosing the shared route
+omits the segment. Saves use revisions, errors leave the editor available, and
+deletion requires confirmation; the server rejects final URL collisions,
+including a deletion that would collide on a shared detail URL.
+
+Custom managers use `manager.tenant.routes.list/save/delete` through the usual
+space-bound typed client. Public render requests use a separate context and must
+never reuse manager permissions or manager query caches. See core's tenant manual
+for the operation inputs, publication/locale behavior and host cache rules.
+
+
+## Ownership transfer proposals
+
+The sidebar's `/transfers` screen tracks sent and incoming proposals in the active
+space, including Personal when tenants are disabled. Editors with the type's
+`content.<resource>.transfer` permission can open it from the owner/author row.
+The screen lists requests with their source owner, recipient, transfer type,
+status and date. **New transfer** opens a dialog with content and destination
+sections; opening from the editor preselects the saved document. Searchable
+selectors use authorized content, users and organizations. Manual IDs remain
+available for records outside those option lists and confer no additional access.
+Save unsaved work before requesting: the complete saved
+family and all variants are proposed together. The sender also needs edit authority;
+receivers need the type's `own` and `transfer` grants. Organization recipients must
+have current membership and grants within the ceiling.
+
+The row's inspection button opens a review dialog, with the server-authorized
+accept, decline and cancel actions in its footer. Details show the exact saved values for all variants, sanitized and read-only,
+as labeled fields, with the complete data and proposal version under expandable
+details, without following relations or exposing source history. Proposed media can open
+its own file. Changes invalidate the proposal; submitting a new request is required.
+Accept, decline and cancel use explicit confirmation. The same account can request
+and explicitly accept for a receiving organization when authorized. Statuses and
+proposal lists refresh every ten seconds and after mutations. Space switches reset
+forms, selection and query caches.
+
+Proposal details cancel their in-flight read when closed or left during navigation.
+Only pending proposals poll or refresh on focus/reconnection; reopening details
+rechecks server access, including for closed proposals. A rejected or unavailable proposal
+(`AUTH_REQUIRED`, `FORBIDDEN`, `NOT_FOUND` or HTTP 401/403/404) stops automatic
+retries and refreshes; the error view still offers an explicit retry. Opening Spaces
+does not request transfer details. Global administration does not grant access to
+another space's transfer preview.
+
+The capabilities response supplies `types`, the source-transferable names allowed
+by current authority, including Media and MediaFolder independently of the generic
+content-type list. Custom managers use the typed
+`manager.transfers.capabilities/request/list/get/accept/cancel/decline`
+operations. Retain the request's 24-character hexadecimal `id` across transport
+retries and send the reviewed `version` on acceptance. `list` uses `before` and
+`limit` pagination and returns `nextCursor`. An empty authorized page can still
+have a cursor. Use `get`'s server-supplied action booleans and check capabilities:
+standalone MongoDB supports requests/previews but disables acceptance. A replica
+set or compatible cluster enables atomic acceptance independently of durable
+events and tenant activation. Never implement transfer by including `owner` in a
+generic save. Publication, authorship, history, schedules and editorial requirements
+are preserved. Read core's tenant manual for contracts and fence recovery.
+
+
+### Moving a package between spaces
+
+The transfer form's Destination selector keeps same-space owner changes as the
+default. From an organization it also offers Personal; organization destinations
+exclude the current space. Organization moves always
+name that organization as recipient; Personal moves name an existing user ID.
+Knowing a destination ID grants no access to its records or manager space.
+The sender submits from the source; an authorized receiver opens the incoming
+proposal in its destination space. The same person can switch spaces and accept
+explicitly when authorized at both ends.
+
+Details show the complete `manifest` with move/copy actions and stable source and
+destination IDs, followed by sanitized destination values for every included
+variant, related record and prepared private file. The confirmation explains that
+moves create drafts, retire source content and cancel its old schedules. Source
+history/comments are retained separately; new destination editorial approvals
+are required. Shared source dependencies remain available. Unresolved inbound
+references, missing grants or package/file limits reject the request completely.
+
+Custom managers add `destinationTenantId: string | null` to
+`manager.transfers.request`; omission preserves same-space behavior. Use the same
+list/get/accept/cancel/decline operations with the corresponding source or
+destination space binding. The summary adds `destinationTenantId` and `manifest`
+entries (`contentType`, `sourceId`, `destinationId`, `action`). Acceptance still
+requires the exact reviewed `version` and transaction capability. Refresh/retry
+capabilities to drain interrupted file cleanup and post-commit delivery; read
+core's tenant manual for storage guarantees, limits and administrative recovery.
+
+Tenant release/upgrade instructions, complete configuration examples and the
+database/media recovery procedure live in core's `dist/docs/tenants.md`.
+Administrative CMS backup restores require stopped writers and workers. They
+preserve current family ownership/scope and advance revision identities, but are
+not a full database/storage snapshot. After external-effect outages, the transfer
+capabilities operation retries cleanup and accepted handoffs; accepted public
+media may be unavailable until delivery succeeds. Previews use private staging
+URLs, and destination media retains its original public/private access mode.
+Catalog version 29 adds the transfer list, searchable request form, review guidance
+and expandable saved-data labels in English and Spanish.

@@ -1,3 +1,6 @@
+import { applyTenantRouteMappings } from '../../../../tenants/routeMappings'
+import { validateManagerReferences } from '../../../../tenants/persistence'
+import { inManagerSpace } from '../../../../tenants/context'
 import { randomBytes, randomUUID } from 'crypto'
 import { z } from 'zod'
 
@@ -75,7 +78,7 @@ const getPreviewRoute = async ({
   return { route, routes, routeSettings }
 }
 
-export const createPreviewHandler = async ({
+const createPreviewHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -127,13 +130,31 @@ export const createPreviewHandler = async ({
     throw error
   }
 
+  await validateManagerReferences(contentType, parsedData, db)
   const previewItem = {
     ...parsedData,
     _id: itemId,
     _type: contentType.name,
   } as Record<string, unknown> & { _id: string; _type: string }
   const parentPath = await getParentPath(previewItem, route, language, routes, languages)
-  const path = buildRoutePath(previewItem, route, language, parentPath, languages, routeSettings)
+  const rawPath = buildRoutePath(previewItem, route, language, parentPath, languages, routeSettings)
+  const mapped = await applyTenantRouteMappings(
+    [
+      {
+        _type: 'RouteMap',
+        path: rawPath,
+        routeId: route._id,
+        languageId: language._id,
+        contentType: contentType.name,
+        contentTypeId: itemId,
+        publicTenantId: ctx.tenantId,
+      },
+    ],
+    undefined,
+    false
+  )
+  const path = mapped[0]?.path
+  if (!path) throwAppError('CONFLICT', { key: 'TENANT_MAPPING_PAGE_UNAVAILABLE' })
   const token = createPreviewToken()
   const expiresAt = new Date(Date.now() + PREVIEW_TTL_MS)
   let templateModules: unknown[] | undefined
@@ -153,6 +174,8 @@ export const createPreviewHandler = async ({
     throw error
   }
 
+  if (templateModules)
+    await validateManagerReferences(contentType, { modules: templateModules }, db)
   await db.create(PreviewSnapshot, {
     _type: PreviewSnapshot.name,
     tokenHash: hashPreviewToken(token),
@@ -162,9 +185,7 @@ export const createPreviewHandler = async ({
     languageCode: language.code,
     path,
     data: serializePreviewData(previewItem),
-    templatePayload: templateModules
-      ? serializePreviewData(templateModules)
-      : undefined,
+    templatePayload: templateModules ? serializePreviewData(templateModules) : undefined,
     createdBy: user._id,
     expiresAt,
   })
@@ -181,3 +202,5 @@ export const createPreviewHandler = async ({
     expiresAt: expiresAt.toISOString(),
   }
 }
+
+export const createPreviewHandler = inManagerSpace(createPreviewHandlerImpl)

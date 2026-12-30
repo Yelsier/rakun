@@ -8,7 +8,7 @@ import type { AnyRakunOperation } from './types'
 
 const apiCorrelationIds = new WeakMap<RakunRequestContext, string>()
 export const setApiCorrelationId = (ctx: RakunRequestContext, id: string) => {
-  apiCorrelationIds.set(ctx, id)
+  apiCorrelationIds.set(ctx.auditContext ?? ctx, id)
 }
 
 const loggedApiErrors = new WeakSet<object>()
@@ -25,14 +25,14 @@ export const setApiErrorEventData = (
   ctx: RakunRequestContext | undefined,
   data: Record<string, EventLogJsonValue>,
 ) => {
-  if (ctx) apiErrorEventData.set(ctx, data)
+  if (ctx) apiErrorEventData.set(ctx.auditContext ?? ctx, data)
 }
 
 export const setApiSuccessEventData = (
   ctx: RakunRequestContext,
   data: Record<string, EventLogJsonValue>
 ) => {
-  apiSuccessEventData.set(ctx, data)
+  apiSuccessEventData.set(ctx.auditContext ?? ctx, data)
 }
 
 const getHeaderValue = (
@@ -43,10 +43,15 @@ const getHeaderValue = (
   return Array.isArray(value) ? value[0] : value
 }
 
+const safeTenantContext = (ctx: RakunRequestContext | undefined): Record<string, string> => {
+  const tenantId = ctx?.tenantId ?? getHeaderValue(ctx?.req?.headers, 'x-rakun-tenant')
+  return tenantId && /^[a-f\d]{24}$/i.test(tenantId) ? { tenantId } : {}
+}
+
 const getCorrelationId = (ctx: RakunRequestContext | undefined) => {
   const headers = ctx?.req?.headers
 
-  return (ctx ? apiCorrelationIds.get(ctx) : undefined) ?? getHeaderValue(headers, 'x-correlation-id') ?? getHeaderValue(headers, 'x-request-id')
+  return (ctx ? apiCorrelationIds.get(ctx.auditContext ?? ctx) : undefined) ?? getHeaderValue(headers, 'x-correlation-id') ?? getHeaderValue(headers, 'x-request-id')
 }
 
 const getErrorName = (error: unknown): string | undefined => {
@@ -96,8 +101,8 @@ export const recordApiError = async ({
   const appError = getAppErrorShape(error)
   const resolvedStatusCode = statusCode ?? getAppErrorStatusCode(error) ?? 500
   const errorName = appError ? undefined : getErrorName(error)
-  const contextualData = ctx ? apiErrorEventData.get(ctx) : undefined
-  if (ctx) apiErrorEventData.delete(ctx)
+  const contextualData = ctx ? apiErrorEventData.get(ctx.auditContext ?? ctx) : undefined
+  if (ctx) apiErrorEventData.delete(ctx.auditContext ?? ctx)
 
   if (!hasEventLogService()) {
     Logger?.error?.('API error could not be persisted because the event log is not initialized', {
@@ -120,6 +125,7 @@ export const recordApiError = async ({
       tags: ['api', 'error', ...(operation ? [operation.kind] : [])],
       data: {
         operation: name,
+        ...safeTenantContext(ctx),
         statusCode: resolvedStatusCode,
         ...(operation ? { kind: operation.kind, method: operation.method } : {}),
         ...(appError ? { errorKey: appError.key } : {}),
@@ -155,8 +161,8 @@ export const recordApiOperationSuccess = async ({
     return
   }
 
-  const contextualData = apiSuccessEventData.get(ctx)
-  apiSuccessEventData.delete(ctx)
+  const contextualData = apiSuccessEventData.get(ctx.auditContext ?? ctx)
+  apiSuccessEventData.delete(ctx.auditContext ?? ctx)
 
   if (!hasEventLogService()) {
     Logger?.error?.(
@@ -181,6 +187,7 @@ export const recordApiOperationSuccess = async ({
       tags: ['api', 'mutation', 'success', namespace],
       data: {
         operation: name,
+        ...safeTenantContext(ctx),
         kind: operation.kind,
         method: operation.method,
         ...(contextualData ? { context: contextualData } : {}),

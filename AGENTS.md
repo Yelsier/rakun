@@ -22,6 +22,8 @@ Main packages:
 - `plugins/code-editor`: manager plugin for code blocks in RichText fields.
 - `previews/express`: local Vite + Express development app.
 - `previews/bun`: small MongoDB-backed Bun framework preview.
+- `previews/tenants-bun`: Bun tenant sandbox with organizations, local authority,
+  private media, invitations and contextual public product routes.
 - `previews/next`: local Next.js app; it has its own `AGENTS.md`.
 - `create-rakun-app`: project generator with official starter templates; its
   Next.js template is kept intentionally smaller than `previews/next`.
@@ -38,6 +40,8 @@ Main packages:
 - Vite/Express preview: `bun run preview`, `bun run preview:api`, `bun run preview:web`
 - Bun preview: `bun run preview:bun`
 - Seed Bun preview: `bun run preview:bun:seed`
+- Tenant Bun preview: `bun run preview:tenants-bun`
+- Seed/check tenant preview: `bun run preview:tenants-bun:seed`, `bun run preview:tenants-bun:check`
 - Next preview: `bun run preview:next`
 
 ## Style

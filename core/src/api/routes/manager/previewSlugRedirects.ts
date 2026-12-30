@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import type {
   PreviewSlugRedirectsInput,
   PreviewSlugRedirectsOutput,
@@ -7,7 +8,7 @@ import { checkOwnership } from '../../utils/checkOwnership'
 import { computeSlugPathChanges } from '../../utils/redirects/slugPathChanges'
 import { requireContentType } from '../../utils/requireContentType'
 
-export const previewSlugRedirectsHandler = async ({
+const previewSlugRedirectsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -32,3 +33,5 @@ export const previewSlugRedirectsHandler = async ({
 
   return { changes }
 }
+
+export const previewSlugRedirectsHandler = inManagerSpace(previewSlugRedirectsHandlerImpl)

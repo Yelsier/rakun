@@ -22,6 +22,8 @@ import type { EventSystemConfig } from './events/types'
 import type { MemoryProfilerConfig } from './memoryProfiler/types'
 
 export interface RakunBootstrapOptions {
+  /** Optional organizations. Disabled by default; see docs/tenants.md. */
+  tenants?: import('./tenants/context').TenantConfig
   literals: LiteralCatalogInput
   contentTypes: RakunContentType[]
   internalContentTypes?: {

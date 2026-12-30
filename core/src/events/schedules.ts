@@ -156,6 +156,7 @@ export const createScheduleService = (
       timing,
       persistent: task.persistent ?? false,
       maxAttempts: task.retry?.maxAttempts ?? 5,
+      ...(options.tenantId ? { tenantId: options.tenantId } : {}),
       ...(options.actor ? { actor: structuredClone(options.actor) } : {}),
       ...(resource ? { resource: structuredClone(resource) } : {}),
       correlationId: options.correlationId ?? crypto.randomUUID(),

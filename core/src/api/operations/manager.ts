@@ -1,3 +1,5 @@
+import { transferOperationImplementations } from '../../transfers/operations'
+import { tenantOperationImplementations } from '../../tenants/operations'
 import { listDomainEventsHandler } from "../routes/manager/events";
 import {
   listSchedulesHandler,
@@ -152,6 +154,8 @@ import {
 export const createManagerOperationDefinitions = () => {
   const contracts = createManagerOperationContracts();
   const implementations: RakunOperationImplementationMap<typeof contracts> = {
+    ...tenantOperationImplementations(),
+    ...transferOperationImplementations(),
     "manager.contentTypes": {
       resolve: contentTypesHandler,
     },

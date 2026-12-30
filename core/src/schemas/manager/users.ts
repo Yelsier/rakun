@@ -8,6 +8,7 @@ export const mentionUserAvatar = z
   .nullable();
 
 export const mentionUser = z.object({
+  missing: z.boolean().optional(),
   _id: z.string(),
   name: z.string().optional(),
   user: z.string(),

@@ -1,3 +1,13 @@
+import { withoutSpace } from '../../../tenants/context'
+import { getRakunBootstrapOptions } from '../../../bootstrapState'
+import {
+  getPublicContext,
+  resolvePublicContext,
+  withPublicContext,
+  withPublicDependencies,
+  withPublicSiteContent,
+} from '../../../tenants/publicContext'
+import { isCurrentTenantRoute } from '../../../tenants/routeMappings'
 import { composeTemplateModules } from '../../../lib/templateComposition'
 import {
   RouteMap,
@@ -9,10 +19,14 @@ import {
   SeoSettings,
 } from '../../../internal-content-types'
 import type ContentType from '../../../lib/ContentType'
-import { throwAppError } from '../../../lib/errors'
+import { isAppError, throwAppError } from '../../../lib/errors'
 import { Logger } from '../../../lib/Logger'
 import { getContentTypeByName } from '../../../lib/Registry'
-import { ITERATOR_FIELD_NAME, SEO_FIELD_NAME, TEMPLATE_ORDER_FIELD_NAME } from '../../../lib/systemFields'
+import {
+  ITERATOR_FIELD_NAME,
+  SEO_FIELD_NAME,
+  TEMPLATE_ORDER_FIELD_NAME,
+} from '../../../lib/systemFields'
 import type { DBOutput } from '../../../lib/types'
 import { translateObject } from '../../../lib/utils/translateObject'
 import { getLiteralDefinitions } from '../../../literals'
@@ -27,9 +41,7 @@ import { populateRelations } from '../../utils/populates/populateRelations'
 import { resolveRedirect } from '../../utils/redirects/resolveRedirect'
 import { validateModule } from '../../utils/validateModule'
 import { resolveSeo } from './seo'
-import {
-  getContentTemplate,
-} from '../../utils/contentTemplate'
+import { getContentTemplate } from '../../utils/contentTemplate'
 import { isIteratorItemVisible } from '../../utils/iteratorVisibility'
 import type { IteratorItemVisibilityCondition } from '../../../lib/fields/List'
 import { getRouteBreadcrums, hasBreadcrumsFields } from '../../utils/breadcrums'
@@ -114,8 +126,7 @@ const stripPageInfoCompositionValue = (value: unknown): unknown => {
 
 export const stripPageInfoCompositionFields = (
   info: Record<string, unknown>
-): Record<string, unknown> =>
-  stripPageInfoCompositionValue(info) as Record<string, unknown>
+): Record<string, unknown> => stripPageInfoCompositionValue(info) as Record<string, unknown>
 
 // Add trailing slash
 export const normalizePagePath = (path: string): string => {
@@ -140,13 +151,10 @@ type PageContentData = Record<string, unknown> & {
 export const isPublicPageContent = (
   contentType: Pick<ContentType, 'documentVisibility'>,
   data: PageContentData,
-  path: string,
+  path: string
 ) => {
   if (data._trashed === true || data._visibility === 'trash') return false
-  if (
-    data._visibility === 'hidden' &&
-    !normalizePagePath(path).endsWith(`/${data._id}/`)
-  ) {
+  if (data._visibility === 'hidden' && !normalizePagePath(path).endsWith(`/${data._id}/`)) {
     return false
   }
 
@@ -161,11 +169,13 @@ const getSeoAlternatePaths = async ({
   variantGroupId,
   routeId,
   languages,
+  tenantMappingId,
 }: {
   contentType: string
   contentTypeId: string
   variantGroupId?: string
   routeId: string
+  tenantMappingId?: string
   languages: readonly DBOutput<Language>[]
 }): Promise<Record<string, string> | undefined> => {
   const db = await getMongoService()
@@ -177,6 +187,7 @@ const getSeoAlternatePaths = async ({
       filter: {
         contentType,
         routeId,
+        tenantMappingId: tenantMappingId ?? null,
         ...(variantGroupId
           ? { variantGroupId }
           : {
@@ -212,6 +223,7 @@ export const buildPageOutput = async ({
   language,
   tracePrefix = 'web.page',
   templateModules,
+  tenantMappingId,
 }: {
   path: string
   route: DBOutput<Route>
@@ -222,6 +234,7 @@ export const buildPageOutput = async ({
   language: DBOutput<Language>
   tracePrefix?: string
   templateModules?: unknown[]
+  tenantMappingId?: string
 }): Promise<PageOutput> => {
   const db = await getMongoService()
   const languages = await getLanguages()
@@ -240,15 +253,18 @@ export const buildPageOutput = async ({
   const iterator = contentType.hasIterator ? data[ITERATOR_FIELD_NAME] : []
   const iteratorModules = Array.isArray(iterator) ? iterator : []
   const configuredTemplate = contentType.hasTemplate
-    ? (templateModules ?? (await getContentTemplate(db, contentType)).modules)
+    ? (templateModules ??
+      (await withPublicDependencies(() => getContentTemplate(db, contentType))).modules)
     : undefined
   const order = data[TEMPLATE_ORDER_FIELD_NAME]
-  const templateOrder = Array.isArray(order) ? order.filter((key): key is string => typeof key === 'string') : []
+  const templateOrder = Array.isArray(order)
+    ? order.filter((key): key is string => typeof key === 'string')
+    : []
   const composition = configuredTemplate
     ? composeTemplateModules(configuredTemplate, iteratorModules, templateOrder)
     : iteratorModules.map((module, index) => ({ module, index, source: 'content' as const }))
   const templateModuleIndexes = new Set(
-    composition.flatMap((entry, index) => entry.source === 'template' ? [index] : [])
+    composition.flatMap((entry, index) => (entry.source === 'template' ? [index] : []))
   )
   const sourceData = {
     ...data,
@@ -260,6 +276,7 @@ export const buildPageOutput = async ({
       locale: localeCode,
       surface,
       route: {
+        tenantId: getPublicContext()?.tenantId,
         path,
         routeId: route._id,
         contentTypeId,
@@ -268,10 +285,14 @@ export const buildPageOutput = async ({
       },
     },
     async () => {
-      const linksPopulated = await populateFields(sourceData as DBOutput<ContentType>)
+      const linksPopulated = await withPublicDependencies(() =>
+        populateFields(sourceData as DBOutput<ContentType>)
+      )
       Logger.addTrace(`${tracePrefix}: links populated`)
 
-      const populated = await populateRelations(linksPopulated as DBOutput<ContentType>)
+      const populated = await withPublicDependencies(() =>
+        populateRelations(linksPopulated as DBOutput<ContentType>)
+      )
       Logger.addTrace(`${tracePrefix}: relations populated`)
 
       const output = await resolveContentOutput({
@@ -317,6 +338,7 @@ export const buildPageOutput = async ({
           locale: localeCode,
           surface,
           route: {
+            tenantId: getPublicContext()?.tenantId,
             path,
             routeId: route._id,
             contentTypeId,
@@ -331,7 +353,9 @@ export const buildPageOutput = async ({
           })
           const seoSettings = seoSettingsRaw
             ? translateObject(
-                await populateRelations(await populateFields(seoSettingsRaw)),
+                await withPublicSiteContent(async () =>
+                  populateRelations(await populateFields(seoSettingsRaw))
+                ),
                 language,
                 languages
               )
@@ -342,6 +366,7 @@ export const buildPageOutput = async ({
             contentTypeId,
             variantGroupId,
             routeId: route._id,
+            tenantMappingId,
             languages,
           })
           const resolvedSeo = resolveSeo({
@@ -353,19 +378,25 @@ export const buildPageOutput = async ({
           })
 
           const layoutModuleSelections = (
-            await db.list(RouteLayoutModule, {
-              filter: { routeId: route._id },
-              options: { limit: 'all' },
-            })
+            await withoutSpace(() =>
+              withPublicSiteContent(() =>
+                db.list(RouteLayoutModule, {
+                  filter: { routeId: route._id },
+                  options: { limit: 'all' },
+                })
+              )
+            )
           ).items
           const layoutModuleOverrides = (
-            await db.list(RouteLayoutModuleOverride, {
-              filter: {
-                routeId: route._id,
-                contentTypeId,
-              },
-              options: { limit: 'all' },
-            })
+            await withPublicDependencies(() =>
+              db.list(RouteLayoutModuleOverride, {
+                filter: {
+                  routeId: route._id,
+                  contentTypeId,
+                },
+                options: { limit: 'all' },
+              })
+            )
           ).items
           const layoutModuleOverrideByKey = new Map(
             layoutModuleOverrides.map((override) => [override.key, override])
@@ -386,12 +417,20 @@ export const buildPageOutput = async ({
                   return [selection.key, null] as const
                 }
 
-                const layoutData = await db.get(layoutContentType, moduleId)
+                const loadLayout = <T>(load: () => T): T =>
+                  override
+                    ? withPublicDependencies(load)
+                    : withoutSpace(() => withPublicSiteContent(load))
+                const layoutData = await loadLayout(() =>
+                  db.find(layoutContentType, { _id: moduleId })
+                )
                 if (!layoutData) {
                   return [selection.key, null] as const
                 }
 
-                const layoutPopulated = await populateRelations(await populateFields(layoutData))
+                const layoutPopulated = await loadLayout(async () =>
+                  populateRelations(await populateFields(layoutData))
+                )
                 const layoutResolved = await resolveContentOutput({
                   db,
                   contentType: layoutContentType,
@@ -481,6 +520,7 @@ export const buildPageOutput = async ({
             literals: literalMap,
             info: {
               ...publicInfo,
+              publicTenantId: getPublicContext()?.tenantId,
               locale: localeCode,
               variantGroupId: variantGroupId ?? contentTypeId,
             },
@@ -491,17 +531,27 @@ export const buildPageOutput = async ({
   )
 }
 
-export const getPage = async (input: PageInput): Promise<PageOutput> => {
+const getPageImpl = async (input: PageInput): Promise<PageOutput> => {
   const path = normalizePagePath(input.path)
   try {
     const db = await getMongoService()
 
+    const selected = await resolvePublicContext(input)
+    const routeMapEntry = await db.find(RouteMap, { path })
     const redirect = await resolveRedirect({
       path,
+      ignoreRouteChanges: Boolean(routeMapEntry),
       search: input.search,
       headers: input.headers,
     })
     if (redirect) {
+      if (selected.tenantId && redirect.to.startsWith('/')) {
+        const target = await db.find(RouteMap, {
+          path: normalizePagePath(redirect.to.split('?')[0]),
+        })
+        if (target?.publicTenantId && target.publicTenantId !== selected.tenantId)
+          return NotFoundResponse
+      }
       Logger.addTrace('web.page: redirect resolved', redirect)
       return {
         renderMode: 'dynamic',
@@ -510,14 +560,17 @@ export const getPage = async (input: PageInput): Promise<PageOutput> => {
       }
     }
 
-    const routeMapEntry = await db.find(RouteMap, {
-      path,
-    })
     Logger.addTrace('web.page: route map lookup', {
       found: !!routeMapEntry,
     })
 
-    if (!routeMapEntry) return NotFoundResponse
+    if (!routeMapEntry || !(await isCurrentTenantRoute(routeMapEntry))) return NotFoundResponse
+    if (
+      selected.tenantId &&
+      routeMapEntry.publicTenantId &&
+      selected.tenantId !== routeMapEntry.publicTenantId
+    )
+      return NotFoundResponse
 
     const contentType = getContentTypeByName(routeMapEntry.contentType)
 
@@ -538,6 +591,13 @@ export const getPage = async (input: PageInput): Promise<PageOutput> => {
     })
 
     if (!data) return NotFoundResponse
+    if (selected.tenantId && contentType.name !== 'Page' && data.tenantId !== selected.tenantId)
+      return NotFoundResponse
+    if (
+      (data.tenantId ?? undefined) !==
+      (routeMapEntry.contextualListing ? undefined : (routeMapEntry.publicTenantId ?? undefined))
+    )
+      return NotFoundResponse
 
     if (!isPublicPageContent(contentType, data, path)) {
       return NotFoundResponse
@@ -548,20 +608,35 @@ export const getPage = async (input: PageInput): Promise<PageOutput> => {
       found: !!language,
     })
 
-    return await buildPageOutput({
-      path,
-      route,
-      contentType,
-      contentTypeId: routeMapEntry.contentTypeId,
-      variantGroupId: routeMapEntry.variantGroupId,
-      data,
-      language,
-    })
+    const tenantId = routeMapEntry.publicTenantId ?? selected.tenantId
+    const output = await withPublicContext({ tenantId, contentTenantId: data.tenantId }, () =>
+      buildPageOutput({
+        path,
+        route,
+        contentType,
+        contentTypeId: routeMapEntry.contentTypeId,
+        variantGroupId: routeMapEntry.variantGroupId,
+        data,
+        language,
+        tenantMappingId: routeMapEntry.tenantMappingId,
+      })
+    )
+    return output
   } catch (error) {
+    if (isAppError(error)) throw error
     Logger.addTrace('web.page: handler failed')
     Logger.error(`Error fetching page for path ${path}:`, error as Error)
     throwAppError('INTERNAL', {
       traceId: 'getPageError',
     })
   }
+}
+
+export const getPage = async (input: PageInput): Promise<PageOutput> => {
+  const page = await getPageImpl(input)
+  return getRakunBootstrapOptions()?.tenants?.publicContext ||
+    input.tenantId ||
+    input.headers?.['x-rakun-public-tenant']
+    ? { ...page, renderMode: 'dynamic', ttl: undefined }
+    : page
 }

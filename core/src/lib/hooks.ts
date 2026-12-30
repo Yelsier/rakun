@@ -17,6 +17,7 @@ export type ContentHookSurface = "db" | "web" | "preview";
 export type ContentHookDocument = Record<string, unknown>;
 
 export type ContentHookRouteContext = {
+  tenantId?: string;
   path?: string;
   routeId?: string;
   contentTypeId?: string;

@@ -35,6 +35,7 @@ const reference = (value: EventMetadata['actor']) => {
   }
 }
 const metadata = (value: EventMetadata): EventMetadata => ({
+  ...(value.tenantId ? { tenantId: value.tenantId } : {}),
   ...(value.actor ? { actor: reference(value.actor) } : {}),
   ...(value.resource ? { resource: reference(value.resource) } : {}),
   ...(value.correlationId ? { correlationId: value.correlationId } : {}),

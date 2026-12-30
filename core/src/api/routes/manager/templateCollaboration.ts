@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import {
   getCollaborationService,
   getTemplateCollaborationRoomId,
@@ -47,7 +48,7 @@ const getAuthorizedTemplate = async ({
   }
 }
 
-export const syncTemplateCollaborationHandler = async ({
+const syncTemplateCollaborationHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -58,7 +59,7 @@ export const syncTemplateCollaborationHandler = async ({
   const user = ctx.getUser()
   const update = decodeBinary(input.update)
   const result = await getCollaborationService().sync({
-    roomId: getTemplateCollaborationRoomId(input.contentType),
+    roomId: getTemplateCollaborationRoomId(input.contentType, ctx.tenantId),
     initialSnapshot,
     stateVector: decodeBinary(input.stateVector),
     update,
@@ -93,7 +94,7 @@ export const syncTemplateCollaborationHandler = async ({
   }
 }
 
-export const saveTemplateCollaborationHandler = async ({
+const saveTemplateCollaborationHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -102,7 +103,7 @@ export const saveTemplateCollaborationHandler = async ({
 }): Promise<SaveTemplateCollaborationOutput> => {
   const { initialSnapshot, revision } = await getAuthorizedTemplate({ input, ctx })
   const saved = await getCollaborationService().snapshot({
-    roomId: getTemplateCollaborationRoomId(input.contentType),
+    roomId: getTemplateCollaborationRoomId(input.contentType, ctx.tenantId),
     initialSnapshot,
     save: async (snapshot) => {
       const modules = snapshot[TEMPLATE_FIELD_NAME]
@@ -123,7 +124,7 @@ export const saveTemplateCollaborationHandler = async ({
   }
 }
 
-export const discardTemplateCollaborationHandler = async ({
+const discardTemplateCollaborationHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -132,7 +133,7 @@ export const discardTemplateCollaborationHandler = async ({
 }): Promise<DiscardTemplateCollaborationOutput> => {
   const { initialSnapshot } = await getAuthorizedTemplate({ input, ctx })
   const discarded = await getCollaborationService().discard({
-    roomId: getTemplateCollaborationRoomId(input.contentType),
+    roomId: getTemplateCollaborationRoomId(input.contentType, ctx.tenantId),
     initialSnapshot,
     stateVector: decodeBinary(input.stateVector),
   })
@@ -145,3 +146,7 @@ export const discardTemplateCollaborationHandler = async ({
     savedStateVector: encodeBinary(discarded.savedStateVector),
   }
 }
+
+export const syncTemplateCollaborationHandler = inManagerSpace(syncTemplateCollaborationHandlerImpl)
+export const saveTemplateCollaborationHandler = inManagerSpace(saveTemplateCollaborationHandlerImpl)
+export const discardTemplateCollaborationHandler = inManagerSpace(discardTemplateCollaborationHandlerImpl)

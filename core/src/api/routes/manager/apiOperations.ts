@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../tenants/context'
 import type { ApiOperationsOutput } from "../../../schemas/manager/apiOperations";
 import type { RakunRequestContext } from "../../context";
 import type {
@@ -13,7 +14,7 @@ import { mergeOperationContracts } from "../../operations/types";
 import { createWebOperationDefinitions } from "../../operations/web";
 import { checkPermissions } from "../../utils/checkPermissions";
 
-export const apiOperationsHandler = async <
+const apiOperationsHandlerImpl = async <
   TContracts extends RakunOperationContractMap,
 >({
   contracts,
@@ -42,3 +43,5 @@ export const apiOperationsHandler = async <
 
   return createApiOperationCatalog(operations);
 };
+
+export const apiOperationsHandler = inManagerSpace(apiOperationsHandlerImpl)

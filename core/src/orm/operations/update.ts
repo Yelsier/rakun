@@ -1,3 +1,10 @@
+import { scopedUniqueGroups } from '../../tenants/context'
+import { assertSpaceWrite } from '../../tenants/context'
+import { getSpaceContext } from '../../tenants/context'
+import { supportsOwnership } from '../../lib/ownership'
+import { validateSpaceReferences } from '../../tenants/persistence'
+import { scopedFilter } from '../../tenants/context'
+import { assertImmutableOwnership, assertMutableIdentity } from '../ownership'
 import type { Db } from "mongodb";
 import type { MongoOperationContext } from "../mongoContext";
 import { ZodError } from "zod";
@@ -36,28 +43,34 @@ export const updateHandler =
     options?: DBMutationOptions,
   ): Promise<DBOutput<T>> => {
     checkFailureCase("UpdateError");
+    assertSpaceWrite(contentType);
+    assertImmutableOwnership(data);
+    assertMutableIdentity(contentType, String(id));
     const hookDb = getService();
     const parsedId = parseId(id);
+    const targetFilter = transformStringToObjectIds(scopedFilter(contentType, { _id: id }, 'updateAny'));
     const versioned = !!contentType.versioning && !options?.skipVersioning;
-    const uniqueGroups = getPersistedUniqueGroups(
+    const uniqueGroups = scopedUniqueGroups(contentType, getPersistedUniqueGroups(
       contentType.name,
       contentType.uniques,
-    );
+    ));
     const requestedUniqueGroups = uniqueGroups.filter((fields) =>
       fields.some((field) => field in data),
     );
     const needsPrevious =
+      getSpaceContext() ||
       versioned ||
       requestedUniqueGroups.length > 0 ||
       hasContentHooks(contentType, ["beforeUpdate", "afterUpdate"]);
     const rawBefore = needsPrevious
       ? await db
           .collection(contentType.name)
-          .findOne({ _id: parsedId }, context)
+          .findOne(targetFilter, context)
       : null;
     const current = rawBefore
       ? (transformObjectIdsToStrings(rawBefore) as unknown as DBOutput<T>)
       : undefined;
+    if (getSpaceContext() && !rawBefore) throw new DbErrorNotFound('Document unavailable in this space');
     const effectiveData = await runBeforeUpdateHook({
       db: hookDb,
       contentType,
@@ -67,6 +80,11 @@ export const updateHandler =
       options,
     });
 
+    assertImmutableOwnership(effectiveData);
+    await validateSpaceReferences(db, contentType, effectiveData, String(rawBefore?.tenantId ?? getSpaceContext()?.tenantId ?? '') || undefined, context);
+    if (getSpaceContext() && supportsOwnership(contentType) && Object.keys(effectiveData).some((key) => !['updatedBy', '_visibility', '_trashed', '_visibilityBeforeTrash', 'trashedAt', 'trashedBy'].includes(key))) {
+      (effectiveData as Record<string, unknown>)._editorialRoleId = getSpaceContext()!.user.role._id;
+    }
     try {
       contentType.partialValidate(effectiveData);
     } catch (error) {
@@ -118,7 +136,7 @@ export const updateHandler =
                     });
                   } else {
                     // Para campos normales, comparación directa
-                    subFilter[field] = fieldValue;
+                    subFilter[field] = field === 'tenantId' ? fieldValue ?? null : fieldValue;
                   }
                 });
                 return subFilter;
@@ -155,7 +173,7 @@ export const updateHandler =
     ) as Partial<DataInput<T>>;
 
     const rawResult = await db.collection(contentType.name).findOneAndUpdate(
-      { _id: parsedId },
+      targetFilter,
       {
         $set: {
           ...transformStringToObjectIds(noNullData),

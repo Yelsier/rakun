@@ -1,3 +1,4 @@
+import { getSpaceContext } from '../../../tenants/context'
 import { defineDomainCommand } from "../../run";
 import { Logger } from "../../../lib/Logger";
 import { getCommandDatabase as getMongoService } from "../../context";
@@ -23,7 +24,7 @@ const restoreVersionHandlerCommand = async ({
   ctx: RakunRequestContext;
 }): Promise<RestoreVersionOutput> => {
   const user = ctx.getUser();
-  checkPermissions(user, ["content.ContentVersion.updateAny"]);
+  if (!getSpaceContext()?.tenantId) checkPermissions(user, ["content.ContentVersion.updateAny"]);
   const db = await getMongoService();
   const version = await db.versions.get(input.versionId);
   const contentType = version

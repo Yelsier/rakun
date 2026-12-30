@@ -207,7 +207,7 @@ const NotificationCard = ({
         ? GitPullRequestArrow
         : MessageCircle
     : BellRing
-  const author = notification.author.name?.trim() || notification.author.user
+  const author = notification.author.name?.trim() || notification.author.user || t('common.unknownUser')
   const authorAction =
     notification.kind === 'review_changes_requested'
       ? 'Changes requested by'

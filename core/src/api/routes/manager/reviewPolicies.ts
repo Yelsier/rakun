@@ -1,3 +1,6 @@
+import { getSpaceContext } from '../../../tenants/context'
+import { TenantRole } from '../../../internal-content-types/TenantRole'
+import { inManagerSpace } from '../../../tenants/context'
 import {
   ContentReviewPolicy,
   ManagerRole,
@@ -40,7 +43,7 @@ const resolvePolicy = (
   requiredApprovals: Number(policy.requiredApprovals),
 })
 
-export const listReviewPoliciesHandler = async ({
+const listReviewPoliciesHandlerImpl = async ({
   ctx,
 }: {
   ctx: RakunRequestContext
@@ -51,7 +54,7 @@ export const listReviewPoliciesHandler = async ({
     db.list(ContentReviewPolicy, {
       options: { limit: 'all', sort: { updatedAt: 'desc' } as never },
     }),
-    db.list(ManagerRole, {
+    db.list(getSpaceContext()?.tenantId ? TenantRole : ManagerRole, {
       options: { limit: 'all', fields: ['name'], sort: { name: 'asc' } as never },
     }),
   ])
@@ -65,7 +68,7 @@ export const listReviewPoliciesHandler = async ({
   }
 }
 
-export const upsertReviewPolicyHandler = async ({
+const upsertReviewPolicyHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -86,7 +89,7 @@ export const upsertReviewPolicyHandler = async ({
   }
 
   const roleIds = Array.from(new Set([input.roleId, ...input.reviewerRoleIds]))
-  const roles = await db.list(ManagerRole, {
+  const roles = await db.list(getSpaceContext()?.tenantId ? TenantRole : ManagerRole, {
     filter: { _id: { $in: roleIds } } as never,
     options: { limit: 'all', fields: ['_id'] },
   })
@@ -143,7 +146,7 @@ export const upsertReviewPolicyHandler = async ({
   return resolvePolicy(saved)
 }
 
-export const deleteReviewPolicyHandler = async ({
+const deleteReviewPolicyHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -155,3 +158,7 @@ export const deleteReviewPolicyHandler = async ({
   await db.delete(ContentReviewPolicy, { _id: input.id }, { actorId: user._id })
   return { deleted: true }
 }
+
+export const listReviewPoliciesHandler = inManagerSpace(listReviewPoliciesHandlerImpl)
+export const upsertReviewPolicyHandler = inManagerSpace(upsertReviewPolicyHandlerImpl)
+export const deleteReviewPolicyHandler = inManagerSpace(deleteReviewPolicyHandlerImpl)

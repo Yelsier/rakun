@@ -79,7 +79,7 @@ export default function BreadcrumbComponent({
               ? editLabel
               : menuTitle
                 ? t(menuTitle)
-                : decodeCamelCase(part)
+                : part === 'spaces' ? t('spaces.title') : decodeCamelCase(part)
 
           return (
             <Fragment key={index}>

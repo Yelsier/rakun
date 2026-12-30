@@ -42,8 +42,7 @@ export const pollingRealtime = (options: { intervalMs?: number } = {}): Realtime
   }
 }
 
-export const sseRealtime = (options: { endpoint?: string } = {}): RealtimeProvider => {
-  const endpoint = options.endpoint ?? DEFAULT_SSE_ENDPOINT
+const createSseConnection = (endpoint: string): RealtimeProvider => {
   type Listener = {
     onChange: () => void
     presenceClientId?: string
@@ -157,6 +156,50 @@ export const sseRealtime = (options: { endpoint?: string } = {}): RealtimeProvid
         topicListeners.delete(listener)
         if (topicListeners.size === 0) listeners.delete(topic)
         scheduleConnection()
+      }
+    },
+  }
+}
+
+export const sseRealtime = (options: { endpoint?: string } = {}): RealtimeProvider => {
+  const endpoint = options.endpoint ?? DEFAULT_SSE_ENDPOINT
+  const connections = new Map<string | undefined, { provider: RealtimeProvider; count: number }>()
+
+  return {
+    metadata: { transport: 'sse', endpoint },
+    subscribe(topic, onChange, subscriptionOptions) {
+      let tenantId: string | undefined
+      try {
+        const parts: unknown = JSON.parse(topic)
+        if (Array.isArray(parts) && parts[0] === 'tenant' && typeof parts[1] === 'string') {
+          tenantId = parts[1]
+        }
+      } catch {
+        /* Custom topics belong to Personal. */
+      }
+
+      let connection = connections.get(tenantId)
+      if (!connection) {
+        const url = new URL(endpoint, RELATIVE_URL_BASE)
+        url.searchParams.delete('tenantId')
+        if (tenantId) url.searchParams.set('tenantId', tenantId)
+        const scopedEndpoint = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(endpoint)
+          ? url.toString()
+          : `${url.pathname}${url.search}${url.hash}`
+        connection = { provider: createSseConnection(scopedEndpoint), count: 0 }
+        connections.set(tenantId, connection)
+      }
+      connection.count += 1
+      const current = connection
+      const unsubscribe = current.provider.subscribe(topic, onChange, subscriptionOptions)
+      let active = true
+
+      return () => {
+        if (!active) return
+        active = false
+        unsubscribe()
+        current.count -= 1
+        if (current.count === 0) connections.delete(tenantId)
       }
     },
   }

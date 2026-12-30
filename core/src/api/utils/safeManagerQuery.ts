@@ -10,6 +10,7 @@ const MAX_LOGICAL_ITEMS = 25;
 const MAX_ARRAY_OPERATOR_ITEMS = 100;
 
 const systemFields = new Set([
+  "owner",
   "_id",
   "_type",
   "_schemaVersion",

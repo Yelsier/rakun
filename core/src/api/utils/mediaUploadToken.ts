@@ -2,6 +2,7 @@ import type { MediaAccess } from "../../media";
 import { getPlatform } from '../../platform'
 
 export type MediaUploadTokenPayload = {
+  tenantId?: string;
   key: string;
   access: MediaAccess;
   mime: string;

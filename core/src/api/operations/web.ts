@@ -40,11 +40,13 @@ export const createWebOperationDefinitions = () => {
       resolve: async () => await getLanguages(),
     },
     'web.page': {
-      resolve: async ({ input, ctx }) =>
-        await getPage({
+      resolve: async ({ input, ctx }) => {
+        ctx.res?.setHeader('Cache-Control', 'no-store')
+        return await getPage({
           ...input,
           headers: input.headers ?? getStringHeaders(ctx.req?.headers ?? {}),
-        }),
+        })
+      },
     },
     'web.previewPage': {
       resolve: async ({ input, ctx }) =>

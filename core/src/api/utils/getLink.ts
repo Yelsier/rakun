@@ -1,3 +1,5 @@
+import { tenantsEnabled } from "../../tenants/context";
+import { getPublicContext } from "../../tenants/publicContext";
 import { Route, RouteMap } from "../../internal-content-types";
 import { getRakunBootstrapOptions } from "../../bootstrapState";
 import { throwAppError } from "../../lib/errors";
@@ -42,6 +44,9 @@ export const getLink = async (
 
   const routeMapsByGroup = await db.list(RouteMap, {
     filter: {
+      ...(tenantsEnabled() && !getPublicContext()?.tenantId
+        ? { contextualListing: { $ne: true } }
+        : {}),
       routeId: route._id,
       variantGroupId: id,
     },
@@ -52,6 +57,9 @@ export const getLink = async (
       ? routeMapsByGroup
       : await db.list(RouteMap, {
           filter: {
+            ...(tenantsEnabled() && !getPublicContext()?.tenantId
+              ? { contextualListing: { $ne: true } }
+              : {}),
             routeId: route._id,
             contentTypeId: id,
           },

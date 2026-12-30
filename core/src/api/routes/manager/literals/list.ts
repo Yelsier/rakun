@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import {
   Language,
   LiteralTranslation,
@@ -22,7 +23,7 @@ const emptyValidation = {
   extra: [],
 };
 
-export const listLiteralsHandler = async ({
+const listLiteralsHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -98,3 +99,5 @@ export const listLiteralsHandler = async ({
     items,
   };
 };
+
+export const listLiteralsHandler = inManagerSpace(listLiteralsHandlerImpl)

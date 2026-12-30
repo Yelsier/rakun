@@ -1,21 +1,20 @@
+import { effectiveTenantRolePermissions } from '../../tenants/permissions'
+import { getSpaceContext, isSpaceOwner } from '../../tenants/context'
+import { isTechnicalUser } from '../../lib/ownership'
 import {
   ContentReview,
   ContentReviewDecision,
   ContentReviewPolicy,
   ManagerRole,
   ManagerUser,
+  TenantRole,
+  TenantMembership,
+  TenantInvitation,
 } from '../../internal-content-types'
 import type ContentType from '../../lib/ContentType'
-import {
-  getContentPermission,
-  hasPermissions,
-} from '../../lib/Permissions'
+import { getContentPermission, hasPermissions } from '../../lib/Permissions'
 import { getCommandDatabase as getMongoService } from '../../commands/context'
-import type {
-  ReviewCandidate,
-  ReviewRecord,
-  ReviewStatus,
-} from '../../schemas/manager/reviews'
+import type { ReviewCandidate, ReviewRecord, ReviewStatus } from '../../schemas/manager/reviews'
 import { fallbackMentionUser, toMentionUser } from '../routes/manager/users'
 
 export type StoredRelation = {
@@ -62,7 +61,7 @@ export type UserWithRole = {
 
 export const resolveStoredReviewStatus = (
   review: Pick<StoredReview, 'revisionToken' | 'status'>,
-  currentRevisionToken: string,
+  currentRevisionToken: string
 ): ReviewStatus =>
   review.revisionToken !== currentRevisionToken && review.status !== 'cancelled'
     ? 'outdated'
@@ -78,8 +77,7 @@ export const getReviewDecisionStatus = ({
   if (decisions.some((decision) => decision.decision === 'request_changes')) {
     return 'changes_requested'
   }
-  return decisions.filter((decision) => decision.decision === 'approve').length >=
-    requiredApprovals
+  return decisions.filter((decision) => decision.decision === 'approve').length >= requiredApprovals
     ? 'approved'
     : 'pending'
 }
@@ -91,13 +89,9 @@ export const getRelationId = (value: unknown) =>
 
 export const getDocumentAuthorId = (document: Record<string, unknown>) => {
   const updatedBy =
-    typeof document.updatedBy === 'string'
-      ? document.updatedBy
-      : getRelationId(document.updatedBy)
+    typeof document.updatedBy === 'string' ? document.updatedBy : getRelationId(document.updatedBy)
   const createdBy =
-    typeof document.createdBy === 'string'
-      ? document.createdBy
-      : getRelationId(document.createdBy)
+    typeof document.createdBy === 'string' ? document.createdBy : getRelationId(document.createdBy)
   return updatedBy || createdBy
 }
 
@@ -107,22 +101,18 @@ export const relation = <T extends string>(contentType: T, id: string) => ({
   contentType,
 })
 
-export const getReviewPolicyContentTypes = (
-  policy: Record<string, unknown>,
-) => {
+export const getReviewPolicyContentTypes = (policy: Record<string, unknown>) => {
   if (Array.isArray(policy.contentTypes)) {
     return Array.from(
       new Set(
         policy.contentTypes.filter(
           (contentType): contentType is string =>
-            typeof contentType === 'string' && Boolean(contentType),
-        ),
-      ),
+            typeof contentType === 'string' && Boolean(contentType)
+        )
+      )
     )
   }
-  return typeof policy.contentType === 'string' && policy.contentType
-    ? [policy.contentType]
-    : []
+  return typeof policy.contentType === 'string' && policy.contentType ? [policy.contentType] : []
 }
 
 export const getDocumentRevisionToken = (document: Record<string, unknown>) => {
@@ -137,13 +127,14 @@ export const getDocumentRevisionToken = (document: Record<string, unknown>) => {
 }
 
 const loadRoles = async (
-  ids: string[],
+  ids: string[]
 ): Promise<Map<string, { _id: string; name: string; permissions: string[] }>> => {
   const uniqueIds = Array.from(new Set(ids.filter(Boolean)))
-  if (uniqueIds.length === 0) return new Map<string, { _id: string; name: string; permissions: string[] }>()
+  if (uniqueIds.length === 0)
+    return new Map<string, { _id: string; name: string; permissions: string[] }>()
 
   const db = await getMongoService()
-  const result = await db.list(ManagerRole, {
+  const result = await db.list(getSpaceContext()?.tenantId ? TenantRole : ManagerRole, {
     filter: { _id: { $in: uniqueIds } } as never,
     options: { limit: 'all', fields: ['name', 'permissions'] },
   })
@@ -156,11 +147,11 @@ const loadRoles = async (
         name: role.name,
         permissions: Array.isArray(role.permissions)
           ? role.permissions.filter(
-              (permission): permission is string => typeof permission === 'string',
+              (permission): permission is string => typeof permission === 'string'
             )
           : [],
       },
-    ]),
+    ])
   )
 }
 
@@ -174,30 +165,62 @@ export const loadUsersWithRoles = async (ids?: string[]) => {
       sort: { user: 'asc' } as never,
     },
   })
-  const roleIds = result.items
-    .map((user) => getRelationId(user.role))
-    .filter((id): id is string => Boolean(id))
+  const tenantScope = getSpaceContext()
+  const memberships = tenantScope?.tenantId
+    ? (
+        await db.list(TenantMembership, {
+          filter: { active: true } as never,
+          options: { limit: 'all' },
+        })
+      ).items
+    : []
+  const membershipByUser = new Map(memberships.map((m) => [m.userId, m]))
+  const validMemberships = new Set<string>()
+  for (const membership of memberships) {
+    if (
+      !membership.invitationId ||
+      (await db.find(TenantInvitation, { _id: membership.invitationId, status: 'accepted' }))
+    )
+      validMemberships.add(membership.userId)
+  }
+  const roleIds = tenantScope?.tenantId
+    ? memberships.map((m) => m.roleId)
+    : result.items.map((user) => getRelationId(user.role)).filter((id): id is string => Boolean(id))
   const roles = await loadRoles(roleIds)
 
   const users: UserWithRole[] = []
   for (const user of result.items) {
-    const roleId = getRelationId(user.role)
-    const role = roleId ? roles.get(roleId) : undefined
-    if (!role) continue
+    const roleId = tenantScope?.tenantId
+      ? membershipByUser.get(user._id)?.roleId
+      : getRelationId(user.role)
+    let role = roleId ? roles.get(roleId) : undefined
+    if (tenantScope?.tenantId && !validMemberships.has(user._id)) continue
+    if (role && tenantScope?.authority) {
+      const storedRole = (await db.find(TenantRole, { _id: role._id }))!
+      const authority = tenantScope.authority
+      role = {
+        ...role,
+        name: `tenant:${role.name}`,
+        permissions: effectiveTenantRolePermissions(
+          { ...role, ceilingRevision: storedRole.ceilingRevision },
+          authority
+        ),
+      }
+    }
+    if (!role || isTechnicalUser(user)) continue
     users.push({
-        _id: user._id,
-        name: user.name,
-        user: user.user,
-        avatarUrl: user.avatarUrl,
-        avatarPreviewUrl: user.avatarPreviewUrl,
-        role,
+      _id: user._id,
+      name: user.name,
+      user: user.user,
+      avatarUrl: user.avatarUrl,
+      avatarPreviewUrl: user.avatarPreviewUrl,
+      role,
     })
   }
   return users
 }
 
-export const loadUserWithRole = async (id: string) =>
-  (await loadUsersWithRoles([id]))[0]
+export const loadUserWithRole = async (id: string) => (await loadUsersWithRoles([id]))[0]
 
 const hasDocumentPermission = ({
   action,
@@ -214,28 +237,34 @@ const hasDocumentPermission = ({
   const ownPermission = getContentPermission(contentType, 'own')
   if (!actionPermission && !ownPermission) return true
 
-  const owns = document.createdBy === user._id
+  const owner = document.owner as { type?: string; id?: string } | undefined
+  const owns =
+    isSpaceOwner(document, user._id) ||
+    Boolean(
+      getSpaceContext()?.tenantId &&
+      user.role.name.startsWith('tenant:') &&
+      owner?.type === 'tenant' &&
+      owner.id === getSpaceContext()?.tenantId
+    )
   const permissions = owns
     ? [ownPermission, actionPermission].filter((permission): permission is string =>
-        Boolean(permission),
+        Boolean(permission)
       )
     : [actionPermission].filter((permission): permission is string => Boolean(permission))
 
-  return permissions.some((permission) =>
-    hasPermissions(user as never, [permission]),
-  )
+  return permissions.some((permission) => hasPermissions(user as never, [permission]))
 }
 
 export const canReadReviewDocument = (
   contentType: ContentType,
   document: Record<string, unknown>,
-  user: UserWithRole,
+  user: UserWithRole
 ) => hasDocumentPermission({ action: 'readAny', contentType, document, user })
 
 export const canWriteReviewDocument = (
   contentType: ContentType,
   document: Record<string, unknown>,
-  user: UserWithRole,
+  user: UserWithRole
 ) => hasDocumentPermission({ action: 'updateAny', contentType, document, user })
 
 export const getDocumentReviewPolicy = async ({
@@ -248,28 +277,49 @@ export const getDocumentReviewPolicy = async ({
   const authorId = getDocumentAuthorId(document)
   if (!authorId) return null
 
-  const author = await loadUserWithRole(authorId)
-  if (!author) return null
-
   const db = await getMongoService()
+  const currentAuthor = await loadUserWithRole(authorId)
+  const roleId =
+    typeof document._editorialRoleId === 'string'
+      ? document._editorialRoleId
+      : currentAuthor?.role._id
+  if (!roleId) return null
+  // Editorial attribution survives leaving, role changes and deleted accounts.
+  const author: UserWithRole = currentAuthor
+    ? { ...currentAuthor, role: { ...currentAuthor.role, _id: roleId } }
+    : { _id: authorId, user: '', role: { _id: roleId, name: '', permissions: [] } }
   const policy = await db.find(ContentReviewPolicy, {
-    'role._id': author.role._id,
-    $or: [
-      { contentTypes: contentType.name },
-      { contentType: contentType.name },
-    ],
+    'role._id': roleId,
+    $or: [{ contentTypes: contentType.name }, { contentType: contentType.name }],
   } as never)
 
-  if (!policy) return null
+  if (!policy) {
+    const review =
+      typeof document._id === 'string'
+        ? await findLatestReview({
+            contentType: contentType.name,
+            documentId: document._id,
+            revisionToken: getDocumentRevisionToken(document),
+          })
+        : null
+    if (!review?.blocking || review.status === 'cancelled') return null
+    return {
+      policy: review,
+      author,
+      roleId,
+      reviewerRoleIds: (review.reviewerRoles ?? [])
+        .map(getRelationId)
+        .filter((id): id is string => Boolean(id)),
+      requiredApprovals: review.requiredApprovals,
+    }
+  }
 
   return {
     policy,
     author,
     roleId: author.role._id,
     reviewerRoleIds: Array.isArray(policy.reviewerRoles)
-      ? policy.reviewerRoles
-          .map(getRelationId)
-          .filter((id): id is string => Boolean(id))
+      ? policy.reviewerRoles.map(getRelationId).filter((id): id is string => Boolean(id))
       : [],
     requiredApprovals: Number(policy.requiredApprovals),
   }
@@ -368,15 +418,13 @@ export const resolveReviewRecord = async ({
         getRelationId(review.author),
         ...(review.reviewers ?? []).map(getRelationId),
         ...decisions.map((decision) => getRelationId(decision.reviewer)),
-      ].filter((id): id is string => Boolean(id)),
-    ),
+      ].filter((id): id is string => Boolean(id))
+    )
   )
   const users = await loadUsersWithRoles(userIds)
   const usersById = new Map(users.map((user) => [user._id, user]))
   const reviewerRoleIds = new Set((review.reviewerRoles ?? []).map(getRelationId))
-  const approvalCount = decisions.filter(
-    (decision) => decision.decision === 'approve',
-  ).length
+  const approvalCount = decisions.filter((decision) => decision.decision === 'approve').length
   const status = resolveStoredReviewStatus(review, currentRevisionToken)
   const toUser = (id?: string) => {
     const user = id ? usersById.get(id) : undefined
@@ -399,8 +447,8 @@ export const resolveReviewRecord = async ({
         roleId: user?.role._id ?? '',
         canApprove: Boolean(
           user &&
-            canWriteReviewDocument(contentType, document, user) &&
-            (reviewerRoleIds.size === 0 || reviewerRoleIds.has(user.role._id)),
+          canWriteReviewDocument(contentType, document, user) &&
+          (reviewerRoleIds.size === 0 || reviewerRoleIds.has(user.role._id))
         ),
       }
     }),

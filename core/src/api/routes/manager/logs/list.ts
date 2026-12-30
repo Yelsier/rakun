@@ -1,9 +1,10 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { EVENT_LOG_READ_PERMISSION, getEventLogService } from '../../../../eventLog'
 import type { ListEventLogsInput, ListEventLogsOutput } from '../../../../schemas/manager/eventLogs'
 import type { RakunRequestContext } from '../../../context'
 import { checkPermissions } from '../../../utils/checkPermissions'
 
-export const listEventLogsHandler = async ({
+const listEventLogsHandlerImpl = async ({
   ctx,
   input,
 }: {
@@ -26,3 +27,5 @@ export const listEventLogsHandler = async ({
     })),
   }
 }
+
+export const listEventLogsHandler = inManagerSpace(listEventLogsHandlerImpl)

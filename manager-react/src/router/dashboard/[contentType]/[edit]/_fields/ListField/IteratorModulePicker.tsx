@@ -1,5 +1,7 @@
 'use client'
 
+import { isManagerOwner } from '@/state/permissions'
+
 import { useTranslations } from '@/i18n'
 
 const REQUIRED_MARK = '*'
@@ -263,13 +265,15 @@ const getReadPermissions = (contentType: IteratorModuleContentType) =>
 const canPerformModuleAction = ({
   action,
   contentType,
-  createdBy,
+  owner,
+  tenantId,
   currentUserId,
   hasAnyPermission,
 }: {
   action: 'updateAny' | 'deleteAny'
   contentType: IteratorModuleContentType
-  createdBy?: unknown
+  owner?: unknown
+  tenantId?: string
   currentUserId: string
   hasAnyPermission: ReturnType<typeof useSession>['hasAnyPermission']
 }) => {
@@ -281,7 +285,7 @@ const canPerformModuleAction = ({
 
   const ownPermissions = getEncodedContentPermissions(contentType, ['own'])
 
-  return createdBy === currentUserId && hasAnyPermission(ownPermissions)
+  return isManagerOwner({ owner, tenantId }, currentUserId, tenantId) && hasAnyPermission(ownPermissions)
 }
 
 export const IteratorModulePickerDialog = ({
@@ -299,7 +303,7 @@ export const IteratorModulePickerDialog = ({
   const t = useTranslations()
   const managerClient = useManagerClient()
   const { getTranslation } = useLanguage()
-  const { hasAnyPermission, user } = useSession()
+  const { hasAnyPermission, user, tenantId } = useSession()
   const deleteModule = useManagerMutation('manager.delete')
   const preventCloseAutoFocus = useRef(false)
   const [open, setOpen] = useState(false)
@@ -334,7 +338,7 @@ export const IteratorModulePickerDialog = ({
   const existingModuleQueries = useQueries({
     queries: readableOptions.map((option) => {
       const fields =
-        option.labelField === '_id' ? ['_id', 'createdBy'] : ['_id', option.labelField, 'createdBy']
+        option.labelField === '_id' ? ['_id', 'owner'] : ['_id', option.labelField, 'owner']
 
       return {
         ...createManagerQueryOptions(managerClient, 'manager.list', {
@@ -369,14 +373,16 @@ export const IteratorModulePickerDialog = ({
             canDelete: canPerformModuleAction({
               action: 'deleteAny',
               contentType: option.contentType,
-              createdBy: item.createdBy,
+              owner: item.owner,
+              tenantId,
               currentUserId: user._id,
               hasAnyPermission,
             }),
             canEdit: canPerformModuleAction({
               action: 'updateAny',
               contentType: option.contentType,
-              createdBy: item.createdBy,
+              owner: item.owner,
+              tenantId,
               currentUserId: user._id,
               hasAnyPermission,
             }),

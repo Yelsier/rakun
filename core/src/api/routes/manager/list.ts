@@ -1,3 +1,5 @@
+import { inManagerSpace } from '../../../tenants/context'
+import { spaceOwnershipFilter } from '../../../tenants/context'
 import { Logger } from "../../../lib/Logger";
 import { getContentPermission, hasPermissions } from "../../../lib/Permissions";
 import { Media, RouteLocaleVariant } from "../../../internal-content-types";
@@ -20,7 +22,7 @@ import { resolveMediaRecordUrls } from "./media/resolveMediaRecordUrls";
 import { forbidContentTemplateAccess } from "./template";
 import { getLanguages } from "../../utils/getLanguages";
 
-export const listHandler = async ({
+const listHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -52,7 +54,7 @@ export const listHandler = async ({
     Logger.addTrace("manager.list: applying own filter");
     query.filter = {
       ...query.filter,
-      createdBy: user._id,
+      ...spaceOwnershipFilter(user._id),
     };
   }
 
@@ -81,6 +83,10 @@ export const listHandler = async ({
     contentType.name === "RouteLayoutModuleOverride"
   ) {
     await syncConfiguredRoutes();
+  }
+
+  if (query.options?.fields) {
+    query.options.fields = Array.from(new Set([...query.options.fields, 'owner', 'tenantId']))
   }
 
   const raw = await db.list(contentType, query);
@@ -223,3 +229,5 @@ export const listHandler = async ({
     items: sanitizeManagerOutput(itemsWithVariantCount, contentType),
   };
 };
+
+export const listHandler = inManagerSpace(listHandlerImpl)

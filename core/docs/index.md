@@ -38,8 +38,11 @@ Rakun backend. Keep route definitions in the backend bootstrap; configure
 `bootstrap.revalidate` to notify Next's authenticated revalidation endpoint and
 `manager.preview.webBaseUrl` to point to its preview route. See both adapter manuals.
 
-`previews/express`, `previews/bun`, and `previews/next` are private example applications in the Rakun
+`previews/express`, `previews/bun`, `previews/tenants-bun`, and `previews/next` are private example applications in the Rakun
 repository, not installable packages, so they do not have installed manuals.
+The Bun tenants preview seeds organizations, local roles, invitations, private
+media and contextual product routes; use `bun preview:tenants-bun:seed`,
+`bun preview:tenants-bun` and `bun preview:tenants-bun:check` from the repository root.
 
 ## Module picker metadata
 
@@ -108,7 +111,7 @@ rakunBootstrap({
 
 Important bootstrap options are `literals`, `contentTypes`,
 `internalContentTypes`, `routes`, `apiOperations`, `plugins`, `mongo`, `media`,
-`mail`, `translation`, `collaboration`, `managerLanguages`, `login`,
+`mail`, `translation`, `collaboration`, `tenants`, `managerLanguages`, `login`,
 `accountRecovery`, `logger` and `syncRoutes`.
 
 - `rakunBootstrap(options)` registers configuration synchronously.
@@ -143,6 +146,27 @@ host shutdown, separate persistent workers and shared backlog monitoring, read
 [execution.md](execution.md). Next supplies a protected task endpoint; Express
 exposes `initializeRakunExpress()` for startup before the first request. Bun's
 server owns its periodic executor and shutdown.
+
+## Ownership and migration
+
+Editorial content and media use explicit `owner` metadata for `own` permissions,
+separately from `createdBy`. Initialization backfills existing documents and
+protects a reserved technical Unknown user. Generic saves and restores cannot
+transfer ownership, and user deletion is blocked while content is still owned.
+Read [ownership.md](ownership.md) before upgrading, importing legacy content or
+implementing a custom manager. Optional tenant domain contracts and core isolation
+are described in [tenants.md](tenants.md). The React manager includes space selection,
+organization administration, invitations and creation destinations. Tenant route mappings reuse published listing pages and propagate a separate public
+context through queries and derived URLs. Accepted within-space ownership changes use `manager.transfers.*` and a separate
+per-type `transfer` grant. Acceptance requires MongoDB transactions independently
+of durable events. The same operations also move complete dependency packages between
+Personal and tenant spaces, copying files privately and creating destination
+drafts with new identities. Read the tenant manual for limits and recovery.
+Its [configuration examples and release procedure](tenants.md) cover Personal-only
+and organization installations, shared/mapped routes, standalone capabilities and
+consistent database/media recovery. CMS backup restores preserve current family
+authority and advance revision identities; they require quiesced writers and do
+not replace a full database/object-storage backup.
 
 ## ORM transactions
 
@@ -240,6 +264,12 @@ core: `parseRealtimeTopics`, `isRealtimeEndpointRequest`,
 `createRealtimeSseStream`, and `authorizeRealtimeSubscription`. The host
 remains responsible only for mapping its request/response APIs to those
 primitives.
+
+For browser SSE, `authorizeRealtimeSubscription` accepts the active organization
+through the `tenantId` URL parameter, behind explicit context/header selection.
+It resolves current tenant authority and requires every topic to match that
+space. Personal and organization topics need separate SSE connections; see
+[tenant isolation](tenants.md).
 
 The built-in SSE provider keeps topic listeners in the current process.
 Replicated deployments must supply a shared-broker `RealtimeProvider` that

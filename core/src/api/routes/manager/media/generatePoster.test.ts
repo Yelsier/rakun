@@ -60,6 +60,7 @@ test('generates posters from public and private storage with relative browser UR
         access,
         mime: 'video/mp4',
         name: 'Video',
+        owner: { type: "user", id: user._id },
         createdBy: user._id,
       }
       const images: Uint8Array[] = []

@@ -1,3 +1,6 @@
+import { getPermissionContextUser } from './permissionContext'
+import { tenantPermissions } from '../tenants/types'
+import { isTechnicalUser, supportsOwnership } from './ownership'
 import type { ManagerUserSchema } from "../internal-content-types/ManagerUser";
 import { isAdminRole } from "./ManagerRolePolicy";
 import type ContentType from "./ContentType";
@@ -28,6 +31,7 @@ export const REVIEW_SELF_APPROVE_PERMISSION = "review.workflow.selfApprove";
 export const AUTH_IP_BLOCK_MANAGE_PERMISSION = 'auth.ipBlocks.manage'
 
 const builtInPermissions: Permission[] = [
+  ...tenantPermissions,
   'system.schedules.read',
   'system.schedules.manage',
   'system.jobs.read',
@@ -84,14 +88,20 @@ export const getContentPermission = (
   return `content.${config.resource}.${action}`;
 };
 
+export const getOwnershipTransferPermission = (contentType: ContentType): string | null => {
+  const resource = getContentPermissionResource(contentType)
+  return supportsOwnership(contentType) && resource ? `${resource}.transfer` : null
+}
+
 const getDynamicContentPermissions = () =>
   getContentTypes().flatMap((contentType) => {
     const config = getContentPermissionConfig(contentType);
     if (!config) return [];
 
-    return config.actions.map(
-      (action) => `content.${config.resource}.${action}`,
-    );
+    return [
+      ...config.actions.map((action) => `content.${config.resource}.${action}`),
+      ...(getOwnershipTransferPermission(contentType) ? [getOwnershipTransferPermission(contentType)!] : []),
+    ];
   });
 
 export const getPermissionList = () =>
@@ -135,6 +145,9 @@ export const hasPermissions = (
   user: ManagerUserSchema,
   permissions: Permission[],
 ) => {
+  if (isTechnicalUser(user)) return false;
+  const scopedUser = getPermissionContextUser();
+  if (scopedUser && scopedUser._id === user._id) user = scopedUser;
   const allPermissions = getPermissionList();
 
   const mappedPermissions = mapPermissions(permissions);

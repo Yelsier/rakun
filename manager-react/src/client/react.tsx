@@ -98,6 +98,7 @@ export type ManagerQueryKey<TName extends ManagerQueryOperationName> =
     typeof MANAGER_QUERY_PREFIX,
     TName,
     ManagerOperationInput<TName> | null,
+    ...string[],
   ];
 
 export type ManagerQueryOptionsResult<TName extends ManagerQueryOperationName> =
@@ -115,8 +116,11 @@ export type ManagerQueryOptionsConfig = {
 export const createManagerQueryKey = <TName extends ManagerQueryOperationName>(
   name: TName,
   input: ManagerOperationInput<TName>,
+  scope?: string,
 ): ManagerQueryKey<TName> =>
-  [MANAGER_QUERY_PREFIX, name, input ?? null] as const;
+  scope
+    ? [MANAGER_QUERY_PREFIX, name, input ?? null, scope] as const
+    : [MANAGER_QUERY_PREFIX, name, input ?? null] as const;
 
 export const createManagerQueryOptions = <
   TName extends ManagerQueryOperationName,
@@ -126,7 +130,7 @@ export const createManagerQueryOptions = <
   input: ManagerOperationInput<TName>,
   config: ManagerQueryOptionsConfig = {},
 ): ManagerQueryOptionsResult<TName> => ({
-  queryKey: createManagerQueryKey(name, input),
+  queryKey: createManagerQueryKey(name, input, client.scope),
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     client.request(name, input, {
       signal: config.consumeSignal ? signal : undefined,

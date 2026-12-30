@@ -10,6 +10,10 @@ export const RouteMap = new ContentType({
   },
   fields: {
     path: Fields.string().required(),
+    publicTenantId: Fields.string().type("Id").optional(),
+    tenantMappingId: Fields.string().type("Id").optional(),
+    contextualListing: Fields.boolean().optional(),
+    mappingRevision: Fields.number().optional(),
     contentType: Fields.string().required(),
     contentTypeId: Fields.string().type("Id").required(),
     variantGroupId: Fields.string().type("Id").optional(),

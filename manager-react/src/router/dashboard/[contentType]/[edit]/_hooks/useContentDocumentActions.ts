@@ -1,3 +1,4 @@
+import { useCreationDestination } from '@/spaces/context'
 import { withScheduleConfirmation } from '../../../schedules/saveConfirmation'
 import { useQueryClient } from '@tanstack/react-query'
 import type { EncodedContentType, EncodedFieldUnknown } from '@rakun-kit/core/client'
@@ -29,6 +30,7 @@ const draftCopyMetadataKeys = new Set([
   '_trashed',
   '_visibilityBeforeTrash',
   'createdAt',
+  'owner',
   'createdBy',
   'trashedAt',
   'trashedBy',
@@ -131,6 +133,7 @@ export const useContentDocumentActions = ({
 }: UseContentDocumentActionsParams) => {
   const t = useTranslations()
   const navigation = useManagerNavigation()
+  const onCreated = useCreationDestination()
   const queryClient = useQueryClient()
   const createMutation = useManagerMutation('manager.create')
   const updateMutation = useManagerMutation('manager.update')
@@ -339,7 +342,8 @@ export const useContentDocumentActions = ({
     })
 
     if (result && typeof result === 'object' && '_id' in result) {
-      navigation.push?.({
+      if (onCreated) onCreated(String(result._id))
+      else navigation.push?.({
         name: 'content.edit',
         contentType: contentTypeName,
         id: String(result._id),

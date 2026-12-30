@@ -15,10 +15,16 @@ const COPY_SUFFIX = "-copy";
 
 const SYSTEM_DUPLICATE_FIELDS = new Set([
   "_id",
+  "_localeVariantGroupId",
+  "_localeVariantName",
+  "_localeVariantRole",
   "_revision",
   "_trashed",
   "_visibilityBeforeTrash",
   "createdAt",
+  "owner",
+  "tenantId",
+  "_editorialRoleId",
   "createdBy",
   "trashedAt",
   "trashedBy",

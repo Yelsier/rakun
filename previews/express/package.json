@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "test:tenants": "bun test --tsconfig-override ./tsconfig.integration.json --timeout 30000 tests/tenants.http.test.ts",
     "dev": "concurrently -k -n api,web -c cyan,magenta \"bun run dev:api\" \"bun run dev:web\"",
     "dev:api": "tsx watch server/index.ts",
     "dev:web": "concurrently -k -n css,web -c cyan,magenta \"bun run --filter @rakun-kit/manager-react build:css:watch\" \"bun run dev:web:only\"",

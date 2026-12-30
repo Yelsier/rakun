@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { LiteralTranslation } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
@@ -13,7 +14,7 @@ import {
 } from "../../../../schemas/manager/literals/upsert";
 import { checkPermissions } from "../../../utils/checkPermissions";
 
-export const upsertLiteralHandler = async ({
+const upsertLiteralHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -99,3 +100,5 @@ export const upsertLiteralHandler = async ({
     },
   };
 };
+
+export const upsertLiteralHandler = inManagerSpace(upsertLiteralHandlerImpl)

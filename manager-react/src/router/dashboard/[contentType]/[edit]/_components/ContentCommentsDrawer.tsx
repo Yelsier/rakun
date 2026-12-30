@@ -69,7 +69,8 @@ import { cn } from '@/lib/utils'
 import { useSession } from '@/state/session'
 import { useManagerUsers } from '@/state/users'
 
-const displayUserName = (user: MentionUser) => user.name?.trim() || user.user
+const displayUserName = (user: MentionUser, unknownLabel: string) =>
+  user.name?.trim() || user.user || unknownLabel
 
 const mentionLabel = (user: MentionUser) => user.user
 
@@ -169,8 +170,8 @@ const hasCurrentUserReaction = ({
     )
   )
 
-const getReactionUserLabel = (reaction: CommentReactionRecord) =>
-  reaction.users.map(displayUserName).join(', ')
+const getReactionUserLabel = (reaction: CommentReactionRecord, unknownLabel: string) =>
+  reaction.users.map((user) => displayUserName(user, unknownLabel)).join(', ')
 
 const scrollEmojiPickerViewport = (event: WheelEvent<HTMLElement>) => {
   const viewport = event.currentTarget.querySelector('[tabindex="0"]') as HTMLElement | null
@@ -262,20 +263,23 @@ const UnreadSeparator = ({ separatorRef }: { separatorRef: Ref<HTMLDivElement> }
   )
 }
 
-const UserHoverCard = ({ children, user }: { children: ReactNode; user: MentionUser }) => (
-  <HoverCard openDelay={150}>
-    <HoverCardTrigger asChild>{children}</HoverCardTrigger>
-    <HoverCardContent align="start" className="w-64">
-      <div className="flex min-w-0 items-center gap-3">
-        <UserAvatar name={displayUserName(user)} avatar={user.avatar} className="size-10" />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{displayUserName(user)}</p>
-          <p className="truncate text-xs text-muted-foreground">{AT}{user.user}</p>
+const UserHoverCard = ({ children, user }: { children: ReactNode; user: MentionUser }) => {
+  const t = useTranslations()
+  return (
+    <HoverCard openDelay={150}>
+      <HoverCardTrigger asChild>{children}</HoverCardTrigger>
+      <HoverCardContent align="start" className="w-64">
+        <div className="flex min-w-0 items-center gap-3">
+          <UserAvatar name={displayUserName(user, t('common.unknownUser'))} avatar={user.avatar} className="size-10" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{displayUserName(user, t('common.unknownUser'))}</p>
+            <p className="truncate text-xs text-muted-foreground">{AT}{user.user}</p>
+          </div>
         </div>
-      </div>
-    </HoverCardContent>
-  </HoverCard>
-)
+      </HoverCardContent>
+    </HoverCard>
+  )
+}
 
 const CommentText = ({
   currentUser,
@@ -517,6 +521,7 @@ const CommentReactionSummary = ({
   ownComment: boolean
   reactions: CommentReactionRecord[]
 }) => {
+  const t = useTranslations()
   if (reactions.length === 0) return null
 
   return (
@@ -546,7 +551,7 @@ const CommentReactionSummary = ({
                 <span>{reaction.users.length}</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent>{getReactionUserLabel(reaction)}</TooltipContent>
+            <TooltipContent>{getReactionUserLabel(reaction, t('common.unknownUser'))}</TooltipContent>
           </Tooltip>
         )
       })}
@@ -1022,7 +1027,7 @@ export const ContentCommentsDrawer = ({
                               <UserHoverCard user={comment.author}>
                                 <span className="inline-flex cursor-default rounded-full outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                                   <UserAvatar
-                                    name={displayUserName(comment.author)}
+                                    name={displayUserName(comment.author, t('common.unknownUser'))}
                                     avatar={comment.author.avatar}
                                     className="size-8"
                                   />
@@ -1034,7 +1039,7 @@ export const ContentCommentsDrawer = ({
                                 <MessageHeader className={cn(ownComment && 'justify-end')}>
                                   <UserHoverCard user={comment.author}>
                                     <span className="cursor-default rounded-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                                      {displayUserName(comment.author)}
+                                      {displayUserName(comment.author, t('common.unknownUser'))}
                                     </span>
                                   </UserHoverCard>
                                 </MessageHeader>
@@ -1133,12 +1138,12 @@ export const ContentCommentsDrawer = ({
                         label={mentionLabel(mentionUser)}
                       >
                         <UserAvatar
-                          name={displayUserName(mentionUser)}
+                          name={displayUserName(mentionUser, t('common.unknownUser'))}
                           avatar={mentionUser.avatar}
                           className="size-6"
                         />
                         <span className="min-w-0">
-                          <span className="block truncate">{displayUserName(mentionUser)}</span>
+                          <span className="block truncate">{displayUserName(mentionUser, t('common.unknownUser'))}</span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {AT}{mentionUser.user}
                           </span>

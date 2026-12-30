@@ -15,6 +15,12 @@ shared activation/backlog/failure monitoring and cancellation limits.
 
 ## Setup
 
+In this repository, `previews/tenants-bun` is a dedicated tenant integration
+example using this adapter. Run `bun preview:tenants-bun:seed` and
+`bun preview:tenants-bun` to explore its two organizations, local roles,
+invitations, private media and mapped public catalogs. See its README for
+accounts, bootstrap/domain options and `bun preview:tenants-bun:check`.
+
 Install `@rakun-kit/bun`, `@rakun-kit/core`, `@rakun-kit/manager-react`,
 `@rakun-kit/react`, `react`, and `react-dom`. Create a default-exported, typed
 `RakunBunConfig` object and scripts for `rakun-bun dev`, `rakun-bun build`, and
@@ -418,3 +424,34 @@ it with `shutdownRakun()`. Keep the existing `revalidation` configuration, or
 `bootstrap.revalidate` for an external web host. The same authenticated path POST
 is delivered by the worker and can be repeated after failure. See
 `node_modules/@rakun-kit/core/dist/docs/commands.md` for guarantees and retries.
+
+
+## Public tenant routes
+
+Manager operations select their authenticated space with `x-rakun-tenant`;
+omit it for Personal. Preserve that header on uploads and clear it on a Personal
+space switch. Tenant management and previews work on standalone MongoDB;
+transfer acceptance requires a replica set/compatible cluster independently of
+durable events. Follow core's `dist/docs/tenants.md` upgrade/recovery procedure,
+including stopping the Bun server's writers/executor during restores/imports and
+backing up the whole database plus media for disaster recovery.
+
+Core tenant mappings reuse published listing pages and generate distinct contextual
+listing/detail URLs. Enable `bootstrap.tenants`, opt detail routes in with
+`tenantMapping: true`, then administer mappings in the manager's active tenant
+space with `tenant.routes.manage`. Contracts, final URL collision checks,
+languages, publication filtering and auditing stay in core. See
+`node_modules/@rakun-kit/core/dist/docs/tenants.md`.
+
+The public API accepts `web.page`'s `tenantId` or the separate
+`x-rakun-public-tenant` header. It never uses the manager's `x-rakun-tenant` to
+grant public or manager authority. For domains or fixed application context,
+configure `bootstrap.tenants.publicContext`; resolver-based pages are dynamic and
+core returns no path-only static generation entries. Keep the existing path
+revalidation integration for mapped URLs and shared catalog dependencies.
+
+Bun's default web source consumes these contracts automatically. Public-tenant
+header requests bypass the route cache for both HTML and flight and use
+`Cache-Control: no-store`. Mapped URLs without a domain resolver remain distinct
+static cache entries. Custom web sources must preserve the same context and cache
+identity rules. `web: false` still exposes these APIs for a separate frontend.

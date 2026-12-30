@@ -127,6 +127,7 @@ describe("reimportMediaHandler source reads", () => {
         access,
         mime: "image/png",
         size: source.length,
+        owner: { type: "user", id: "user-id" },
         createdBy: "user-id",
         uploadedAt: new Date(),
       };

@@ -1,5 +1,8 @@
 'use client'
 
+import { useMediaPermissions } from '../useMediaPermissions'
+import type { FolderItem } from '../contexts/MediaLibraryContext'
+
 import { ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -17,7 +20,7 @@ import { SearchInput } from '@/components/search-input'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
 
-type FolderNode = {
+type FolderNode = FolderItem & {
   _id: string
   name: string
   slug: string
@@ -30,14 +33,7 @@ type FolderNode = {
 const FOLDER_SEARCH_DEBOUNCE_MS = 200
 
 const buildFolderTree = (
-  items: {
-    _id: string
-    name: string
-    slug: string
-    path: string
-    parentId?: string
-    description?: string
-  }[]
+  items: FolderItem[]
 ): FolderNode[] => {
   const map = new Map<string, FolderNode>()
   const roots: FolderNode[] = []
@@ -103,6 +99,7 @@ const FolderSearchInput = memo(function FolderSearchInput({
 })
 
 export default function FoldersTree({ isModal = false }: { isModal?: boolean }) {
+  const { canUpdate, canDelete } = useMediaPermissions()
   const t = useTranslations()
   const {
     folders,
@@ -211,10 +208,10 @@ export default function FoldersTree({ isModal = false }: { isModal?: boolean }) 
             </Collapsible>
           </ContextMenuTrigger>
           <ContextMenuContent>
-            <ContextMenuItem onSelect={() => requestEditFolder(node)}>
+            <ContextMenuItem disabled={!canUpdate(node)} onSelect={() => requestEditFolder(node)}>
               {t('common.edit')}
             </ContextMenuItem>
-            <ContextMenuItem variant="destructive" onSelect={() => requestDeleteFolder(node)}>
+            <ContextMenuItem disabled={!canDelete(node)} variant="destructive" onSelect={() => requestDeleteFolder(node)}>
               {t('common.delete')}
             </ContextMenuItem>
           </ContextMenuContent>

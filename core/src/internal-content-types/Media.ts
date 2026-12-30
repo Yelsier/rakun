@@ -4,6 +4,7 @@ import type { DataFront, DBOutput } from "../lib/types";
 import { MediaFolder } from "./MediaFolder";
 
 export const Media = new ContentType({
+  ownership: true,
   name: "Media",
   permissions: "Media",
   fields: {

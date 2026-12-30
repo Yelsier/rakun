@@ -1,3 +1,5 @@
+import { inManagerSpace } from '../../../../tenants/context'
+import { isSpaceOwner } from '../../../../tenants/context'
 import { MediaFolder } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { hasPermissions } from "../../../../lib/Permissions";
@@ -21,7 +23,7 @@ const normalizePath = (value: string): string =>
     .replace(/\/+/g, "/")
     .replace(/^\/+|\/+$/g, "");
 
-export const createFolderHandler = async ({
+const createFolderHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -52,7 +54,7 @@ export const createFolderHandler = async ({
 
     if (
       !hasPermissions(user, ["content.Media.readAny"]) &&
-      parent.createdBy !== user._id
+      !isSpaceOwner(parent, user._id)
     ) {
       throwAppError("FORBIDDEN", {
         reason: "You do not have access to the parent folder",
@@ -84,6 +86,8 @@ export const createFolderHandler = async ({
 
     return {
       _id: created._id,
+      owner: created.owner,
+      tenantId: created.tenantId,
       name: created.name,
       slug: created.slug,
       path: created.path,
@@ -107,3 +111,5 @@ export const createFolderHandler = async ({
     throw error;
   }
 };
+
+export const createFolderHandler = inManagerSpace(createFolderHandlerImpl)

@@ -1,3 +1,4 @@
+import { inManagerSpace } from '../../../../tenants/context'
 import { getEventService, hasEventService, InlineDeliveryError } from '../../../../events'
 import { runDomainCommand } from '../../../../commands/run'
 import { Media } from '../../../../internal-content-types'
@@ -16,7 +17,7 @@ import { checkOwnership } from '../../../utils/checkOwnership'
 import { checkPermissions } from '../../../utils/checkPermissions'
 import { revalidateMediaDependencies } from './replaceMedia'
 
-export const generatePosterHandler = async ({
+const generatePosterHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -125,3 +126,5 @@ export const generatePosterHandler = async ({
     .catch(() => undefined)
   return { posterMediaId: posterMediaId!, posterUrl }
 }
+
+export const generatePosterHandler = inManagerSpace(generatePosterHandlerImpl)

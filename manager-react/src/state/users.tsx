@@ -9,6 +9,7 @@ import {
 } from 'react'
 
 import { useManagerQuery } from '@/client/react'
+import { useSession } from './session'
 
 type ManagerUsersContextValue = {
   users: MentionUser[]
@@ -21,6 +22,7 @@ type ManagerUsersContextValue = {
 const ManagerUsersContext = createContext<ManagerUsersContextValue | null>(null)
 
 export function ManagerUsersProvider({ children }: { children: ReactNode }) {
+  const { tenantId } = useSession()
   const usersQuery = useManagerQuery({
     name: 'manager.users.mentions',
     input: undefined,
@@ -28,7 +30,8 @@ export function ManagerUsersProvider({ children }: { children: ReactNode }) {
     gcTime: Infinity,
     refetchOnMount: false,
     refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: Boolean(tenantId),
+    refetchInterval: tenantId ? 10_000 : false,
   })
   const users = usersQuery.data ?? []
   const usersById = useMemo(

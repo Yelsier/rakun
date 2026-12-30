@@ -1,3 +1,5 @@
+import { inManagerSpace } from '../../../../tenants/context'
+import { isSpaceOwner } from '../../../../tenants/context'
 import { Media, MediaFolder } from "../../../../internal-content-types";
 import { throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
@@ -11,7 +13,7 @@ import {
 import { checkAnyPermissions } from "../../../utils/checkPermissions";
 import { deleteMediaStorage } from "./deleteMediaStorage";
 
-export const deleteFolderHandler = async ({
+const deleteFolderHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -32,7 +34,7 @@ export const deleteFolderHandler = async ({
   }
 
   const canDeleteAny = hasPermissions(user, ["content.Media.deleteAny"]);
-  if (!canDeleteAny && rootFolder.createdBy !== user._id) {
+  if (!canDeleteAny && !isSpaceOwner(rootFolder, user._id)) {
     throwAppError("FORBIDDEN", {
       reason: "You do not have access to delete this folder",
     });
@@ -66,7 +68,7 @@ export const deleteFolderHandler = async ({
 
   if (!canDeleteAny) {
     const unauthorizedFolder = foldersToVisit.find(
-      (folder) => folder.createdBy !== user._id,
+      (folder) => !isSpaceOwner(folder, user._id),
     );
 
     if (unauthorizedFolder) {
@@ -87,7 +89,7 @@ export const deleteFolderHandler = async ({
 
   if (!canDeleteAny) {
     const unauthorizedMedia = mediaResult.items.find(
-      (media) => media.createdBy !== user._id,
+      (media) => !isSpaceOwner(media, user._id),
     );
 
     if (unauthorizedMedia) {
@@ -124,3 +126,5 @@ export const deleteFolderHandler = async ({
     deletedMedia: mediaResult.items.length,
   };
 };
+
+export const deleteFolderHandler = inManagerSpace(deleteFolderHandlerImpl)

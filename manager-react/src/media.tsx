@@ -1,3 +1,4 @@
+import type { Owner } from '@rakun-kit/core/client'
 import { createContext, useContext, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type {
@@ -59,6 +60,8 @@ export type MediaFolderRecord = {
   path: string
   parent?: SelfRelation<'MediaFolder'>
   description?: string
+  tenantId?: string
+  owner?: Owner
   createdBy?: string
   updatedBy?: string
   createdAt?: Date
@@ -94,6 +97,8 @@ export type MediaRecord = {
   folder?: ExistingRelation<'MediaFolder'>
   uploadedAt: Date
   status: MediaStatus
+  tenantId?: string
+  owner?: Owner
   createdBy?: string
   updatedBy?: string
   createdAt?: Date

@@ -1,3 +1,4 @@
+import { withManagerSpace, getSpaceContext } from '../tenants/context'
 import {
   getCollaborationRoomReferenceFromTopic,
   getCollaborationService,
@@ -45,7 +46,7 @@ const rejectRealtimeSubscription = async ({
   return { ok: false, message, status }
 }
 
-export const authorizeRealtimeSubscription = async ({
+const authorizeRealtimeSubscriptionImpl = async ({
   ctx,
   requestUrl,
 }: {
@@ -86,6 +87,20 @@ export const authorizeRealtimeSubscription = async ({
     })
   }
 
+  try {
+    for (const topic of topics) {
+      const parts: unknown = JSON.parse(topic)
+      const tenantId = Array.isArray(parts) && parts[0] === 'tenant' ? parts[1] : undefined
+      if (tenantId !== getSpaceContext()?.tenantId) throwAppError('FORBIDDEN', { reason: 'Realtime topic belongs to another space' })
+      const reference = getCollaborationRoomReferenceFromTopic(topic)
+      if (!reference) continue
+      const contentType = requireContentType(reference.contentType)
+      if (reference.resource === 'content') await checkOwnership({ ctx, contentType, id: reference.documentId!, permission: 'readAny' })
+      else requireTemplateUpdate(contentType, ctx)
+    }
+  } catch (error) {
+    return rejectRealtimeSubscription({ ctx, message: 'Realtime subscription not authorized', status: getAppErrorStatusCode(error) ?? 403 })
+  }
   if (!presenceBindings.length) return { ok: true, topics }
 
   const references = presenceBindings.map(({ topic, clientId }) => ({
@@ -134,7 +149,12 @@ export const authorizeRealtimeSubscription = async ({
 
   const user = ctx.getUser()
   const connectionId = getPlatform().crypto.randomUUID()
-  const updateConnections = async (active: boolean) => {
+  const updateConnections = async (active: boolean) => withManagerSpace(ctx, async (current) => {
+    if (active) for (const { reference } of resolvedReferences) {
+      const ct = requireContentType(reference.contentType)
+      if (reference.resource === 'content') await checkOwnership({ ctx: current, contentType: ct, id: reference.documentId!, permission: 'updateAny' })
+      else requireTemplateUpdate(ct, current)
+    }
     const service = getCollaborationService()
     await Promise.all(
       resolvedReferences.map(async ({ clientId, topic, reference }) => {
@@ -160,7 +180,7 @@ export const authorizeRealtimeSubscription = async ({
         if (changed) getPlatform().realtime.publish(topic)
       }),
     )
-  }
+  })
 
   await updateConnections(true)
 
@@ -187,5 +207,33 @@ export const authorizeRealtimeSubscription = async ({
         updateConnectionsInBackground(false)
       },
     },
+  }
+}
+
+export const authorizeRealtimeSubscription = async (args: {
+  ctx: RakunRequestContext
+  requestUrl: string | URL
+}): Promise<RealtimeSubscriptionAuthorization> => {
+  let context = args.ctx
+  try {
+    // Native EventSource cannot send the manager's tenant header. The query
+    // selects a space only; withManagerSpace still resolves its current authority.
+    const url = new URL(args.requestUrl, 'http://rakun.local')
+    const header = args.ctx.req?.headers?.['x-rakun-tenant']
+    const tenantId =
+      args.ctx.tenantId ??
+      (Array.isArray(header) ? header[0] : header) ??
+      url.searchParams.get('tenantId') ??
+      undefined
+    context = { ...args.ctx, auditContext: args.ctx.auditContext ?? args.ctx, tenantId }
+    return await withManagerSpace(context, (ctx) =>
+      authorizeRealtimeSubscriptionImpl({ ...args, ctx })
+    )
+  } catch (error) {
+    return rejectRealtimeSubscription({
+      ctx: context,
+      message: 'Realtime subscription not authorized',
+      status: getAppErrorStatusCode(error) ?? 403,
+    })
   }
 }

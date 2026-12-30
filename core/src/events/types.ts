@@ -11,6 +11,7 @@ import type {
 export type JsonValue = EventLogJsonValue
 
 export type EventMetadata = {
+  tenantId?: string
   actor?: EventLogActor
   resource?: EventLogResource
   correlationId?: string

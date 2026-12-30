@@ -725,7 +725,7 @@ export class RakunBunApplication {
 
   private async getRoute(request: Request, path: string): Promise<RenderedRoute> {
     const input = getRequestPageInput(request, path)
-    if (this.config.server.development || getPreviewToken(this.config, input)) {
+    if (this.config.server.development || getPreviewToken(this.config, input) || request.headers.has('x-rakun-public-tenant')) {
       return await this.renderPath(path, input)
     }
 
@@ -751,6 +751,7 @@ export class RakunBunApplication {
         'Cache-Control':
           !this.config.server.development &&
           this.staticPaths.has(path) &&
+          !request.headers.has('x-rakun-public-tenant') &&
           !getPreviewToken(this.config, getRequestPageInput(request, path))
             ? 'public, max-age=0, must-revalidate'
             : 'no-store',
@@ -766,6 +767,7 @@ export class RakunBunApplication {
         'Cache-Control':
           !this.config.server.development &&
           this.staticPaths.has(path) &&
+          !request.headers.has('x-rakun-public-tenant') &&
           !getPreviewToken(this.config, getRequestPageInput(request, path))
             ? 'public, max-age=0, must-revalidate'
             : 'no-store',

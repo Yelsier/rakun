@@ -4,6 +4,7 @@ import type { DataFront, DataInput, DBOutput } from "../lib/types";
 import { ManagerRole } from "./ManagerRole";
 
 export const ManagerUser = new ContentType({
+  ownership: false,
   name: "ManagerUser",
   permissions: "ManagerUser",
   fields: {

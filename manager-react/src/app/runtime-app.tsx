@@ -27,9 +27,8 @@ import { ManagerProvider } from "../client/react";
 import type { ManagerProviderProps } from "../client/react";
 import { resolveRealtimeMetadata } from '../client/realtime'
 import { ManagerApp } from "../router";
-import { SessionProvider } from "@/state/session";
+import { ManagerSpaceProvider } from "@/spaces/provider";
 import { LanguageProvider } from "@/state/language";
-import { ManagerUsersProvider } from "@/state/users";
 import { ManagerRootProviders } from "@/app/root-providers";
 import {
   ManagerAuthLoadingFallback,
@@ -40,9 +39,7 @@ import {
   ManagerRuntimeAuthProvider,
   type ManagerRuntimeAuthValue,
 } from "@/app/runtime-auth";
-import { renderDefaultManagerMediaPicker } from "@/app/media-picker";
 import {
-  ManagerMediaProvider,
   type ManagerMediaPickerRenderArgs,
 } from "@/media";
 import type { ManagerAppOverrides } from "../router";
@@ -339,76 +336,69 @@ export const ManagerRuntimeApp = ({
               <ManagerRuntimeAuthProvider value={runtimeAuth}>
                 <ManagerNavigationProvider navigation={scopedNavigation}>
                   <ManagerLinkProvider component={linkComponent}>
-                    <ManagerMediaProvider
-                      renderPicker={
-                        renderMediaPicker ?? renderDefaultManagerMediaPicker
-                      }
-                    >
-                      {isLoading ? (
-                        <>
-                          {loadingFallback ??
-                            (useAuthLoadingFallback ? (
-                              <ManagerAuthLoadingFallback />
-                            ) : (
-                              <ManagerLoadingFallback />
-                            ))}
-                        </>
-                      ) : null}
+                    {isLoading ? (
+                      <>
+                        {loadingFallback ??
+                          (useAuthLoadingFallback ? (
+                            <ManagerAuthLoadingFallback />
+                          ) : (
+                            <ManagerLoadingFallback />
+                          ))}
+                      </>
+                    ) : null}
 
-                      {!isLoading && state.status === "error" ? (
-                        <>
-                          {errorFallback?.(state.message) ?? (
-                            <BootstrapFailedMessage message={state.message} />
-                          )}
-                        </>
-                      ) : null}
+                    {!isLoading && state.status === "error" ? (
+                      <>
+                        {errorFallback?.(state.message) ?? (
+                          <BootstrapFailedMessage message={state.message} />
+                        )}
+                      </>
+                    ) : null}
 
-                      {!isLoading && state.status === "unauthenticated" ? (
-                        <>
-                          {unauthenticatedFallback ?? (
-                            <ManagerApp
-                              pathname={pathname}
-                              basePath={basePath}
-                              searchParams={searchParams}
-                              passwordRecoveryEnabled={passwordRecoveryEnabled}
-                              login={login}
-                              siteUrl={siteUrl}
-                              preview={preview}
-                              plugins={plugins}
-                              {...overrides}
-                            />
-                          )}
-                        </>
-                      ) : null}
+                    {!isLoading && state.status === "unauthenticated" ? (
+                      <>
+                        {unauthenticatedFallback ?? (
+                          <ManagerApp
+                            pathname={pathname}
+                            basePath={basePath}
+                            searchParams={searchParams}
+                            passwordRecoveryEnabled={passwordRecoveryEnabled}
+                            login={login}
+                            siteUrl={siteUrl}
+                            preview={preview}
+                            plugins={plugins}
+                            {...overrides}
+                          />
+                        )}
+                      </>
+                    ) : null}
 
-                      {!isLoading && state.status === "ready" ? (
-                        <SessionProvider
-                          initialUser={state.user}
-                          contentTypes={state.contentTypes}
+                    {!isLoading && state.status === "ready" ? (
+                      <ManagerSpaceProvider
+                        initialUser={state.user}
+                        renderMediaPicker={renderMediaPicker}
+                        contentTypes={state.contentTypes}
+                      >
+                        <LanguageProvider
+                          languages={state.languages}
+                          initialLanguage={state.initialLanguage}
                         >
-                          <ManagerUsersProvider>
-                            <LanguageProvider
-                              languages={state.languages}
-                              initialLanguage={state.initialLanguage}
-                            >
-                              <ManagerApp
-                                pathname={pathname}
-                                basePath={basePath}
-                                searchParams={searchParams}
-                                contentTypes={state.contentTypes}
-                                authenticated
-                                passwordRecoveryEnabled={passwordRecoveryEnabled}
-                                login={login}
-                                siteUrl={siteUrl}
-                                preview={preview}
-                                plugins={plugins}
-                                {...overrides}
-                              />
-                            </LanguageProvider>
-                          </ManagerUsersProvider>
-                        </SessionProvider>
-                      ) : null}
-                    </ManagerMediaProvider>
+                          <ManagerApp
+                            pathname={pathname}
+                            basePath={basePath}
+                            searchParams={searchParams}
+                            contentTypes={state.contentTypes}
+                            authenticated
+                            passwordRecoveryEnabled={passwordRecoveryEnabled}
+                            login={login}
+                            siteUrl={siteUrl}
+                            preview={preview}
+                            plugins={plugins}
+                            {...overrides}
+                          />
+                        </LanguageProvider>
+                      </ManagerSpaceProvider>
+                    ) : null}
                   </ManagerLinkProvider>
                 </ManagerNavigationProvider>
               </ManagerRuntimeAuthProvider>

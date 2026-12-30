@@ -5,6 +5,7 @@ export const DEFAULT_STATIC_PAGE_TTL = 86400
 
 export const pageInput = z.object({
   path: z.string(),
+  tenantId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   search: z.string().optional(),
   headers: z.record(z.string(), z.string()).optional(),
 })

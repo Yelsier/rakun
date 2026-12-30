@@ -420,3 +420,36 @@ before initialization. See `node_modules/@rakun-kit/core/dist/docs/execution.md`
 worker setup, monitoring and budget/shutdown guarantees.
 Polling and SSE retain their existing contracts. See
 `node_modules/@rakun-kit/core/dist/docs/commands.md` and `events.md` for limits.
+
+
+## Public tenant routes
+
+Manager operations select their authenticated space with `x-rakun-tenant`;
+omit it for Personal. Preserve that header on uploads and clear it on a Personal
+space switch. Tenant management and previews work on standalone MongoDB;
+transfer acceptance requires a replica set/compatible cluster independently of
+durable events. Follow core's `dist/docs/tenants.md` upgrade/recovery procedure,
+including quiescing API writers, task ticks and separate executors during
+restores/imports and backing up the whole database plus media for disaster recovery.
+
+Core tenant mappings reuse published listing pages and generate distinct contextual
+listing/detail URLs. Enable `bootstrap.tenants`, opt detail routes in with
+`tenantMapping: true`, then administer mappings in the manager's active tenant
+space with `tenant.routes.manage`. Contracts, final URL collision checks,
+languages, publication filtering and auditing stay in core. See
+`node_modules/@rakun-kit/core/dist/docs/tenants.md`.
+
+The public API accepts `web.page`'s `tenantId` or the separate
+`x-rakun-public-tenant` header. It never uses the manager's `x-rakun-tenant` to
+grant public or manager authority. For domains or fixed application context,
+configure `bootstrap.tenants.publicContext`; resolver-based pages are dynamic and
+core returns no path-only static generation entries. Keep the existing path
+revalidation integration for mapped URLs and shared catalog dependencies.
+
+`getRakunPage({ path, tenantId, ... })` and database-backed page helpers propagate
+explicit public scope. Explicit tenant/header requests use `no-store`; the HTTP
+helper includes `tenantId` in the request URL. Forwarded frontend request hosts
+are available to a core domain resolver as `x-rakun-public-host`, independently
+of the API backend's Host header. Resolver-backed pages must use dynamic Next
+rendering; do not wrap them in a pathname-only application cache. Separate
+frontends can retain their own metadata and consume the same public contracts.

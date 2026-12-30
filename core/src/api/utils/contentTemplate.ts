@@ -1,3 +1,6 @@
+import { getPublicContext } from '../../tenants/publicContext'
+import { getSpaceContext } from '../../tenants/context'
+import { validateManagerReferences } from '../../tenants/persistence'
 import { getCommandScope } from "../../commands/context";
 import type { Db } from "mongodb";
 
@@ -58,7 +61,8 @@ export const getContentTemplate = async (
 
   const template = await db.find(ContentTemplate, {
     contentType: contentType.name,
-  });
+    tenantId: getSpaceContext()?.tenantId ?? getPublicContext()?.contentTenantId ?? null,
+  } as never);
   if (!template) return { configured: false };
 
   try {
@@ -100,9 +104,11 @@ export const saveContentTemplate = async ({
       )
     : modules;
   const value = validateContentTemplate(contentType, modulesWithIds);
+  await validateManagerReferences(contentType, { modules: value }, db);
   const current = await db.find(ContentTemplate, {
     contentType: contentType.name,
-  });
+    tenantId: getSpaceContext()?.tenantId ?? getPublicContext()?.contentTenantId ?? null,
+  } as never);
 
   if (!current) {
     const created = await db.create(
@@ -129,8 +135,8 @@ export const saveContentTemplate = async ({
 
   const revision = current.revision + 1;
   const scoped = getCommandScope();
-  const rawDb = scoped ? undefined : (db.rawDB as Partial<Db> | undefined);
-  if (scoped) {
+  const rawDb = scoped || getSpaceContext()?.tenantId ? undefined : (db.rawDB as Partial<Db> | undefined);
+  if (scoped || getSpaceContext()?.tenantId) {
     const result = await db.updateMany(
       ContentTemplate,
       { _id: current._id, revision: expectedRevision },

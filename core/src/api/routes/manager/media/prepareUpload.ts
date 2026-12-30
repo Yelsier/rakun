@@ -1,3 +1,4 @@
+import { getSpaceContext, inManagerSpace } from '../../../../tenants/context'
 import { throwAppError } from "../../../../lib/errors";
 import { Logger } from "../../../../lib/Logger";
 import {
@@ -34,7 +35,7 @@ const mapMediaError = (error: unknown): never => {
   });
 };
 
-export const prepareUploadHandler = async ({
+const prepareUploadHandlerImpl = async ({
   input,
   ctx,
 }: {
@@ -43,6 +44,7 @@ export const prepareUploadHandler = async ({
 }): Promise<PrepareUploadOutput> => {
   const user = ctx.getUser();
 
+  if (getSpaceContext()?.tenantId && input.purpose === 'profileAvatar') throwAppError('FORBIDDEN', { reason: 'Account media belongs to the personal scope' });
   if (input.purpose === "profileAvatar") {
     if (!input.mime.startsWith("image/")) {
       throwAppError("VALIDATION", {
@@ -64,12 +66,19 @@ export const prepareUploadHandler = async ({
     });
     return {
       ...prepared,
+      headers: {
+        ...prepared.headers,
+        ...(getSpaceContext()?.tenantId
+          ? { 'x-rakun-tenant': getSpaceContext()!.tenantId! }
+          : {}),
+      },
       uploadToken: createMediaUploadToken({
         key: prepared.key,
         access: prepared.access,
         mime: input.mime,
         size: input.size,
         userId: user._id,
+        tenantId: getSpaceContext()?.tenantId,
         purpose: input.purpose,
       }),
     };
@@ -78,3 +87,5 @@ export const prepareUploadHandler = async ({
     return mapMediaError(error);
   }
 };
+
+export const prepareUploadHandler = inManagerSpace(prepareUploadHandlerImpl)

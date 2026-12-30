@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaPermissions } from '../useMediaPermissions'
+
 import {
   Check,
   Crop,
@@ -41,6 +43,7 @@ export default function MediaContextMenuContent({
   item,
 }: MediaContextMenuContentProps) {
   const t = useTranslations()
+  const { canUpdate, canDelete } = useMediaPermissions()
   const managerClient = useManagerClient()
   const {
     canBulkSelect,
@@ -140,11 +143,11 @@ export default function MediaContextMenuContent({
           <ContextMenuSeparator />
         </>
       ) : null}
-      <ContextMenuItem onSelect={() => onRequestEdit?.(item)}>
+      <ContextMenuItem disabled={!canUpdate(item)} onSelect={() => onRequestEdit?.(item)}>
         <Pencil className='size-4' />
         {t('common.edit')}
       </ContextMenuItem>
-      {isImageItem ? (
+      {isImageItem && canUpdate(item) ? (
         <>
           <ContextMenuItem onSelect={() => onRequestImageEdit(item)}>
             <Crop className='size-4' />
@@ -187,7 +190,7 @@ export default function MediaContextMenuContent({
           {t('common.download')}
         </ContextMenuItem>
       ) : null}
-      {isOptimizableItem ? (
+      {isOptimizableItem && canUpdate(item) ? (
         <ContextMenuItem
           disabled={
             !canReimportWithOptimization ||
@@ -213,7 +216,7 @@ export default function MediaContextMenuContent({
       ) : null}
       {isMediaItem ? (
         <>
-          <ContextMenuItem onSelect={() => onRequestMove(item)}>
+          <ContextMenuItem disabled={!canUpdate(item)} onSelect={() => onRequestMove(item)}>
             <FolderInput className='size-4' />
             {t('media.moveToFolder')}
           </ContextMenuItem>
@@ -221,6 +224,7 @@ export default function MediaContextMenuContent({
         </>
       ) : null}
       <ContextMenuItem
+        disabled={!canDelete(item)}
         variant='destructive'
         onSelect={() => onRequestDelete?.(item)}
       >

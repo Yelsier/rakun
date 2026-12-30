@@ -10,6 +10,8 @@ import type { MediaRecord } from '@/lib/media'
 export type MediaTypeFilter = 'all' | 'image' | 'video' | 'document'
 
 export type FolderItem = {
+  owner?: unknown
+  tenantId?: string
   _id: string
   name: string
   slug: string

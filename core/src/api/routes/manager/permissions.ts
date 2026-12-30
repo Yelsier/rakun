@@ -1,8 +1,9 @@
+import { inManagerSpace } from '../../../tenants/context'
 import { getPermissionList } from "../../../lib/Permissions";
 import { RakunRequestContext } from "../../context";
 import { checkAnyPermissions } from "../../utils/checkPermissions";
 
-export const permissionsHandler = async ({
+const permissionsHandlerImpl = async ({
   ctx,
 }: {
   ctx: RakunRequestContext;
@@ -12,3 +13,5 @@ export const permissionsHandler = async ({
 
   return getPermissionList();
 };
+
+export const permissionsHandler = inManagerSpace(permissionsHandlerImpl)

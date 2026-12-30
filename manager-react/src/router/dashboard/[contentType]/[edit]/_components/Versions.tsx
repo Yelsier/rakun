@@ -50,6 +50,7 @@ const SYSTEM_DIFF_FIELDS = new Set([
   '_schemaVersion',
   '_type',
   'createdAt',
+  'owner',
   'createdBy',
   'revision',
   'updatedAt',
