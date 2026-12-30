@@ -25,7 +25,28 @@ const sectionKeys = new Map<string, ManagerMessageKey>([
   ['review', 'settings.roles.sectionReview'],
   ['auth', 'settings.roles.sectionAuth'],
   ['tenant', 'spaces.organization'],
+  ['tenants', 'spaces.organizations'],
   ['', 'settings.roles.sectionOther'],
+])
+
+const permissionKeys = new Map<string, ManagerMessageKey>([
+  ['tenants.accessAny', 'settings.roles.permissionAccessAnyOrganization'],
+  ['tenants.create', 'settings.roles.permissionCreateOrganizations'],
+  ['tenants.delete', 'settings.roles.permissionDeleteOrganizations'],
+])
+
+const resourceKeys = new Map<string, ManagerMessageKey>([
+  ['tenant.members', 'spaces.members'],
+  ['tenant.roles', 'spaces.roles'],
+  ['tenant.routes', 'spaces.routes'],
+  ['tenants.ceiling', 'spaces.ceiling'],
+  ['system.schedules', 'schedules.title'],
+  ['system.jobs', 'events.executions'],
+  ['system.eventLog', 'settings.logs'],
+  ['system.memoryProfiler', 'memoryProfiler.title'],
+  ['review.policy', 'settings.reviewPolicies.title'],
+  ['review.workflow', 'settings.roles.resourceReviewWorkflow'],
+  ['auth.ipBlocks', 'settings.security.title'],
 ])
 
 const actionKeys = new Map<string, ManagerMessageKey>([
@@ -61,15 +82,14 @@ export function PermissionsEditor({
     const key = sectionKeys.get(section)
     return key ? t(key) : decodeCamelCase(section)
   }
-  const resourceLabel = (resource: string, section: string) =>
-    section === 'tenant' && resource === 'members'
-      ? t('spaces.members')
-      : section === 'tenant' && resource === 'roles'
-        ? t('spaces.roles')
-        : section === 'tenant' && resource === 'routes'
-          ? t('spaces.routes')
-          : decodeCamelCase(resource)
+  const resourceLabel = (resource: string, section: string) => {
+    const key = resourceKeys.get(`${section}.${resource}`)
+    return key ? t(key) : decodeCamelCase(resource)
+  }
   const permissionLabel = (permission: string) => {
+    const fullKey = permissionKeys.get(permission)
+    if (fullKey) return t(fullKey)
+    if (permission.split('.').length < 3) return permission
     const action = permission.split('.').pop()!
     const key = actionKeys.get(action)
     return key ? t(key) : decodeCamelCase(action)
@@ -216,6 +236,7 @@ export function PermissionsEditor({
                         <div key={group.id} className="p-4">
                           <Label
                             htmlFor={`${id}-${permission}`}
+                            title={permission}
                             className="flex min-w-0 items-start gap-2 text-sm leading-5"
                           >
                             <Checkbox
@@ -226,7 +247,9 @@ export function PermissionsEditor({
                                 onChange(togglePermission(value, permission, checked === true))
                               }
                             />
-                            <span className="min-w-0 break-words">{permission}</span>
+                            <span className="min-w-0 break-words">
+                              {permissionLabel(permission)}
+                            </span>
                           </Label>
                         </div>
                       )

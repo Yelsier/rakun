@@ -238,6 +238,10 @@ available permission, including while searching; a resource checkbox affects all
 of that resource's actions. Searching or collapsing sections preserves unsaved
 selections. Custom permissions keep their complete identifiers; permissions
 without a resource namespace appear under Other permissions.
+Built-in organization permissions and system, security and approval resource names
+use the manager translation catalog. Organization access/create/delete entries in
+Other permissions show translated labels while keeping their full identifiers in
+tooltips and search.
 
 ## Visual page editor
 
@@ -833,6 +837,14 @@ Accept, decline and cancel use explicit confirmation. The same account can reque
 and explicitly accept for a receiving organization when authorized. Statuses and
 proposal lists refresh every ten seconds and after mutations. Space switches reset
 forms, selection and query caches.
+
+Proposal details cancel their in-flight read when closed or left during navigation.
+Only pending proposals poll or refresh on focus/reconnection; reopening details
+rechecks server access, including for closed proposals. A rejected or unavailable proposal
+(`AUTH_REQUIRED`, `FORBIDDEN`, `NOT_FOUND` or HTTP 401/403/404) stops automatic
+retries and refreshes; the error view still offers an explicit retry. Opening Spaces
+does not request transfer details. Global administration does not grant access to
+another space's transfer preview.
 
 The capabilities response supplies `types`, the source-transferable names allowed
 by current authority, including Media and MediaFolder independently of the generic

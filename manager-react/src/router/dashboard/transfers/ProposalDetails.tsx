@@ -21,6 +21,7 @@ import { confirm } from '@/components/confirm'
 import { useTranslations, useManagerI18n } from '@/i18n'
 import { TransferOwner, TransferStatus, TransferSpaces, useTransferLabels } from './shared'
 import { ContentPreview } from './ContentPreview'
+import { proposalQueryOptions } from './proposal-query'
 
 export function ProposalDetails({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useTranslations()
@@ -29,7 +30,7 @@ export function ProposalDetails({ id, onClose }: { id: string; onClose: () => vo
   const query = useManagerQuery({
     name: 'manager.transfers.get',
     input: { id },
-    refetchInterval: 10_000,
+    ...proposalQueryOptions,
   })
   const accept = useSpaceMutation('manager.transfers.accept')
   const cancel = useSpaceMutation('manager.transfers.cancel')

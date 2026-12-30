@@ -5,7 +5,7 @@ export type ManagerMessageDefinition = {
   params?: Record<string, ManagerMessageParamSpec>
 }
 
-export const MANAGER_CATALOG_VERSION = 29
+export const MANAGER_CATALOG_VERSION = 30
 
 export const managerMessages = {
   'settings.roles.actionTransfer': { defaultMessage: 'Transfer ownership' },
@@ -2468,6 +2468,10 @@ export const managerMessages = {
   'settings.roles.sectionReview': { defaultMessage: 'Review and approval' },
   'settings.roles.sectionAuth': { defaultMessage: 'Security' },
   'settings.roles.sectionOther': { defaultMessage: 'Other permissions' },
+  'settings.roles.permissionAccessAnyOrganization': { defaultMessage: 'Access any organization' },
+  'settings.roles.permissionCreateOrganizations': { defaultMessage: 'Create organizations' },
+  'settings.roles.permissionDeleteOrganizations': { defaultMessage: 'Delete organizations' },
+  'settings.roles.resourceReviewWorkflow': { defaultMessage: 'Approval workflow' },
   'settings.roles.actionOwn': { defaultMessage: 'Manage own' },
   'settings.roles.actionReadAny': { defaultMessage: 'Read any' },
   'settings.roles.actionUpdateAny': { defaultMessage: 'Edit any' },
