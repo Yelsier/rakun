@@ -5,7 +5,7 @@ import { ManagerMediaProvider, type ManagerMediaPickerRenderArgs } from '@/media
 import { renderDefaultManagerMediaPicker } from '@/app/media-picker'
 import { useEditErrorStore } from '@/hooks/app-store'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { EncodedContentType, ManagerUserSchema } from '@rakun-kit/core/client'
 import { createManagerQueryClient } from '@/client/query-client'
 import { ManagerProvider, useManagerClient, useManagerRealtime } from '@/client/react'
@@ -150,12 +150,14 @@ export const ManagerSpaceProvider = ({
       const next = await client.request('manager.spaces')
       if (run !== refreshRun.current) return
       lastData.current = next
-      setData((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
       setFailed(false)
-      if (selectedRef.current && !next.spaces.some((space) => space.id === selectedRef.current)) {
-        setTenantId(undefined)
-        navigation?.replacePath?.('/')
-      }
+      startTransition(() => {
+        setData((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
+        if (selectedRef.current && !next.spaces.some((space) => space.id === selectedRef.current)) {
+          setTenantId(undefined)
+          navigation?.replacePath?.('/')
+        }
+      })
     } catch (error) {
       if (run !== refreshRun.current) return
       if (error && typeof error === 'object' && 'key' in error && error.key === 'AUTH_REQUIRED') {
@@ -184,9 +186,13 @@ export const ManagerSpaceProvider = ({
 
   const switchSpace = useCallback(
     (id?: string, href = '/') => {
-      setTenantId(id)
-      setNavigationRevision((revision) => revision + 1)
-      navigation?.pushPath?.(href)
+      // Navigation uses a transition too. Commit the new space with its route
+      // so the previous editor never queries its document in the destination.
+      startTransition(() => {
+        setTenantId(id)
+        setNavigationRevision((revision) => revision + 1)
+        navigation?.pushPath?.(href)
+      })
       void refresh()
     },
     [navigation, refresh]

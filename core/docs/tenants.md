@@ -108,6 +108,13 @@ role and ceiling from MongoDB. Global and other-tenant permissions are never
 combined with a local role. An existing command cannot switch space through a
 nested operation.
 
+Browser SSE subscriptions select the organization with the `tenantId` query
+parameter because native `EventSource` cannot send custom headers. Explicit
+request context and `x-rakun-tenant` take precedence over that query parameter.
+Each connection contains topics from one space only; core resolves current
+membership and authority and rejects topics from another space. Omitting all
+space selectors subscribes in Personal.
+
 Manager operations and exported domain commands establish this context
 automatically. For application-owned manager handlers, use
 `withManagerSpace(ctx, async scopedCtx => ...)` from `@rakun-kit/core`. Use its

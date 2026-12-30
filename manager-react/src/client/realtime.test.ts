@@ -147,4 +147,67 @@ describe('realtimeFromMetadata', () => {
       })
     }
   })
+
+  test('keeps Personal and organization subscriptions on separate authenticated SSE connections', async () => {
+    const originalEventSource = globalThis.EventSource
+    const sources: FakeEventSource[] = []
+    class FakeEventSource {
+      closed = false
+      listeners = new Map<string, () => void>()
+      constructor(readonly url: string) {
+        sources.push(this)
+      }
+      addEventListener(name: string, listener: () => void) {
+        this.listeners.set(name, listener)
+      }
+      close() {
+        this.closed = true
+      }
+    }
+    Object.defineProperty(globalThis, 'EventSource', {
+      configurable: true,
+      value: FakeEventSource,
+    })
+    const stops: Array<() => void> = []
+    try {
+      const acme = '111111111111111111111111'
+      const beta = '222222222222222222222222'
+      const personalTopic = JSON.stringify(['manager-notifications'])
+      const acmeTopic = JSON.stringify(['tenant', acme, 'locale-variants', 'Product'])
+      const betaTopic = JSON.stringify(['tenant', beta, 'locale-variants', 'Product'])
+      const refreshes = [0, 0, 0]
+      const realtime = sseRealtime({ endpoint: 'https://cms.example.test/api/realtime?token=fixture' })
+      for (const [index, topic] of [personalTopic, acmeTopic, betaTopic].entries()) {
+        stops.push(realtime.subscribe(topic, () => { refreshes[index] += 1 }))
+      }
+      stops.push(realtime.subscribe(acmeTopic, () => undefined, { presenceClientId: 'tab-1' }))
+      await Promise.resolve()
+
+      expect(sources).toHaveLength(3)
+      for (const [index, tenantId] of [undefined, acme, beta].entries()) {
+        const url = new URL(sources[index].url)
+        expect(url.origin).toBe('https://cms.example.test')
+        expect(url.searchParams.get('token')).toBe('fixture')
+        expect(url.searchParams.get('tenantId')).toBe(tenantId ?? null)
+        expect(url.searchParams.getAll('topic')).toEqual([personalTopic, acmeTopic, betaTopic].slice(index, index + 1))
+      }
+      expect(new URL(sources[1].url).searchParams.get('presence')).toBe(JSON.stringify([acmeTopic, 'tab-1']))
+      sources[1].listeners.get('open')?.()
+      expect(refreshes).toEqual([0, 1, 0])
+
+      stops[0]()
+      stops[0]()
+      await Promise.resolve()
+      expect(sources[0].closed).toBe(true)
+      expect(sources[1].closed).toBe(false)
+      expect(sources[2].closed).toBe(false)
+    } finally {
+      for (const stop of stops) stop()
+      await Promise.resolve()
+      Object.defineProperty(globalThis, 'EventSource', {
+        configurable: true,
+        value: originalEventSource,
+      })
+    }
+  })
 })

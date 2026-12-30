@@ -77,7 +77,7 @@ const getDefaultColumnSize = (columnId: string | undefined) => {
   if (columnId === 'id' || columnId === '_id' || columnId?.endsWith('Id')) {
     return idColumnWidth
   }
-  if (columnId === 'createdBy') return createdByColumnWidth
+  if (columnId === 'createdBy' || columnId === 'owner') return createdByColumnWidth
   if (columnId === 'visibility') return visibilityColumnWidth
   if (columnId === '_variantCount') return variantCountColumnWidth
   return defaultColumnWidth
@@ -94,6 +94,7 @@ const isCompactColumn = (columnId: string | undefined) => {
     columnId === '_id' ||
     columnId.endsWith('Id') ||
     columnId === 'createdBy' ||
+    columnId === 'owner' ||
     columnId === 'visibility' ||
     columnId === '_variantCount'
   ) {

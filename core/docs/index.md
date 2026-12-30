@@ -265,6 +265,12 @@ core: `parseRealtimeTopics`, `isRealtimeEndpointRequest`,
 remains responsible only for mapping its request/response APIs to those
 primitives.
 
+For browser SSE, `authorizeRealtimeSubscription` accepts the active organization
+through the `tenantId` URL parameter, behind explicit context/header selection.
+It resolves current tenant authority and requires every topic to match that
+space. Personal and organization topics need separate SSE connections; see
+[tenant isolation](tenants.md).
+
 The built-in SSE provider keeps topic listeners in the current process.
 Replicated deployments must supply a shared-broker `RealtimeProvider` that
 implements the same `metadata`, `subscribe`, and `publish` contract.

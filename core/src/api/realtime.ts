@@ -210,7 +210,30 @@ const authorizeRealtimeSubscriptionImpl = async ({
   }
 }
 
-export const authorizeRealtimeSubscription = async (args: { ctx: RakunRequestContext; requestUrl: string | URL }): Promise<RealtimeSubscriptionAuthorization> => {
-  try { return await withManagerSpace(args.ctx, (ctx) => authorizeRealtimeSubscriptionImpl({ ...args, ctx })) }
-  catch (error) { return rejectRealtimeSubscription({ ctx: args.ctx, message: 'Realtime subscription not authorized', status: getAppErrorStatusCode(error) ?? 403 }) }
+export const authorizeRealtimeSubscription = async (args: {
+  ctx: RakunRequestContext
+  requestUrl: string | URL
+}): Promise<RealtimeSubscriptionAuthorization> => {
+  let context = args.ctx
+  try {
+    // Native EventSource cannot send the manager's tenant header. The query
+    // selects a space only; withManagerSpace still resolves its current authority.
+    const url = new URL(args.requestUrl, 'http://rakun.local')
+    const header = args.ctx.req?.headers?.['x-rakun-tenant']
+    const tenantId =
+      args.ctx.tenantId ??
+      (Array.isArray(header) ? header[0] : header) ??
+      url.searchParams.get('tenantId') ??
+      undefined
+    context = { ...args.ctx, auditContext: args.ctx.auditContext ?? args.ctx, tenantId }
+    return await withManagerSpace(context, (ctx) =>
+      authorizeRealtimeSubscriptionImpl({ ...args, ctx })
+    )
+  } catch (error) {
+    return rejectRealtimeSubscription({
+      ctx: context,
+      message: 'Realtime subscription not authorized',
+      status: getAppErrorStatusCode(error) ?? 403,
+    })
+  }
 }

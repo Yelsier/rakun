@@ -16,6 +16,7 @@ import {
 import type { EncodedContentType, Permission } from '@rakun-kit/core/client'
 import * as React from 'react'
 
+import { useManagerQuery } from '@/client/react'
 import { useTranslations, type ManagerMessageKey } from '@/i18n'
 import { ManagerLink } from '@/link'
 import {
@@ -77,13 +78,6 @@ const getDefaultSecondaryNavItems = (
   basePath: string,
   t: (key: ManagerMessageKey) => string
 ): ManagerSidebarItem[] => [
-  {
-    title: t('schedules.title'),
-    url: getManagerPathHref('/schedules', { basePath }),
-    icon: CalendarClock,
-    permissions: ['system.schedules.read'],
-    permissionMode: 'any',
-  },
   {
     title: t('sidebar.seo'),
     url: getManagerPathHref('/seo', { basePath }),
@@ -240,11 +234,29 @@ export function AppSidebar({
   const { hasCurrentTour, startCurrentTour } = useManagerHelp()
   const pluginRegistry = useManagerPlugins()
   const { hasPermissions, hasAnyPermission } = useSession()
-  const resolvedSecondaryItems = secondaryItems ?? [
+  const [scheduleRange] = React.useState(() => {
+    const now = new Date()
+    return {
+      from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+      to: new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString(),
+    }
+  })
+  const scheduling = useManagerQuery({
+    name: 'manager.schedules.list',
+    enabled: secondaryItems === undefined && hasPermissions(['system.schedules.read']),
+    input: scheduleRange,
+  })
+  const resolvedSecondaryItems: ManagerSidebarItem[] = secondaryItems ?? [
     { title: t('transfers.title'), url: getManagerPathHref('/transfers', { basePath }), icon: ArrowRightLeft },
     ...(space?.data.enabled ? [{
       title: t('spaces.title'), url: getManagerPathHref('/spaces', { basePath }), icon: Building2,
     }] : []),
+    ...(scheduling.data?.enabled ? [{
+      title: t('schedules.title'),
+      url: getManagerPathHref('/schedules', { basePath }),
+      icon: CalendarClock,
+      permissions: ['system.schedules.read'],
+    } satisfies ManagerSidebarItem] : []),
     ...getDefaultSecondaryNavItems(basePath, t),
   ]
   const contentTypeItems = getContentTypeNavItems(

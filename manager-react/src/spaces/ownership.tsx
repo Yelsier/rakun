@@ -1,24 +1,41 @@
 import { useManagerQuery } from '@/client/react'
+import { UserAvatar } from '@/components/user-avatar'
 import { ManagerLink } from '@/link'
 import { useManagerNavigation } from '@/state/navigation'
 import { useTranslations } from '@/i18n'
 import { useManagerUsers } from '@/state/users'
 import { useManagerSpace } from './context'
 
-export const OwnershipLabel = ({ document }: { document: { owner?: unknown } }) => {
+export const OwnershipLabel = ({
+  document,
+  withAvatar = false,
+}: {
+  document: { owner?: unknown }
+  withAvatar?: boolean
+}) => {
   const t = useTranslations()
   const space = useManagerSpace()
   const { usersById } = useManagerUsers()
   const owner = document.owner as { type?: string; id?: string } | undefined
-  if (owner?.type === 'tenant') {
-    return (
-      <span className="break-words">
-        {space?.data.spaces.find((item) => item.id === owner.id)?.name || t('spaces.organization')}
-      </span>
-    )
-  }
-  const user = owner?.id ? usersById.get(owner.id) : undefined
-  return <span className="break-words">{user?.name || user?.user || t('common.unknownUser')}</span>
+  const user = owner?.type !== 'tenant' && owner?.id ? usersById.get(owner.id) : undefined
+  const name =
+    owner?.type === 'tenant'
+      ? space?.data.spaces.find((item) => item.id === owner.id)?.name || t('spaces.organization')
+      : user?.name?.trim() || user?.user || t('common.unknownUser')
+
+  if (!withAvatar) return <span className="break-words">{name}</span>
+
+  return (
+    <span className="ml-2 flex items-center gap-2">
+      <UserAvatar
+        name={name}
+        avatar={user?.avatar}
+        className="size-6"
+        fallbackClassName="text-xs"
+      />
+      <span>{name}</span>
+    </span>
+  )
 }
 
 const TransferLink = ({ document }: { document: Record<string, unknown> }) => {

@@ -21,7 +21,9 @@ import { mongoTestUri } from '../../test-utils/mongo'
 import { ensureRakunInitialized, rakunBootstrap, shutdownRakun } from '../index'
 import ContentType from '../lib/ContentType'
 import { Fields } from '../lib/fields'
-import { createPlatform } from '../platform'
+import { createPlatform, getPlatform, setPlatform, sseRealtime } from '../platform'
+import { authorizeRealtimeSubscription } from '../api/realtime'
+import { collaborationRealtimeTopic, localeVariantsRealtimeTopic } from '../platform/realtimeTopics'
 import { getMongoService } from '../orm'
 import type { DBService } from '../orm/dbService'
 import {
@@ -222,6 +224,36 @@ describe.skipIf(!process.env.RAKUN_TEST_MONGO_URI)('tenant domain and core isola
       if (raw?.databaseName.startsWith('cms_test_tenants_')) await raw.dropDatabase()
     } finally {
       await shutdownRakun()
+    }
+  })
+
+  it('authorizes SSE query spaces and rejects foreign topics, missing memberships and mismatched headers', async () => {
+    const previousPlatform = getPlatform()
+    setPlatform(createPlatform({ deployment: 'serverless', realtime: sseRealtime() }))
+    try {
+      const document = await create(admin, acme)
+      const topic = collaborationRealtimeTopic('content', Article.name, document._id, acme)
+      const authorize = (ctx: RakunRequestContext, topic: string, tenantId?: string) => {
+        const params = new URLSearchParams({ topic })
+        if (tenantId) params.set('tenantId', tenantId)
+        return authorizeRealtimeSubscription({ ctx, requestUrl: `/realtime?${params}` })
+      }
+      expect(await authorize(context(admin), topic, acme)).toMatchObject({ ok: true, topics: [topic] })
+      expect(await authorize(context(admin), localeVariantsRealtimeTopic(Article.name))).toMatchObject({ ok: true })
+      expect(await authorize(context(admin), topic)).toMatchObject({ ok: false, status: 403 })
+      expect(await authorize(context(ana), topic, acme)).toMatchObject({ ok: false, status: 403 })
+      expect(await authorize(context(admin), topic, beta)).toMatchObject({ ok: false, status: 403 })
+      expect(await authorize(context(admin, beta), topic, acme)).toMatchObject({ ok: false, status: 403 })
+      expect(await authorize({ ...context(admin), req: { headers: { 'x-rakun-tenant': beta } } }, topic, acme)).toMatchObject({ ok: false, status: 403 })
+      expect(await authorize(context(admin), topic, 'invalid')).toMatchObject({ ok: false, status: 400 })
+      const failures = await queryEvents({ operations: ['manager.realtime.subscribe'] })
+      expect(failures.items).toHaveLength(6)
+      expect(failures.items.every((event) => event.type === 'api.operation.failed')).toBe(true)
+      expect(failures.items.filter((event) => event.data?.tenantId === acme)).toHaveLength(1)
+      expect(failures.items.filter((event) => event.data?.tenantId === beta)).toHaveLength(3)
+      expect(JSON.stringify(failures)).not.toContain('Realtime topic belongs to another space')
+    } finally {
+      setPlatform(previousPlatform)
     }
   })
 

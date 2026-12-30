@@ -57,7 +57,7 @@ export function EditorScheduling({ disabled = false }: { disabled?: boolean }) {
       predicate: (query) => query.queryKey[1] === 'manager.schedules.list',
     })
 
-  if (!enabled || query.data?.enabled === false || !contentTypeId) return null
+  if (!enabled || !query.data?.enabled || !contentTypeId) return null
 
   // Definitions are returned independently of the forecast range. Keep future
   // one-off dates and paused definitions, including those outside this month.

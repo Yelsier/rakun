@@ -301,7 +301,7 @@ export const columns = ({
     {
       id: 'owner',
       header: () => <span className="ml-2">{t('spaces.owner')}</span>,
-      cell: ({ row }) => <OwnershipLabel document={row.original} />,
+      cell: ({ row }) => <OwnershipLabel document={row.original} withAvatar />,
     },
     ...(showVariantCount
       ? [

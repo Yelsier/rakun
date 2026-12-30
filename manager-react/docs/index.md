@@ -62,7 +62,9 @@ inviting an existing account by email does not register it or send mail.
 
 The selector remembers the space per account, manager base path and browser tab,
 validates it against current server authority and confirms discarding unsaved
-forms/selections. Switching opens the destination dashboard. Each space gets its
+forms/selections. Switching commits the destination space and route together,
+so the previous editor cannot query its document in the new space. Switching
+opens the destination dashboard. Each space gets its
 own query cache and fresh forms, media selection, galleries and pickers.
 IndexedDB collaboration rooms, presence and realtime topics include the space.
 The manager refreshes authority on focus, every ten seconds and after authority
@@ -170,6 +172,9 @@ definition, not to an execution. A completed definition has no further occurrenc
 and does not imply its job succeeded. Definitions refresh on every page entry,
 even when cached, and every 30 seconds while open.
 
+The default sidebar calendar entry and editor scheduling controls appear only after
+`manager.schedules.list` confirms that scheduling is enabled. They remain hidden
+while availability is loading or unavailable. Custom `secondaryItems` remain host-controlled.
 Assign `system.schedules.read` to expose the calendar and
 `system.schedules.manage` plus resource permissions to cancel definitions from
 their details, with confirmation. Cancelled definitions offer confirmed deletion
@@ -343,9 +348,11 @@ Core mutations publish stable topics for collaboration documents, locale
 variants, versions, comments, and notifications. `useManagerSyncQuery` and
 `useSync` invalidate their exact TanStack Query key after a matching event.
 The `syncIntervalMs` option is used only by the polling provider; SSE does not
-create periodic refresh timers. SSE multiplexes all active topics onto one
-`EventSource`, so opening multiple editors does not exhaust the browser's
-per-origin connection pool.
+create periodic refresh timers. SSE multiplexes active topics onto one
+`EventSource` per space. Organization connections send `tenantId` in the URL;
+native `EventSource` cannot send the manager's custom tenant header. Personal
+and destination-form subscriptions use separate connections, and the server
+checks the selected space's current authority before authorizing its topics.
 
 When core enables `eventSystem`, comment/review notifications are created by
 independent durable consumers and inbox/counter invalidations are published after
@@ -807,14 +814,20 @@ for the operation inputs, publication/locale behavior and host cache rules.
 The sidebar's `/transfers` screen tracks sent and incoming proposals in the active
 space, including Personal when tenants are disabled. Editors with the type's
 `content.<resource>.transfer` permission can open it from the owner/author row.
-The form proposes saved content by type/document ID to an existing user ID or the
-current organization. Save unsaved work before requesting: the complete saved
+The screen lists requests with their source owner, recipient, transfer type,
+status and date. **New transfer** opens a dialog with content and destination
+sections; opening from the editor preselects the saved document. Searchable
+selectors use authorized content, users and organizations. Manual IDs remain
+available for records outside those option lists and confer no additional access.
+Save unsaved work before requesting: the complete saved
 family and all variants are proposed together. The sender also needs edit authority;
 receivers need the type's `own` and `transfer` grants. Organization recipients must
 have current membership and grants within the ceiling.
 
-Details show the exact saved values for all variants, sanitized and read-only,
-without following relations or exposing source history. Proposed media can open
+The row's inspection button opens a review dialog, with the server-authorized
+accept, decline and cancel actions in its footer. Details show the exact saved values for all variants, sanitized and read-only,
+as labeled fields, with the complete data and proposal version under expandable
+details, without following relations or exposing source history. Proposed media can open
 its own file. Changes invalidate the proposal; submitting a new request is required.
 Accept, decline and cancel use explicit confirmation. The same account can request
 and explicitly accept for a receiving organization when authorized. Statuses and
@@ -839,7 +852,8 @@ are preserved. Read core's tenant manual for contracts and fence recovery.
 ### Moving a package between spaces
 
 The transfer form's Destination selector keeps same-space owner changes as the
-default and also offers Personal or an organization ID. Organization moves always
+default. From an organization it also offers Personal; organization destinations
+exclude the current space. Organization moves always
 name that organization as recipient; Personal moves name an existing user ID.
 Knowing a destination ID grants no access to its records or manager space.
 The sender submits from the source; an authorized receiver opens the incoming
@@ -871,4 +885,5 @@ not a full database/storage snapshot. After external-effect outages, the transfe
 capabilities operation retries cleanup and accepted handoffs; accepted public
 media may be unavailable until delivery succeeds. Previews use private staging
 URLs, and destination media retains its original public/private access mode.
-Catalog version 28 adds the destination, package and move confirmation messages.
+Catalog version 29 adds the transfer list, searchable request form, review guidance
+and expandable saved-data labels in English and Spanish.
